@@ -155,7 +155,8 @@ public with sharing class CqTriageController {
                 fa.suggestionWhy = 'No complaints on lot ' + g.lot + ', and no shipments are recorded for it.';
             }
         }
-        List<Field_Action_Review__c> revs = [
+        // Field Actions has its own permission set (Lou, 28 Nov): someone without it triages without the review link
+        List<Field_Action_Review__c> revs = !Schema.sObjectType.Field_Action_Review__c.isAccessible() ? new List<Field_Action_Review__c>() : [
             SELECT Id, Name, Status__c, Outcome__c, Field_Action__c, Field_Action__r.Name
             FROM Field_Action_Review__c WHERE Nonconformance__c = :nc.Id WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 1];
         if (!revs.isEmpty()) {
