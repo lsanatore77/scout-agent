@@ -201,8 +201,13 @@ public with sharing class CqImplementWorkspace {
             Database.rollback(sp);
             throw new AuraHandledException(c.Name + ' was not completed: ' + CqSave.DENIED);
         }
+        // CQ decides whether the containment is complete; if it did not, nothing stays (no signature for an event that did not happen)
         String now = containment(c.Id).compliancequest__Status__c;
-        res.message = CN_DONE.contains(now) ? c.Name + ' completed.' : c.Name + ' was saved, but CQ did not complete it (it is ' + now + ').';
+        if (!CN_DONE.contains(now)) {
+            Database.rollback(sp);
+            throw new AuraHandledException(c.Name + ' was not completed: CQ kept it ' + now + ', so nothing was saved and no signature was recorded. Complete it in CQ for now.');
+        }
+        res.message = c.Name + ' completed.';
         return res;
     }
 
@@ -290,7 +295,13 @@ public with sharing class CqImplementWorkspace {
             Database.rollback(sp);
             throw new AuraHandledException(nc.Name + ' was not closed: ' + CqSave.DENIED);
         }
-        res.message = nc(nc.Id).compliancequest__Status__c == 'Closed' ? nc.Name + ' closed, ' + resolution + '.' : nc.Name + ' was saved, but CQ did not close it.';
+        // CQ decides whether the NC is closed; if it did not close it, nothing stays (no signature for a close that did not happen)
+        String now = nc(nc.Id).compliancequest__Status__c;
+        if (now != 'Closed') {
+            Database.rollback(sp);
+            throw new AuraHandledException(nc.Name + ' was not closed: CQ kept it ' + now + ', so nothing was saved and no signature was recorded. Close it with CQ\'s Close for now.');
+        }
+        res.message = nc.Name + ' closed, ' + resolution + '.';
         return res;
     }
 
