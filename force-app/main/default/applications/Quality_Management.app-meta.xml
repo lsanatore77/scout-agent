@@ -28,7 +28,6 @@
     <tabs>Triage_Inbox</tabs>
     <tabs>standard-home</tabs>
     <tabs>compliancequest__SQX_Controlled_Document__c</tabs>
-    <tabs>compliancequest__SQX_Nonconformance__c</tabs>
     <tabs>compliancequest__SQX_CAPA__c</tabs>
     <tabs>compliancequest__SQX_Audit_Program__c</tabs>
     <tabs>compliancequest__SQX_Audit__c</tabs>

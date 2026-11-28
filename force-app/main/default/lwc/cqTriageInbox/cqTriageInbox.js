@@ -5,17 +5,19 @@ import takeOwnership from '@salesforce/apex/CqTriageInbox.takeOwnership';
 import reassignTo from '@salesforce/apex/CqTriageInbox.reassignTo';
 import reassign from '@salesforce/apex/CqTriageInbox.reassign';
 
-const VIEWS = { waiting: 'Waiting for Triage', mine: 'My NCs' };
+const VIEWS = { waiting: 'Waiting for Triage', mine: 'My NCs', find: 'All Quality Records' };
 
 /**
  * The Triage Inbox, list view style (decided with Lou 25 Nov 2026; mockup "Triage Inbox Mockup", board ListView).
  * A list view picker switches between Waiting for Triage (the NCs in your triage queues, oldest first) and My NCs (the
  * open NCs you own, by stage). Take Ownership takes one NC and you stay on the inbox; a line at the top says it is yours,
  * with Open, or who took it first. Reassign hands an NC you own to another queue member who can own NCs.
- * The view can be opened directly with the page state c__view = waiting or mine (the Quality Management home does).
+ * The view can be opened directly with the page state c__view = waiting, mine or find (the Quality Management home does).
+ * All Quality Records (Lou, 28 Nov 2026; board "All Quality Records") is the Find view: any quality record, by type
+ * (c-cq-record-finder). It replaces the Nonconformance tab in the Quality Management app.
  */
 export default class CqTriageInbox extends NavigationMixin(LightningElement) {
-    view;                  // waiting or mine
+    view;                  // waiting, mine or find
     data;
     loading = true;
     error;
@@ -35,7 +37,7 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
     @wire(CurrentPageReference)
     setRef(ref) {
         const v = ref && ref.state ? ref.state.c__view : null;
-        if (v === 'waiting' || v === 'mine') { this.view = v; this.menuOpen = false; }
+        if (v === 'waiting' || v === 'mine' || v === 'find') { this.view = v; this.menuOpen = false; }
     }
 
     connectedCallback() { this.refresh(); }
@@ -58,17 +60,21 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
     get viewName() { return VIEWS[this.view] || VIEWS.waiting; }
     get isWaiting() { return this.view === 'waiting'; }
     get isMine() { return this.view === 'mine'; }
+    get isFind() { return this.view === 'find'; }
     get menuExpanded() { return String(this.menuOpen); }
     get views() {
         const d = this.data || { waiting: [], mine: [] };
         const list = [];
         if (d.inQueue) { list.push({ key: 'waiting', label: VIEWS.waiting, n: d.waiting.length }); }
         list.push({ key: 'mine', label: VIEWS.mine, n: d.mine.length });
+        list[0].head = 'Your Work';
+        list.push({ key: 'find', label: VIEWS.find, n: '', head: 'Find' });
         return list.map((v) => ({ ...v, selected: String(v.key === this.view), cls: 'cq-pick-row vrow' + (v.key === this.view ? ' on' : ''), tick: v.key === this.view ? '\u2713' : '' }));
     }
     get subLine() {
         const d = this.data;
         if (!d) { return ''; }
+        if (this.isFind) { return 'Any quality record, by type, search, owner or date'; }
         if (this.isWaiting) {
             const n = d.waiting.length;
             return n + (n === 1 ? ' item' : ' items') + ' \u00b7 Oldest first' + (d.queues.length ? ' \u00b7 ' + d.queues.join(', ') : '');

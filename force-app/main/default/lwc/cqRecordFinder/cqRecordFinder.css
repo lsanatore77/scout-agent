@@ -1,0 +1,24 @@
+@import 'c/cqStyles';
+
+/* All Quality Records: the type picker (shared chips), the search and filters (shared fields), the shared table */
+:host { display: block; }
+.finder { display: flex; flex-direction: column; gap: var(--cq-s3); }
+.kinds .n { margin-left: var(--cq-s1); font-weight: 400; opacity: 0.75; font-variant-numeric: tabular-nums; }
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--cq-s3); }
+.srch { flex: 1 1 18rem; max-width: 26rem; }
+.sel select { min-width: 9rem; }
+.cq-tbl { table-layout: fixed; }
+.cq-tbl td { overflow-wrap: anywhere; }
+.ttl { font-weight: 600; }
+.c-type { width: 7rem; }
+.c-num { width: 9.5rem; }
+.c-part { width: 7.5rem; }
+.c-lot { width: 7.5rem; }
+.c-stage { width: 11rem; }
+.c-owner { width: 10rem; }
+.c-date { width: 7rem; }
+.cq-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 760px) {
+    .cq-tbl { table-layout: auto; }
+    .c-type, .c-num, .c-part, .c-lot, .c-stage, .c-owner, .c-date { width: auto; }
+}

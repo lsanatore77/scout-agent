@@ -16,12 +16,14 @@
                                     <!-- a click anywhere else closes the list; it sits under the list in the same layer -->
                                     <div class="veil" onclick={handleMenuClose}></div>
                                     <div class="list vlist" role="listbox" aria-label="List views">
-                                        <span class="cq-pick-head">List Views</span>
                                         <template for:each={views} for:item="v">
-                                            <div key={v.key} class={v.cls} role="option" aria-selected={v.selected} tabindex="0" data-key={v.key} onclick={handleView}>
-                                                <span class="tick" aria-hidden="true">{v.tick}</span>
-                                                <span class="cq-pick-n">{v.label}</span>
-                                                <span class="cq-sub vn">{v.n}</span>
+                                            <div key={v.key} role="presentation">
+                                                <template if:true={v.head}><span class="cq-pick-head vhead">{v.head}</span></template>
+                                                <div class={v.cls} role="option" aria-selected={v.selected} tabindex="0" data-key={v.key} onclick={handleView}>
+                                                    <span class="tick" aria-hidden="true">{v.tick}</span>
+                                                    <span class="cq-pick-n">{v.label}</span>
+                                                    <span class="cq-sub vn">{v.n}</span>
+                                                </div>
                                             </div>
                                         </template>
                                     </div>
@@ -112,6 +114,9 @@
                         </template>
                         <template if:false={hasMine}><div class="cq-infobox">You don't own any open NCs.</div></template>
                     </template>
+
+                    <!-- All Quality Records -->
+                    <template if:true={isFind}><c-cq-record-finder></c-cq-record-finder></template>
                 </template>
             </div>
         </section>

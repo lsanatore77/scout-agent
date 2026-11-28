@@ -18,6 +18,9 @@
 .vrow .cq-pick-n { flex: 1 1 auto; }
 .tick { width: 1rem; color: var(--cq-link); font-weight: 700; }
 .vn { font-variant-numeric: tabular-nums; }
+/* Your Work and Find: the two groups of views */
+.vhead { display: block; }
+div[role="presentation"] + div[role="presentation"] .vhead { border-top: 1px solid var(--cq-line); }
 .veil { position: fixed; inset: 0; z-index: 30; }
 
 /* the message at the top: what happened, Open, and dismiss */
