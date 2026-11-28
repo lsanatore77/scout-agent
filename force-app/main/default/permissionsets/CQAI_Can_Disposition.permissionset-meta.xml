@@ -5,6 +5,10 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
+        <apexClass>CqImplementWorkspace</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>CqEsign</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -16,7 +20,7 @@
         <enabled>true</enabled>
         <name>CQAI_Can_Disposition</name>
     </customPermissions>
-    <description>The Disposition workspace on an NC in Disposition / Investigate (custom permission Can Disposition). Group: CQ.AI Nonconformance.</description>
+    <description>Complete dispositions: the Disposition workspace on an NC in Disposition / Investigate, and the dispositioner's own rows in the Implement workspace (custom permission Can Disposition). Group: CQ.AI Nonconformance.</description>
     <fieldPermissions>
         <editable>false</editable>
         <field>compliancequest__SQX_Lot_Info__c.Batch__c</field>

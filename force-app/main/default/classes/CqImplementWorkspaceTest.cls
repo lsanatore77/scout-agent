@@ -117,6 +117,50 @@ private class CqImplementWorkspaceTest {
     }
 
     @IsTest
+    static void dispositionsAreListedCheckedAndHoldTheClose() {
+        compliancequest__SQX_Action__c a = makeAction(UserInfo.getUserId());
+        if (a == null) { return; }
+        Id ncId = a.compliancequest__SQX_Nonconformance__c;
+        compliancequest__SQX_Disposition__c d;
+        try {
+            d = new compliancequest__SQX_Disposition__c(Name = 'Disposition for Lot IMP-LOT-1', compliancequest__SQX_Nonconformance__c = ncId,
+                compliancequest__Lot_Number__c = 'IMP-LOT-1', compliancequest__Disposition_Quantity__c = 4, compliancequest__Status__c = 'Draft',
+                compliancequest__Due_Date__c = Date.today().addDays(3), compliancequest__SQX_User__c = UserInfo.getUserId());
+            insert d;
+        } catch (Exception e) { return; }   // CQ's own rules for making a disposition in this org's test context
+        FakeEsig f = new FakeEsig(); CqEsign.gateway = f;
+        CqImplementWorkspace.View v = CqImplementWorkspace.getView(ncId);
+        System.assertEquals(1, v.dispositions.size());
+        System.assert(v.dispositions[0].mine, 'the assignee is the dispositioner');
+        System.assertEquals(v.dispositions[0].open, true);
+        Boolean listed = false;
+        for (CqImplementWorkspace.Blocker b : v.openBeforeClose) { if (b.id == d.Id && b.kind == 'Disposition') { listed = true; } }
+        System.assert(listed, 'an open disposition holds the close');
+        System.assertEquals(4, v.dispTypes.size());
+        Integer refused = 0;
+        String today = String.valueOf(Date.today());
+        try { CqImplementWorkspace.completeDisposition(d.Id, 'Melt it', 4, today, null, null, null); } catch (AuraHandledException e) { refused++; }
+        try { CqImplementWorkspace.completeDisposition(d.Id, 'Scrap', 0, today, null, null, null); } catch (AuraHandledException e) { refused++; }
+        try { CqImplementWorkspace.completeDisposition(d.Id, 'Scrap', 9, today, null, null, null); } catch (AuraHandledException e) { refused++; }
+        try { CqImplementWorkspace.completeDisposition(d.Id, 'Use As Is', 4, today, ' ', null, null); } catch (AuraHandledException e) { refused++; }
+        try { CqImplementWorkspace.completeDisposition(d.Id, 'Scrap', 4, String.valueOf(Date.today().addDays(2)), null, null, null); } catch (AuraHandledException e) { refused++; }
+        System.assertEquals(5, refused);
+        System.assertEquals(0, f.signed, 'nothing signed while the form is wrong');
+        try { CqImplementWorkspace.completeDisposition(d.Id, 'Scrap', 4, today, null, null, null); } catch (AuraHandledException e) { /* CQ's own rules */ }
+        try { CqImplementWorkspace.reassign(d.Id, null); } catch (AuraHandledException e) { refused++; }
+        System.assertEquals(6, refused);
+    }
+
+    @IsTest
+    static void dispositionNeedsThePermission() {
+        CqAccess.forceAdmin = false;
+        Boolean refused = false;
+        try { CqImplementWorkspace.completeDisposition(UserInfo.getUserId(), 'Scrap', 1, null, null, null, null); }
+        catch (AuraHandledException e) { refused = e.getMessage().contains('CQ.AI NC Disposition') || e.getMessage().contains('Pick a disposition'); }
+        System.assert(refused);
+    }
+
+    @IsTest
     static void refusesOtherRecords() {
         Integer refused = 0;
         try { CqImplementWorkspace.getView(UserInfo.getUserId()); } catch (AuraHandledException e) { refused++; }

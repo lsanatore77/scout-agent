@@ -18,6 +18,7 @@ public with sharing class CqAccess {
     public static final String FIND = 'CQAI_Find_Records';
     public static final String ASK_CQ = 'CQAI_Ask_CQ';
     public static final String ALL_DIVISIONS = 'CQAI_All_Divisions';
+    public static final String DISPOSITION = 'CQAI_Can_Disposition';
 
     /** What each step is called in the message, and the permission set that gives it. */
     static final Map<String, List<String>> NAMES = new Map<String, List<String>>{
@@ -28,7 +29,8 @@ public with sharing class CqAccess {
         CLOSE => new List<String>{ 'close nonconformances', 'CQ.AI NC Close' },
         FIND => new List<String>{ 'find records', 'CQ.AI Find Records' },
         ASK_CQ => new List<String>{ 'use Ask CQ', 'CQ.AI Ask CQ' },
-        ALL_DIVISIONS => new List<String>{ 'see every division', 'CQ.AI All Divisions' }
+        ALL_DIVISIONS => new List<String>{ 'see every division', 'CQ.AI All Divisions' },
+        DISPOSITION => new List<String>{ 'complete dispositions', 'CQ.AI NC Disposition' }
     };
 
     static Boolean admin;

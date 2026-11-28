@@ -344,11 +344,18 @@
                                                 <template if:false={dlgNoMatrix}><span class="cq-hint">Approvers come from the matrix. CQ asks them when it is submitted.</span></template>
                                             </label>
                                         </template>
+                                        <template if:true={dlgIsDisp}>
+                                            <div class="cq-field">
+                                                <lightning-record-picker label="Dispositioner" required object-api-name="User" filter={dlgUserFilter} value={dlg.user} onchange={handleDlgUser} placeholder="Search people"></lightning-record-picker>
+                                                <span class="cq-hint">Starts as you. Every disposition made on this NC is assigned to this person.</span>
+                                                <template if:true={dlg.userWarn}><span class="cq-blocker">{dlg.userWarn}</span></template>
+                                            </div>
+                                        </template>
                                         <label class="cq-field"><span class="cq-label">{dlgNoteLabel}</span>
                                             <textarea rows="3" data-f="note" value={dlg.note} oninput={handleDlgInput} placeholder={dlgNotePh}></textarea>
                                             <span class="cq-hint">{dlgNoteHint}</span>
                                         </label>
-                                        <template if:true={dlgIsDisp}><p class="cq-note mnote">The disposition itself is decided in the Disposition workspace after triage.</p></template>
+                                        <template if:true={dlgIsDisp}><p class="cq-note mnote">The dispositioner decides what happens to the units after triage: in the Disposition workspace, or in Implement.</p></template>
                                     </div>
                                     <footer class="cq-modal-foot">
                                         <button class="cq-btn-outline" onclick={handleDlgCancel}>Cancel</button>

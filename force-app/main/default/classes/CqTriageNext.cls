@@ -48,6 +48,7 @@ public with sharing class CqTriageNext {
         public Boolean investigate; public String investigationDue; public Boolean investigationApproval;
         public Id matrixId;
         public String dispositionNote; public String investigationNote;     // optional: instructions for the disposer, what the investigator should look into
+        public Id dispositionerId;      // who the dispositions go to (CQ's Assignee); blank is the person completing triage
         public String repeatDecision; public String repeatReason; public Id repeatOfId; public Id repeatCapaId;
     }
     public static final List<String> REPEAT_DECISIONS = new List<String>{ 'Escalate to CAPA', 'Link to Earlier CAPA', 'Not Needed' };
@@ -146,6 +147,12 @@ public with sharing class CqTriageNext {
         if (disp && String.isBlank(c.dispositionDue)) { throw new AuraHandledException('Set the disposition due date.'); }
         if (inv && String.isBlank(c.investigationDue)) { throw new AuraHandledException('Set the investigation due date.'); }
         if ((dispAppr || invAppr) && c.matrixId == null) { throw new AuraHandledException('Choose an approval matrix.'); }
+        Id dispositioner = disp && c.dispositionerId != null ? c.dispositionerId : UserInfo.getUserId();
+        if (dispositioner != UserInfo.getUserId()) {
+            if (dispositioner.getSObjectType() != User.SObjectType) { throw new AuraHandledException('Pick the dispositioner.'); }
+            List<User> u = Database.query('SELECT Id FROM User WHERE Id = :dispositioner AND IsActive = true LIMIT 1');   // dynamic: IsActive does not compile here
+            if (u.isEmpty()) { throw new AuraHandledException('The dispositioner is not an active user. Pick someone else.'); }
+        }
         if (c.repeatOfId != null) {
             if (String.isBlank(c.repeatDecision) || !REPEAT_DECISIONS.contains(c.repeatDecision)) { throw new AuraHandledException('Choose what to do about the repeat: Escalate to CAPA, Link to Earlier CAPA or Not Needed.'); }
             if (c.repeatDecision != 'Escalate to CAPA' && String.isBlank(c.repeatReason)) { throw new AuraHandledException('Say why the repeat is not escalated to a CAPA.'); }
@@ -232,7 +239,7 @@ public with sharing class CqTriageNext {
         // 3. one draft disposition per impacted part and lot, for the Disposition workspace to pick up
         if (disp) {
             try {
-                List<String> made = createDraftDispositions(recordId, toDate(c.dispositionDue, DISPOSITION_DAYS));
+                List<String> made = createDraftDispositions(recordId, toDate(c.dispositionDue, DISPOSITION_DAYS), dispositioner);
                 if (made.isEmpty()) { warnings.add('No impacted parts or lots are left to dispose, so no disposition was created.'); }
                 d.created.addAll(made);
             } catch (DmlException e) {
@@ -276,8 +283,44 @@ public with sharing class CqTriageNext {
         return s;
     }
 
+    /** Who may be the dispositioner, for Triage's picker: whether they can complete dispositions, and their name. */
+    public class Dispositioner { @AuraEnabled public Id id; @AuraEnabled public String name; @AuraEnabled public Boolean canComplete; }
+
+    /**
+     * Whether a person can complete dispositions in CQ.AI (CQ.AI NC Disposition, or an administrator). canComplete is null
+     * when it cannot be told (the running user may not read permission assignments); Triage then shows no warning.
+     */
+    @AuraEnabled
+    public static Dispositioner dispositioner(Id userId) {
+        Dispositioner d = new Dispositioner();
+        if (userId == null || userId.getSObjectType() != User.SObjectType) { return d; }
+        d.id = userId;
+        List<User> u = Database.query('SELECT Id, Name FROM User WHERE Id = :userId LIMIT 1');
+        if (u.isEmpty()) { return d; }
+        d.name = u[0].Name;
+        try {
+            List<SObject> p = Database.query('SELECT Profile.PermissionsModifyAllData FROM User WHERE Id = :userId');
+            SObject prof = p.isEmpty() ? null : p[0].getSObject('Profile');
+            if (prof != null && prof.get('PermissionsModifyAllData') == true) { d.canComplete = true; return d; }
+            String perm = CqAccess.DISPOSITION;
+            Set<Id> sets = new Set<Id>();
+            for (SObject cp : Database.query('SELECT Id FROM CustomPermission WHERE DeveloperName = :perm')) {
+                Id cpId = cp.Id;
+                for (SObject a : Database.query('SELECT ParentId FROM SetupEntityAccess WHERE SetupEntityId = :cpId')) { sets.add((Id) a.get('ParentId')); }
+            }
+            d.canComplete = !sets.isEmpty() && !Database.query('SELECT Id FROM PermissionSetAssignment WHERE AssigneeId = :userId AND PermissionSetId IN :sets LIMIT 1').isEmpty();
+        } catch (Exception e) {
+            d.canComplete = null;
+        }
+        return d;
+    }
+
     /** A Draft disposition for each impacted part and lot with quantity left, unless one is already open for it. */
     public static List<String> createDraftDispositions(Id recordId, Date due) {
+        return createDraftDispositions(recordId, due, UserInfo.getUserId());
+    }
+    /** The same, assigned to the dispositioner (CQ's Assignee: CQ gives them the record and shares it). */
+    public static List<String> createDraftDispositions(Id recordId, Date due, Id assigneeId) {
         Set<Id> covered = new Set<Id>();
         for (compliancequest__SQX_Disposition__c x : [SELECT compliancequest__SQX_NC_Impacted_Product__c FROM compliancequest__SQX_Disposition__c
                 WHERE compliancequest__SQX_Nonconformance__c = :recordId AND compliancequest__Status__c NOT IN ('Complete', 'Void') WITH USER_MODE]) {
@@ -295,7 +338,7 @@ public with sharing class CqTriageNext {
                 compliancequest__SQX_Nonconformance__c = recordId, compliancequest__SQX_NC_Impacted_Product__c = ip.Id,
                 compliancequest__SQX_Part__c = ip.compliancequest__SQX_Impacted_Part__c, compliancequest__Lot_Number__c = ip.compliancequest__Lot_Number__c,
                 compliancequest__Disposition_Quantity__c = left, compliancequest__Status__c = 'Draft',
-                compliancequest__Due_Date__c = due, compliancequest__SQX_User__c = UserInfo.getUserId()));
+                compliancequest__Due_Date__c = due, compliancequest__SQX_User__c = assigneeId == null ? UserInfo.getUserId() : assigneeId));
             made.add(label + ' (' + num(left) + ')');
         }
         if (!ins.isEmpty()) { insert as user ins; }

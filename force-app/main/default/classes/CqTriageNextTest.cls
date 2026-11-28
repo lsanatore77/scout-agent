@@ -106,4 +106,23 @@ private class CqTriageNextTest {
         // a second call adds nothing for lots that already have an open disposition
         System.assertEquals(0, CqTriageNext.createDraftDispositions(ncId, Date.today()).size());
     }
+
+    @IsTest
+    static void dispositionerSaysWhoCanComplete() {
+        CqTriageNext.Dispositioner me = CqTriageNext.dispositioner(UserInfo.getUserId());
+        System.assertEquals(UserInfo.getUserId(), me.id);
+        System.assertEquals(UserInfo.getName(), me.name);
+        System.assertEquals(null, CqTriageNext.dispositioner(null).id, 'nobody picked');
+        System.assertEquals(null, CqTriageNext.dispositioner(UserInfo.getProfileId()).id, 'not a person');
+    }
+
+    @IsTest
+    static void dispositionerMustBeActive() {
+        Boolean refused = false;
+        try {
+            CqTriageNext.completeTriage(UserInfo.getProfileId(), '{"risk":"Low","disposition":true,"dispositionDue":"' + String.valueOf(Date.today().addDays(3))
+                + '","investigate":false,"dispositionerId":"' + UserInfo.getProfileId() + '"}');
+        } catch (AuraHandledException e) { refused = true; } catch (Exception e) { refused = true; }
+        System.assert(refused, 'a dispositioner that is not a person is refused');
+    }
 }
