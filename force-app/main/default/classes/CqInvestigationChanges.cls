@@ -41,6 +41,8 @@ public with sharing class CqInvestigationChanges {
         @AuraEnabled public List<Hyp> hypotheses = new List<Hyp>();
         @AuraEnabled public List<String> categories = new List<String>();
         @AuraEnabled public List<String> changeCategories = new List<String>();
+        // sources left out because the person cannot read them (CQ's permission sets differ by role); for the page to say so
+        @AuraEnabled public List<String> notShown = new List<String>();
     }
 
     @AuraEnabled
@@ -77,7 +79,10 @@ public with sharing class CqInvestigationChanges {
         String partName = v.partNumber == null ? 'the part' : v.partNumber;
 
         if (partId != null) {
+            // Each source below is skipped when the person cannot read its object or one of its fields (Lou, 28 Nov): a user-mode
+            // query then fails, and Salesforce reports it as 'Variable does not exist: tmpVar1'.
             // change orders on the part
+            try {
             for (compliancequest__SQX_Change_Order__c c : [
                     SELECT Id, Name, compliancequest__Title__c, compliancequest__Effective_Date__c, compliancequest__Target_Completion_Date__c, compliancequest__Submitted_Date__c
                     FROM compliancequest__SQX_Change_Order__c WHERE compliancequest__SQX_Product__c = :partId WITH USER_MODE]) {
@@ -85,7 +90,9 @@ public with sharing class CqInvestigationChanges {
                 Item it = dated(v, 'change', c.Id, c.Name, c.compliancequest__Title__c, 'Change order on ' + partName, d);
                 if (it != null) { it.category = 'Method'; v.items.add(it); }
             }
+            } catch (QueryException e) { v.notShown.add('Change orders'); }
             // controlled documents on the part
+            try {
             for (compliancequest__SQX_Controlled_Document__c c : [
                     SELECT Id, Name, compliancequest__Title__c, compliancequest__Description__c, compliancequest__Effective_Date__c, compliancequest__Date_Issued__c
                     FROM compliancequest__SQX_Controlled_Document__c WHERE compliancequest__SQX_Part__c = :partId WITH USER_MODE]) {
@@ -96,10 +103,12 @@ public with sharing class CqInvestigationChanges {
                 Item it = dated(v, 'document', c.Id, docName(c.Name), what, 'Controlled document on ' + partName, d);
                 if (it != null) { it.category = 'Method'; v.items.add(it); }
             }
+            } catch (QueryException e) { v.notShown.add('Controlled documents'); }
             // CQ's PLM objects (part revisions, the bill of materials) are left out for someone who cannot read them (Lou, 28 Nov):
             // a user-mode query on them fails with Salesforce's 'Variable does not exist: tmpVar1'
             Boolean plm = Schema.sObjectType.cqext__CQPLM_Part_Revision__c.isAccessible()
                 && Schema.sObjectType.cqext__CQPLM_Assembly__c.isAccessible() && Schema.sObjectType.cqext__CQPLM_Assembly_line_Item__c.isAccessible();
+            if (!plm) { v.notShown.add('Part revisions and the bill of materials'); }
             // the latest part revision, always shown
             List<cqext__CQPLM_Part_Revision__c> revs = !plm ? new List<cqext__CQPLM_Part_Revision__c>() : [
                 SELECT Id, Name, cqext__Effective_Date__c FROM cqext__CQPLM_Part_Revision__c
@@ -131,6 +140,7 @@ public with sharing class CqInvestigationChanges {
                 level = next;
             }
             Set<Id> partIds = parts.keySet();
+            try {
             for (compliancequest__SQX_Supplier_Deviation__c s : [
                     SELECT Id, Name, compliancequest__SQX_Part__c, compliancequest__Effective_Date__c, compliancequest__Expiration_Date__c
                     FROM compliancequest__SQX_Supplier_Deviation__c WHERE compliancequest__SQX_Part__c IN :partIds WITH USER_MODE]) {
@@ -144,9 +154,11 @@ public with sharing class CqInvestigationChanges {
                 it.untilDay = to1; it.inEffect = true; it.rating = from1 >= v.startDate.addDays(-CLOSE_DAYS) ? COULD : WORTH; it.category = 'Materials';
                 v.items.add(it);
             }
+            } catch (QueryException e) { v.notShown.add('Supplier deviations'); }
         }
         // the affected lots
         if (!lots.isEmpty()) {
+            try {
             for (compliancequest__SQX_Lot_Info__c l : [
                     SELECT Id, Name, compliancequest__Manufacturing_Date__c FROM compliancequest__SQX_Lot_Info__c WHERE Name IN :lots WITH USER_MODE]) {
                 Date d = toDate(l.compliancequest__Manufacturing_Date__c);
@@ -155,9 +167,11 @@ public with sharing class CqInvestigationChanges {
                 it.onTimeline = d != null && d >= v.windowStart && d <= v.startDate;
                 v.items.add(it);
             }
+            } catch (QueryException e) { v.notShown.add('Lot build dates'); }
         }
         // the NC's equipment and its last calibration
         if (equipmentId != null) {
+            try {
             compliancequest__SQX_Equipment__c e = [SELECT Id, Name, compliancequest__Equipment_Description__c FROM compliancequest__SQX_Equipment__c WHERE Id = :equipmentId WITH USER_MODE];
             List<compliancequest__SQX_Calibration__c> cals = [
                 SELECT Id, Name, compliancequest__Calibration_Date__c, compliancequest__Next_Calibration_Date__c
@@ -179,6 +193,7 @@ public with sharing class CqInvestigationChanges {
                 it.onTimeline = last != null && last >= v.windowStart && last <= v.startDate;
                 v.items.add(it);
             }
+            } catch (QueryException e) { v.notShown.add('Equipment calibration'); }
         }
         // changes added by hand
         for (Investigation_Change__c c : [
