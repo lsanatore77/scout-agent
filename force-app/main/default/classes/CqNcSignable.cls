@@ -11,7 +11,7 @@ public with sharing class CqNcSignable implements CqSignable {
     static final String DEMO_NOTE = ' · Demo mode';
 
     public Integer signatureCount(Id recordId) {
-        return [SELECT COUNT() FROM compliancequest__SQX_NC_Record_Activity__c WHERE compliancequest__SQX_Nonconformance__c = :recordId WITH USER_MODE];
+        return [SELECT COUNT() FROM compliancequest__SQX_NC_Record_Activity__c WHERE compliancequest__SQX_Nonconformance__c = :recordId WITH SYSTEM_MODE];
     }
 
     /** The signature row, written once CQ has confirmed the password. CreatedBy and CreatedDate are the signer and time. */
@@ -31,6 +31,8 @@ public with sharing class CqNcSignable implements CqSignable {
             compliancequest__Comment_Long__c = text.left(32768),
             compliancequest__Modified_By__c = (UserInfo.getName() + ' (' + UserInfo.getUserName() + ') · ' + VERIFIED + (demo ? DEMO_NOTE : '')).left(255),
             compliancequest__Transaction_Id__c = tokenHash == null ? null : tokenHash.left(80));
-        Database.insert(row, AccessLevel.USER_MODE);
+        // system mode (Lou, 28 Nov): the row is the audit record of a signature CQ has just checked, written only by this code;
+        // CQ's permission sets give signers no edit on these log fields, and they should not be able to write log rows themselves
+        Database.insert(row, AccessLevel.SYSTEM_MODE);
     }
 }
