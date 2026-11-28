@@ -47,7 +47,14 @@
 .footacts.none, .footacts.none + .footsep { display: none; }
 /* a line between the two rows, across the whole card (through .cq-ws-main's 20px padding) */
 .footsep { align-self: stretch; margin: 0 -20px; border-top: 1px solid var(--cq-line); }
-.navarrows { display: inline-flex; gap: var(--cq-s1); }
+.navarrows { display: inline-flex; gap: var(--cq-s1); margin-left: auto; }
+/* More Details (Lou, 28 Nov, option C): the link at the left of the footer line, the arrows at the right; the panel opens
+   under the workspace. Shell-local while cqStyles is on hold: backlog. */
+.footnav { align-self: stretch; display: flex; align-items: center; gap: var(--cq-s4); min-height: 36px; }
+.mdlink { padding: 0; border: 0; background: none; font: inherit; font-size: var(--cq-fs-meta); font-weight: 600; color: var(--cq-link); cursor: pointer; }
+.mdlink:hover { text-decoration: underline; }
+.mdlink:focus-visible { outline: 2px solid var(--cq-link); outline-offset: 2px; }
+.mdwrap { padding: var(--cq-s4) 20px var(--cq-s5); border-top: 1px solid var(--cq-line); background: var(--cq-bg); }
 .arrow { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
          background: none; color: var(--cq-link); cursor: pointer; }
 .arrow:hover { background: var(--cq-link-soft); }

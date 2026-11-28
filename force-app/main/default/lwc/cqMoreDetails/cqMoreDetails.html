@@ -1,0 +1,57 @@
+<template>
+    <section class="md" aria-label="More Details">
+        <div class="mdhead">
+            <h3 class="cq-card-title nom">More Details</h3>
+            <span class="cq-sub">From the page layout &middot; <a class="cq-link" href={cqUrl} target="_blank">Open in CQ</a> for History, Workflow and CQ's own buttons</span>
+        </div>
+        <template if:true={error}><div class="cq-msg crit" role="alert">{error}</div></template>
+        <template if:false={ready}><template if:false={error}><div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div><span class="cq-sub">Reading the details&hellip;</span></div></template></template>
+        <template if:true={ready}>
+            <template for:each={shownSections} for:item="s">
+                <div key={s.key} class="sec">
+                    <button class="sechd" data-key={s.key} onclick={handleSection} aria-expanded={s.open}>
+                        <span class="mk" aria-hidden="true">{s.mark}</span><span class="cq-strong">{s.heading}</span>
+                        <template if:false={s.open}><span class="cq-sub sum">{s.summary}</span></template>
+                    </button>
+                    <template if:true={s.open}>
+                        <dl class="kvs">
+                            <template for:each={s.items} for:item="f">
+                                <div key={f.key} class={f.cls}><dt>{f.label}</dt><dd>{f.value}</dd></div>
+                            </template>
+                        </dl>
+                    </template>
+                </div>
+            </template>
+            <template if:true={emptySections}><p class="cq-note">No values yet: {emptySections}.</p></template>
+
+            <template if:true={hasLists}>
+                <div class="cq-card-title rlt">Related</div>
+                <template for:each={shownLists} for:item="l">
+                    <div key={l.key} class="rl">
+                        <button class="rlh" data-key={l.key} onclick={handleList} aria-expanded={l.open}>
+                            <span class="mk" aria-hidden="true">{l.mark}</span><span class="cq-strong">{l.label}</span><span class="cq-sub">{l.count}</span>
+                        </button>
+                        <template if:true={l.open}>
+                            <div class="cq-tblwrap"><table class="cq-tbl compact">
+                                <thead><tr><template for:each={l.cols} for:item="c"><th key={c.key} scope="col">{c.label}</th></template></tr></thead>
+                                <tbody>
+                                    <template for:each={l.rows} for:item="r">
+                                        <tr key={r.key}>
+                                            <template for:each={r.cells} for:item="c">
+                                                <td key={c.key}>
+                                                    <template if:true={c.link}><a href="#" data-id={r.id} onclick={handleRow}>{c.text}</a></template>
+                                                    <template if:false={c.link}>{c.text}</template>
+                                                </td>
+                                            </template>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table></div>
+                        </template>
+                    </div>
+                </template>
+                <template if:true={emptyLists}><p class="cq-note">None yet: {emptyLists}.</p></template>
+            </template>
+        </template>
+    </section>
+</template>

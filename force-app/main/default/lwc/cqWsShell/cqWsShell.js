@@ -52,6 +52,15 @@ export default class CqWsShell extends LightningElement {
     @api theme;
     /** A link at the bottom right of the header, beside Change Workspace (Triage: Triage at a Glance). Clicking it fires headerlink. */
     @api headerLink;
+    /** More Details (Lou, 28 Nov; board "More Details on an NC", option C): a link at the left of the footer line opens the
+     *  record's fields and related lists under the workspace (c-cq-more-details). Every workspace with a record has it. */
+    @api hideDetails = false;
+    detailsOpen = false;
+    get showDetailsLink() { return !!this.recordId && !this.hideDetails; }
+    get detailsOnly() { return !this.showFoot && this.showDetailsLink; }
+    get detailsLabel() { return this.detailsOpen ? 'Hide Details \u25B4' : 'More Details \u25BE'; }
+    get detailsExpanded() { return String(this.detailsOpen); }
+    handleDetails() { this.detailsOpen = !this.detailsOpen; }
 
     look = { steps: 'left', theme: '' };
     hasSide = false;
