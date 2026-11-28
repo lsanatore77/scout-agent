@@ -5,10 +5,14 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
+        <apexClass>CqEsign</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>CqWsSettings</apexClass>
         <enabled>true</enabled>
     </classAccesses>
-    <description>Open any CQ.AI workspace: header settings, audit trail. Every other CQ.AI set needs it. Group: CQ.AI Quality Base.</description>
+    <description>Open any CQ.AI workspace: header settings, audit trail, and the electronic signature check every signing step uses. Every other CQ.AI set needs it. Group: CQ.AI Quality Base.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>CQ.AI Base</label>
 </PermissionSet>
