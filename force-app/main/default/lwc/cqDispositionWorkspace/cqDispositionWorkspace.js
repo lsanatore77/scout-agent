@@ -148,7 +148,8 @@ export default class CqDispositionWorkspace extends NavigationMixin(LightningEle
         const by = {};
         this.forms.forEach((f) => f.rows.forEach((r) => { if (r.type) { by[r.type] = (by[r.type] || 0) + this.num(r.qty); } }));
         const parts = Object.keys(by).map((t) => t + ' ' + this.fmt(by[t]));
-        return parts.length ? parts.join(' · ') : 'Choose a Type';
+        if (parts.length) { return parts.join(' · '); }
+        return this.v.pendingLot && !this.forms.length ? 'Needs a Quantity' : 'Choose a Type';
     }
     get doneSummary() {
         const recs = this.result ? this.result.done : this.allRecords.filter((r) => r.status === 'Complete');

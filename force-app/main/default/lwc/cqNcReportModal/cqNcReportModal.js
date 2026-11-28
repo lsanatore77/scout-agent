@@ -362,6 +362,8 @@ export default class CqNcReportModal extends LightningModal {
     }
     get partLabel() { const p = this.v.part; return p ? (p.partNumber || p.name) : ''; }
     get showPartPicker() { return !this.v.part; }
+    /** The part's id, so the Lot box lists that part's lots from CQ. */
+    get partId() { return this.v.part ? this.v.part.id : null; }
     get lotText() { return this.v.lot || 'Not found'; }
     get lotNone() { return this.v.lot ? '' : 'none'; }
     get qtyText() { return this.v.quantity || 'Not found'; }

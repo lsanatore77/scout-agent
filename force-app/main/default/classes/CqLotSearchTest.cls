@@ -24,5 +24,8 @@ private class CqLotSearchTest {
         System.assertEquals('LS-002', o[1].lot);
         System.assert(o[1].suggested, 'made 3 days after the NC lot, so CQ.AI suggests it');
         System.assert(!o[0].suggested);
+        // Report an NC: the part's lots before there is an NC
+        System.assertEquals(3, CqLotSearch.lotsForPart(p.Id).size());
+        System.assertEquals(0, CqLotSearch.lotsForPart(null).size());
     }
 }

@@ -3,6 +3,7 @@
 /* the search box and list come from cqStyles (.cq-pick*); a lot's line here also shows its made date and status */
 :host { display: block; min-width: 0; }
 .wrap { max-width: 240px; }
+.wrap.full { max-width: none; }
 .cq-pick .list { right: auto; width: 440px; max-width: 90vw; }
 .opt { display: flex; align-items: center; gap: 12px; padding: 0.45rem 0.75rem; border-top: 1px solid var(--cq-line); cursor: pointer; }
 .opt.on, .opt:hover { background: var(--cq-link-soft); }

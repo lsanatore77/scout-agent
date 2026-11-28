@@ -117,8 +117,8 @@
                                             <template if:false={showPartPicker}><div class="cq-pick-picked"><span class="cq-pick-label">{partLabel}</span><button class="cq-pick-x" onclick={handleClearPart} aria-label="Clear the part">&times;</button></div></template>
                                             <template if:true={showPartPicker}><c-cq-part-picker onchange={handlePart}></c-cq-part-picker></template>
                                         </div>
-                                        <label class="cq-field"><span class="cq-label">Lot</span>
-                                            <input type="text" maxlength="80" data-field="lot" value={v.lot} oninput={handleField} /></label>
+                                        <div class="cq-field"><span class="cq-label">Lot</span>
+                                            <c-cq-nc-lot-picker full part-id={partId} data-field="lot" value={v.lot} oninput={handleField} label="Lot" placeholder=""></c-cq-nc-lot-picker></div>
                                         <label class="cq-field"><span class="cq-label">Defective Quantity</span>
                                             <input type="number" min="1" data-field="quantity" value={v.quantity} oninput={handleField} /></label>
                                         <label class="cq-field"><span class="cq-label">Type</span>

@@ -2,7 +2,8 @@
  * The lots a person can pick from when adding a lot to an NC (Lou, 28 Nov 2026; board "Lots on an NC", + Add Lot).
  * The NC's part's lots from CQ's lot records, newest first, each with when it was made and its release status. Lots
  * already on the NC are left out; lots CQ.AI suggests checking are marked. The page filters as the person types, and
- * always lets them use a lot number that is not in CQ's lot records (reported lots often are not).
+ * always lets them use a lot number that is not in CQ's lot records (reported lots often are not). Report an NC uses the
+ * same list for the part chosen on the form (lotsForPart).
  */
 public with sharing class CqLotSearch {
     public static final Integer MAX = 500;
@@ -23,7 +24,18 @@ public with sharing class CqLotSearch {
         for (CqTriageImpact.Lot l : x.lots) { if (l.lot != null) { onNc.add(key(l.lot)); } }
         Set<String> sug = new Set<String>();
         for (CqTriageImpact.Suggestion s : x.suggestions) { if (s.lot != null) { sug.add(key(s.lot)); } }
-        Id partId = x.partId;
+        return fromPart(x.partId, onNc, sug);
+    }
+
+    /** A part's lots with no NC yet (Report an NC: the part chosen on the form). */
+    @AuraEnabled
+    public static List<Option> lotsForPart(Id partId) {
+        if (partId == null) { return new List<Option>(); }
+        return fromPart(partId, new Set<String>(), new Set<String>());
+    }
+
+    static List<Option> fromPart(Id partId, Set<String> onNc, Set<String> sug) {
+        List<Option> out = new List<Option>();
         Integer max = MAX;
         for (compliancequest__SQX_Lot_Info__c li : (List<compliancequest__SQX_Lot_Info__c>) Database.query(
                 'SELECT Name, compliancequest__Manufacturing_Date__c, Release_Status__c FROM compliancequest__SQX_Lot_Info__c'

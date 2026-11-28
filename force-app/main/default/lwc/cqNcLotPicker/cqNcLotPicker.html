@@ -1,7 +1,7 @@
 <template>
-    <div class="cq-pick wrap">
+    <div class={wrapCls}>
         <div class="cq-pick-box">
-            <input type="text" class="cq-pick-in" value={value} placeholder={placeholder} aria-label={label} autocomplete="off"
+            <input type="text" class="cq-pick-in" maxlength="80" value={value} placeholder={placeholder} aria-label={label} autocomplete="off"
                 role="combobox" aria-autocomplete="list" aria-expanded={showList}
                 oninput={handleInput} onfocus={handleFocus} onblur={handleBlur} onkeydown={handleKey} />
             <lightning-icon icon-name="utility:search" size="x-small" class="cq-pick-icon" alternative-text=""></lightning-icon>
