@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSetGroup xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Everyone who uses CQ.AI: Base, Quality Home (with approvals), Report a Problem, Find Records, Inbox, Ask CQ.</description>
+    <label>CQ.AI Quality Base</label>
+    <permissionSets>CQAI_Base</permissionSets>
+    <permissionSets>CQAI_Quality_Home</permissionSets>
+    <permissionSets>CQAI_Report_a_Problem</permissionSets>
+    <permissionSets>CQAI_Find_Records</permissionSets>
+    <permissionSets>CQAI_Inbox</permissionSets>
+    <permissionSets>CQAI_Ask_CQ</permissionSets>
+    <status>Updated</status>
+</PermissionSetGroup>

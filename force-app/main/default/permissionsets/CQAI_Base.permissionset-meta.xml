@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <classAccesses>
+        <apexClass>CqAuditTrail</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>CqWsSettings</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <description>Open any CQ.AI workspace: header settings, audit trail. Every other CQ.AI set needs it. Group: CQ.AI Quality Base.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>CQ.AI Base</label>
+</PermissionSet>

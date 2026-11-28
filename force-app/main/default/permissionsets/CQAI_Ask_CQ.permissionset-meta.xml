@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <classAccesses>
+        <apexClass>AskCqAgents</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>AskCqService</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>AskCqWorkspaceController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>CQAI_Ask_CQ</name>
+    </customPermissions>
+    <description>Ask CQ.AI in the workspace headers (custom permission Ask CQ). Group: CQ.AI Quality Base. Access to the Ask CQ credential is added by an admin.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>CQ.AI Ask CQ</label>
+</PermissionSet>

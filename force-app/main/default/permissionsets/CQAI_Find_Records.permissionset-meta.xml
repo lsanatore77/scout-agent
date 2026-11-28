@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <classAccesses>
+        <apexClass>CqRecordFinder</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>CQAI_Find_Records</name>
+    </customPermissions>
+    <description>All Quality Records (custom permission Find Records). Group: CQ.AI Quality Base.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>CQ.AI Find Records</label>
+</PermissionSet>

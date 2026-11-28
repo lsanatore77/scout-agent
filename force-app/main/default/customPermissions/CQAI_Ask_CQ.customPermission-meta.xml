@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>CQ.AI: see and use Ask CQ.AI in the workspace headers.</description>
+    <isLicensed>false</isLicensed>
+    <label>Ask CQ</label>
+</CustomPermission>
