@@ -30,6 +30,7 @@ public with sharing class CqCorrectionWorkspace {
         @AuraEnabled public String remark; @AuraEnabled public String completedBy; @AuraEnabled public String assignedBy;
         @AuraEnabled public Id assigneeId; @AuraEnabled public String assignee;
         @AuraEnabled public Boolean mine = false; @AuraEnabled public Boolean canAct = false;
+        @AuraEnabled public String noAccess;   // theirs and open, but they may not complete corrections (CqAccess): the message to show
         @AuraEnabled public Boolean needsVerification = false; @AuraEnabled public String verifier;
         @AuraEnabled public Id ncId; @AuraEnabled public String ncName; @AuraEnabled public String ncTitle; @AuraEnabled public String problem;
         @AuraEnabled public Id partId; @AuraEnabled public String partNumber; @AuraEnabled public String lot; @AuraEnabled public String ncOwner;
@@ -55,6 +56,10 @@ public with sharing class CqCorrectionWorkspace {
         v.assigneeId = a.compliancequest__SQX_User__c; v.assignee = a.compliancequest__SQX_User__r == null ? null : a.compliancequest__SQX_User__r.Name;
         v.mine = a.compliancequest__SQX_User__c == UserInfo.getUserId();
         v.canAct = v.mine && a.compliancequest__Status__c == 'Open';
+        if (v.canAct && !CqAccess.has(CqAccess.COMPLETE)) {
+            v.canAct = false;
+            v.noAccess = 'You don\'t have permission to complete corrections. Ask your administrator for the CQ.AI NC Complete Corrections permission set.';
+        }
         v.needsVerification = a.compliancequest__Verification_Required__c == 'Yes';
         v.verifier = a.compliancequest__SQX_Verification_User__r == null ? null : a.compliancequest__SQX_Verification_User__r.Name;
 
@@ -151,6 +156,7 @@ public with sharing class CqCorrectionWorkspace {
     }
 
     static compliancequest__SQX_Action__c refuseUnlessMine(Id recordId) {
+        CqAccess.require(CqAccess.COMPLETE);
         compliancequest__SQX_Action__c a = action(recordId);
         if (a.compliancequest__SQX_User__c != UserInfo.getUserId()) {
             throw new AuraHandledException('Only ' + (a.compliancequest__SQX_User__r == null ? 'the assignee' : a.compliancequest__SQX_User__r.Name) + ' can complete this correction.');

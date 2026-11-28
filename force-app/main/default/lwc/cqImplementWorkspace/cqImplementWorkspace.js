@@ -131,9 +131,9 @@ export default class CqImplementWorkspace extends LightningElement {
                 ...k, key: k.id, href: '/lightning/r/' + k.id + '/view', dueText: this.dateText(k.due), dueSub, dueSubCls: late ? 'sub crit' : 'sub',
                 statusText, statusCls, titleText: k.title || k.name,
                 assigneeText: k.mine ? (k.assignee || '—') + ' (you)' : k.assignee || '—',
-                showComplete: k.open && k.mine,
-                showRemind: k.open && !k.mine && v.isOwner && v.canNotify && !!k.assigneeId,
-                showReassign: k.open && v.isOwner
+                showComplete: k.open && k.mine && v.mayComplete,
+                showRemind: k.open && !k.mine && v.isOwner && v.mayImplement && v.canNotify && !!k.assigneeId,
+                showReassign: k.open && v.isOwner && v.mayImplement
             };
         });
     }
@@ -159,9 +159,9 @@ export default class CqImplementWorkspace extends LightningElement {
                 href: '/lightning/r/' + r.id + '/view', dueText: this.dateText(r.due), dueSub, dueSubCls: late ? 'sub crit' : 'sub',
                 statusText, statusCls, verText, verCls: r.canVerify ? 'you' : '',
                 assigneeText: r.mine ? (r.assignee || '—') + ' (you)' : r.assignee || '—',
-                showComplete: isOpen && r.mine,
-                showRemind: isOpen && !r.mine && v.isOwner && v.canNotify && !!r.assigneeId,
-                showReassign: isOpen && v.isOwner,
+                showComplete: isOpen && r.mine && v.mayComplete,
+                showRemind: isOpen && !r.mine && v.isOwner && v.mayImplement && v.canNotify && !!r.assigneeId,
+                showReassign: isOpen && v.isOwner && v.mayImplement,
                 showVerify: r.canVerify
             };
         });
@@ -331,7 +331,7 @@ export default class CqImplementWorkspace extends LightningElement {
     get blockers() {
         return (this.v.openBeforeClose || []).map((b) => {
             const cn = (this.v.containments || []).find((k) => k.id === b.id);
-            return { ...b, key: b.id, href: '/lightning/r/' + b.id + '/view', canDo: !!(cn && cn.mine), statusText: b.status || 'Draft' };
+            return { ...b, key: b.id, href: '/lightning/r/' + b.id + '/view', canDo: !!(cn && cn.mine && this.v.mayComplete), statusText: b.status || 'Draft' };
         });
     }
     get hasBlockers() { return this.blockers.length > 0; }

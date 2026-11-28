@@ -53,7 +53,9 @@ public with sharing class CqImplementWorkspace {
         @AuraEnabled public Boolean canNotify = false;    // CQ's task notification type is in the org
         @AuraEnabled public String status; @AuraEnabled public String resolution; @AuraEnabled public String closeComment;
         @AuraEnabled public Date closedOn; @AuraEnabled public Id capaId; @AuraEnabled public String capaName;
-        @AuraEnabled public Boolean canClose = false;     // Complete (in Verification) and the running user owns it
+        @AuraEnabled public Boolean canClose = false;     // Complete (in Verification), the running user owns it, and may close (CqAccess)
+        @AuraEnabled public Boolean mayImplement = false; // may remind and reassign (CQ.AI NC Implement)
+        @AuraEnabled public Boolean mayComplete = false;  // may complete their own corrections and containments (CQ.AI NC Complete Corrections)
         @AuraEnabled public Boolean closed = false;
         @AuraEnabled public List<Containment> containments = new List<Containment>();
         @AuraEnabled public List<Blocker> openBeforeClose = new List<Blocker>();
@@ -73,7 +75,10 @@ public with sharing class CqImplementWorkspace {
         v.closedOn = nc.compliancequest__Close_Date__c; v.capaId = nc.compliancequest__SQX_CAPA__c;
         v.capaName = nc.compliancequest__SQX_CAPA__r == null ? null : nc.compliancequest__SQX_CAPA__r.Name;
         v.closed = nc.compliancequest__Status__c == 'Closed';
-        v.canClose = v.isOwner && nc.compliancequest__Status__c == 'Complete';
+        v.canClose = v.isOwner && nc.compliancequest__Status__c == 'Complete' && CqAccess.has(CqAccess.CLOSE);
+        v.mayImplement = CqAccess.has(CqAccess.IMPLEMENT);
+        v.mayComplete = CqAccess.has(CqAccess.COMPLETE);
+        Boolean mayVerify = CqAccess.has(CqAccess.VERIFY);
         for (compliancequest__SQX_Nonconformance__c s : [SELECT toLabel(compliancequest__Record_Stage__c) FROM compliancequest__SQX_Nonconformance__c WHERE Id = :nc.Id WITH USER_MODE]) {
             v.stage = s.compliancequest__Record_Stage__c;
         }
@@ -110,7 +115,7 @@ public with sharing class CqImplementWorkspace {
             r.verifiedOn = a.compliancequest__Verified_Date__c; r.verifiedBy = a.compliancequest__Verified_By__c; r.verifiedComment = a.compliancequest__Verified_Comments__c;
             r.toVerify = r.needsVerification && r.status == 'Complete' && r.verifiedOn == null;
             // the named verifier verifies; with nobody named, the NC owner does
-            r.canVerify = r.toVerify && (r.verifierId != null ? r.verifierId == me : v.isOwner);
+            r.canVerify = mayVerify && r.toVerify && (r.verifierId != null ? r.verifierId == me : v.isOwner);
             v.rows.add(r);
             byId.put(a.Id, r);
         }
@@ -172,6 +177,7 @@ public with sharing class CqImplementWorkspace {
     /** The assignee completes their containment: what was contained becomes CQ's Containment Summary. */
     @AuraEnabled
     public static Result completeContainment(Id containmentId, String whatWasContained, String completedOn, String comment, String password) {
+        CqAccess.require(CqAccess.COMPLETE);
         compliancequest__SQX_Containment__c c = containment(containmentId);
         if (c.compliancequest__SQX_User__c != UserInfo.getUserId()) {
             throw new AuraHandledException('Only ' + (c.compliancequest__SQX_User__r == null ? 'the assignee' : c.compliancequest__SQX_User__r.Name) + ' can complete ' + c.Name + '.');
@@ -226,6 +232,7 @@ public with sharing class CqImplementWorkspace {
     /** Verify a done correction: the verifier confirms it was done and worked, signing first when CQ's policy asks. */
     @AuraEnabled
     public static Result verify(Id actionId, String verifiedComment, String comment, String password) {
+        CqAccess.require(CqAccess.VERIFY);
         compliancequest__SQX_Action__c a = action(actionId);
         compliancequest__SQX_Nonconformance__c nc = nc(a.compliancequest__SQX_Nonconformance__c);
         Boolean waiting = a.compliancequest__Verification_Required__c == 'Yes' && a.compliancequest__Status__c == 'Complete' && a.compliancequest__Verified_Date__c == null;
@@ -261,6 +268,7 @@ public with sharing class CqImplementWorkspace {
     /** The owner closes the NC once every correction is done: the resolution, the closing summary, and their signature. */
     @AuraEnabled
     public static Result close(Id recordId, String resolution, String summary, String comment, String password) {
+        CqAccess.require(CqAccess.CLOSE);
         compliancequest__SQX_Nonconformance__c nc = nc(recordId);
         if (!isOwner(nc)) { throw new AuraHandledException('Only the NC owner can close ' + nc.Name + '.'); }
         if (nc.compliancequest__Status__c != 'Complete') {
@@ -349,6 +357,7 @@ public with sharing class CqImplementWorkspace {
     /** An open correction or containment, as the owner's reminder and reassign see it. */
     class Item { Id id; String name; String title; Id assigneeId; String assignee; Date due; }
     static Item ownersOpen(Id recordId) {
+        CqAccess.require(CqAccess.IMPLEMENT);
         Item it = new Item();
         Id ncId; String status; Boolean open;
         if (recordId != null && recordId.getSObjectType() == compliancequest__SQX_Containment__c.SObjectType) {
@@ -375,10 +384,8 @@ public with sharing class CqImplementWorkspace {
     }
 
     static Boolean isOwner(compliancequest__SQX_Nonconformance__c nc) {
-        if (nc.OwnerId == UserInfo.getUserId()) { return true; }
-        // an administrator stands in for the owner (dynamic, as in CqFieldActionClose: the field does not compile here)
-        List<SObject> p = Database.query('SELECT PermissionsModifyAllData FROM Profile WHERE Id = \'' + UserInfo.getProfileId() + '\'');
-        return !p.isEmpty() && (Boolean) p[0].get('PermissionsModifyAllData');
+        // the owner, or an administrator standing in for the owner
+        return nc.OwnerId == UserInfo.getUserId() || CqAccess.isAdmin();
     }
 
     static Id notifyTypeId() {

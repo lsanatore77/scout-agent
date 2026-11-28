@@ -129,7 +129,8 @@ export default class CqCorrectionWorkspace extends NavigationMixin(LightningElem
         const v = this.v;
         const rows = [];
         if (v.status === 'Open') {
-            rows.push({ key: 'who', k: 'Assignee', v: (v.assignee || '—') + '. Only they can complete it.' });
+            rows.push({ key: 'who', k: 'Assignee', v: v.noAccess ? (v.assignee || '—') + ' (you)' : (v.assignee || '—') + '. Only they can complete it.' });
+            if (v.noAccess) { rows.push({ key: 'acc', k: 'Access', v: v.noAccess }); }
             rows.push({ key: 'due', k: 'Due', v: this.dueText });
         } else {
             rows.push({ key: 's', k: 'Status', v: v.status || '—' });
