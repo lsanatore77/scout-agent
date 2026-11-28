@@ -295,7 +295,10 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
     planForm;              // the Add Action / Edit popup: { idx (null for a new action), title, description, type, due, userId, userName }
     @wire(getRecord, { recordId: '$planUserId', fields: ['User.Name'] })
     wiredPlanUser({ data }) {
-        if (data && this.planForm && this.planForm.userId === data.id) { this.planForm = { ...this.planForm, userName: data.fields.Name.value }; }
+        // only when the name is new: a fresh planForm re-renders the picker, which must not start another round (Lou, 28 Nov)
+        if (data && this.planForm && this.planForm.userId === data.id && this.planForm.userName !== data.fields.Name.value) {
+            this.planForm = { ...this.planForm, userName: data.fields.Name.value };
+        }
     }
     get planUserId() { return this.planForm && this.planForm.userId ? this.planForm.userId : undefined; }
     get planFormOpen() { return !!this.planForm; }
@@ -326,7 +329,9 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
     handlePlanFormInput(event) { this.planForm = { ...this.planForm, [event.currentTarget.dataset.f]: event.target.value }; }
     handlePlanFormOwner(event) {
         const id = event.detail ? event.detail.recordId : null;
-        this.planForm = { ...this.planForm, userId: id, userName: id ? this.planForm.userName : null };
+        // the picker reports its value again when it is redrawn; the same person is no change, or the pop-up loops and freezes
+        if ((id || null) === (this.planForm.userId || null)) { return; }
+        this.planForm = { ...this.planForm, userId: id, userName: null };
     }
     handlePlanFormCancel() { this.planForm = undefined; }
     handlePlanFormKey(event) { if (event.key === 'Escape') { this.handlePlanFormCancel(); } }
