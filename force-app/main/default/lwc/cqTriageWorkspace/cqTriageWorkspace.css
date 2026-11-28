@@ -1,3 +1,6 @@
 @import 'c/cqStyles';
 
 :host { display: block; color: var(--cq-ink); font-size: var(--cq-fs-meta); }
+/* the details-only view (page-local: CSS on hold, docs/backlog.md) */
+.view { display: flex; flex-direction: column; gap: var(--cq-s3); }
+.note { display: flex; align-items: center; justify-content: space-between; gap: var(--cq-s3); }

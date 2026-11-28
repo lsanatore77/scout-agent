@@ -204,6 +204,35 @@ public with sharing class CqTriageController {
         return getGlance(recordId).fieldAction;
     }
 
+    /** Whether the running user can triage this NC now, and if not, what the page tells them (Lou, 28 Nov). */
+    public class Access {
+        @AuraEnabled public Boolean canWork = false;   // owns it, or CQ has shared it with them to edit; never while a queue owns it
+        @AuraEnabled public Boolean canTake = false;   // it waits in one of their triage queues and they can own NCs
+        @AuraEnabled public String name; @AuraEnabled public String owner;
+        @AuraEnabled public Boolean inQueue = false;   // a queue owns it
+    }
+
+    /** Someone with the NC Triage set triages an NC they can edit; a queue's NC is taken first (Take Ownership). */
+    @AuraEnabled
+    public static Access getAccess(Id recordId) {
+        compliancequest__SQX_Nonconformance__c nc = [SELECT Id, Name, OwnerId, Owner.Name, compliancequest__Record_Stage__c
+                                                     FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH USER_MODE];
+        Access a = new Access();
+        a.name = nc.Name; a.owner = nc.Owner.Name;
+        Id me = UserInfo.getUserId();
+        a.inQueue = !String.valueOf(nc.OwnerId).startsWith('005');
+        if (a.inQueue) {
+            a.canTake = nc.compliancequest__Record_Stage__c == 'Triage' && CqTriageInbox.myQueues().containsKey(nc.OwnerId) && CqTriageInbox.canOwn(me);
+            return a;
+        }
+        if (nc.OwnerId == me) { a.canWork = true; return a; }
+        // dynamic, as elsewhere: UserRecordAccess does not compile here
+        for (SObject r : Database.query('SELECT RecordId, HasEditAccess FROM UserRecordAccess WHERE UserId = :me AND RecordId = :recordId')) {
+            a.canWork = (Boolean) r.get('HasEditAccess');
+        }
+        return a;
+    }
+
     private static compliancequest__SQX_Nonconformance__c load(Id recordId) {
         return [SELECT Id, Name, compliancequest__NC_Title__c, compliancequest__Description__c, compliancequest__Description_RT__c, compliancequest__Status__c, compliancequest__Triage_Result__c,
                        compliancequest__Defect_Severity__c, compliancequest__Severity__c, compliancequest__Reoccurring__c,
