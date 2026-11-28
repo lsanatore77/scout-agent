@@ -44,6 +44,8 @@ QMS connectors). Early version, aimed at manufacturers. Later: compare its full 
   field updates. Waits on Lou's signature review.
 
 ## Work queue
+
+- **Permissions: deferred by Lou (28 Nov).** Admin-only access is fine for now; Lou will work out the real job roles first. Code review T1-01 (docs/code_review_2026-11-28.md): 42 Apex classes the screens call are in no permission set, so non-admins can't use Triage, Implement, Correction, Find the Cause, the record finder, lot search, Ask CQ or any Field Action screen. Proposed shape when it's picked up: small sets by feature (Base, NC Triage, Disposition, Investigation, Approvals, Field Actions, Admin) bundled into permission set groups by job (Reporter, Quality Engineer, Investigator, Disposition Authority, Field Action User, CQ.AI Admin). Open questions: the job names, whether the triager is usually the NC owner, whether Report a Problem is open to everyone. Demos must use an admin user until then.
 - **Roadmap (Lou, 25 Nov): CQ's core modules, in order.** Nonconformance (finish over the Thanksgiving break), then
   Complaints, CAPA, Audits, Controlled Documents, Training, Personnel. Finishing NC means the whole path: Event Review's
   decision actions (create the NC or Complaint, and the Safety Event), Triage, Investigation and Disposition each getting
