@@ -34,6 +34,7 @@
     <tabs>compliancequest__SQX_Complaint__c</tabs>
     <tabs>compliancequest__SQX_Training_Session__c</tabs>
     <tabs>standard-report</tabs>
+    <tabs>Access_Setup</tabs>
     <uiType>Lightning</uiType>
     <utilityBar>Quality_Management_UtilityBar</utilityBar>
 </CustomApplication>

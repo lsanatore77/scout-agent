@@ -1,0 +1,252 @@
+<template>
+    <div class="page">
+        <template if:false={isAdmin}>
+            <div class="cq-infobox">Access Setup is for system administrators.</div>
+        </template>
+        <template if:true={isAdmin}>
+            <section class="cq-box">
+                <header class="cq-hl">
+                    <div class="cq-hl-top">
+                        <div class="cq-hl-who">
+                            <span class="cq-hl-icon"><lightning-icon icon-name="standard:user_role" size="medium" alternative-text=""></lightning-icon></span>
+                            <div class="cq-hl-name">
+                                <span class="cq-hl-obj">CQ.AI Admin</span>
+                                <span class="cq-hl-title">Access Setup</span>
+                                <span class="cq-sub">Which records people see, by site, department, division, business unit or region</span>
+                            </div>
+                        </div>
+                        <div class="cq-hl-actions">
+                            <button class="cq-btn-outline" onclick={handleSync}>Sync Now</button>
+                            <button class="cq-btn-primary" onclick={handleApply}>Apply Changes</button>
+                        </div>
+                    </div>
+                </header>
+
+                <div class="demo" role="note"><strong>Demo screen.</strong> Everything here can be clicked, but nothing is saved and no groups, sharing rules, queues or sharing settings change.</div>
+
+                <div class="strip">
+                    <span><span class="cq-sub">Scoping</span> <strong>{scopeLabel}</strong></span>
+                    <span><span class="cq-sub">Sites</span> <strong>{siteCount}</strong></span>
+                    <span><span class="cq-sub">People with a site</span> <strong>{peopleWithSite}</strong></span>
+                    <span><span class="cq-sub">All Sites</span> <strong>{allSitesCount}</strong></span>
+                    <span><span class="cq-sub">Records with no site</span> <strong class="warntext">66 NCs</strong></span>
+                    <span><span class="cq-sub">Last sync</span> <strong>{lastSync}</strong></span>
+                </div>
+
+                <div class="tabs" role="tablist" aria-label="Access Setup">
+                    <template for:each={tabs} for:item="t">
+                        <button key={t.key} class={t.cls} role="tab" aria-selected={t.selected} data-key={t.key} onclick={handleTab}>{t.label}</button>
+                    </template>
+                </div>
+
+                <div class="body">
+                    <template if:true={note}>
+                        <div class="cq-msg note" role="status"><span class="cq-grow">{note}</span><button class="cq-link" onclick={handleNoteClose} aria-label="Dismiss">&times;</button></div>
+                    </template>
+
+                    <!-- Scope -->
+                    <template if:true={onScope}>
+                        <div class="two">
+                            <div class="col">
+                                <div>
+                                    <span class="cq-label">Scope records by</span>
+                                    <div class="chips">
+                                        <template for:each={scopeOptions} for:item="o">
+                                            <button key={o.key} class={o.cls} aria-pressed={o.pressed} data-key={o.key} onclick={handleScope}>{o.key}</button>
+                                        </template>
+                                    </div>
+                                    <template if:true={scopeOff}><span class="cq-hint">Off: everyone sees what Salesforce and CQ sharing already allow. Nothing below applies.</span></template>
+                                </div>
+                                <div>
+                                    <span class="cq-label">Where the {fieldName} comes from</span>
+                                    <div class="opts">
+                                        <button class={sourcePicklistCls} aria-pressed={sourcePicklistOn} data-key="picklist" onclick={handleSource}>
+                                            <span class="dot" aria-hidden="true"></span>
+                                            <span><strong>Org. {fieldName}</strong> (picklist on each record)<span class="cq-sub block">Used in this org: Dallas, Chicago, Boston.</span></span>
+                                        </button>
+                                        <button class={sourceLookupCls} aria-pressed={sourceLookupOn} data-key="lookup" onclick={handleSource}>
+                                            <span class="dot" aria-hidden="true"></span>
+                                            <span><strong>{fieldName}</strong> (lookup to a CQ record)<span class="cq-sub block">Sharing rules can't read a lookup, so CQ.AI copies it into its own Access Scope field on save.</span></span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col">
+                                <span class="cq-label">How access is enforced</span>
+                                <div class="opts">
+                                    <button class={methodRulesCls} aria-pressed={methodRulesOn} data-key="rules" onclick={handleMethod}>
+                                        <span class="dot" aria-hidden="true"></span>
+                                        <span class="cq-grow"><strong>Sharing rules</strong> (standard Salesforce, visible in Setup)
+                                            <span class="cq-sub block">Two rules per site per object. Salesforce allows 50 criteria-based rules per object, so up to 25 sites.</span>
+                                            <span class="meter" aria-hidden="true"><i style={meterStyle}></i></span>
+                                            <span class="cq-sub block">Nonconformance: {rulesUsed} of 50 rules used</span>
+                                        </span>
+                                    </button>
+                                    <button class={methodEngineCls} aria-pressed={methodEngineOn} data-key="engine" onclick={handleMethod}>
+                                        <span class="dot" aria-hidden="true"></span>
+                                        <span><strong>CQ.AI sharing engine</strong> (any number of sites)<span class="cq-sub block">CQ.AI writes each record's shares itself and re-applies them when the owner or site changes. For customers past 25 sites.</span></span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="cq-msg warn"><strong>{notPrivate} scoped objects are not Private yet</strong>, so scoping cannot narrow them. Changing an object to Private is done in Setup &rarr; Sharing Settings, by you; CQ.AI checks it and never changes it. <button class="cq-link" onclick={handleGoObjects}>See the Objects tab</button></div>
+                    </template>
+
+                    <!-- Objects -->
+                    <template if:true={onObjects}>
+                        <p class="cq-para">Each scoped object gets its site one of three ways. Children with no site of their own take the NC's, so a Dallas user can't read a Chicago containment.</p>
+                        <div class="cq-tblwrap"><table class="cq-tbl">
+                            <thead><tr><th scope="col">Object</th><th scope="col">How it gets its site</th><th scope="col">Sharing today</th></tr></thead>
+                            <tbody>
+                                <template for:each={objectRows} for:item="o">
+                                    <tr key={o.key}><td class={o.nameCls}>{o.name}</td><td>{o.how}</td><td><span class={o.pill}>{o.sharing}</span></td></tr>
+                                </template>
+                            </tbody>
+                        </table></div>
+                        <div class="cq-msg info"><strong>Role hierarchy.</strong> Once an object is Private, people above a record's owner in Setup &rarr; Roles can still see it, whatever its site. Each object's "Grant Access Using Hierarchies" setting decides this. This org has no Salesforce roles yet. <button class="cq-link" onclick={handleHierarchy}>{hierarchyLabel}</button></div>
+                        <template if:true={showHierarchy}>
+                            <div class="cq-tblwrap"><table class="cq-tbl compact">
+                                <thead><tr><th scope="col">Object</th><th scope="col">Grant Access Using Hierarchies</th></tr></thead>
+                                <tbody>
+                                    <template for:each={hierarchyRows} for:item="h">
+                                        <tr key={h.key}><td>{h.name}</td><td>On (Salesforce default; can be turned off once the object is Private)</td></tr>
+                                    </template>
+                                </tbody>
+                            </table></div>
+                        </template>
+                    </template>
+
+                    <!-- Sites -->
+                    <template if:true={onSites}>
+                        <div class="cq-tblwrap"><table class="cq-tbl">
+                            <thead><tr><th scope="col">Site</th><th scope="col">Home</th><th scope="col">Extra (Read / Edit)</th><th scope="col">Groups</th><th scope="col">Triage queue</th><th scope="col">NCs</th><th scope="col">Status</th></tr></thead>
+                            <tbody>
+                                <template for:each={siteRows} for:item="s">
+                                    <tr key={s.key}>
+                                        <td class="cq-strong">{s.key}</td><td>{s.home}</td><td>{s.extra}</td><td>Read, Edit</td>
+                                        <td class={s.queueCls}>{s.queueText}</td><td>{s.ncs}</td>
+                                        <td>
+                                            <template if:true={s.needsQueue}><button class="cq-link warntext" data-key={s.key} onclick={handleCreateQueue}>Create queue</button></template>
+                                            <template if:false={s.needsQueue}><span class={s.statusCls}>{s.statusText}</span></template>
+                                        </td>
+                                    </tr>
+                                </template>
+                                <tr class="nosite">
+                                    <td class="cq-strong">No site</td>
+                                    <td colspan="4">Visible to <strong>system administrators only</strong> (and each record's owner). New ones go to CQ Nonconformance Default Queue.</td>
+                                    <td>66</td>
+                                    <td><button class="cq-link" onclick={handleAssignSites}>Assign sites</button></td>
+                                </tr>
+                            </tbody>
+                        </table></div>
+                        <span class="cq-hint">Sites come from the values of Org. Site. Each gets a Read group and an Edit group, kept in step nightly and whenever Personnel or Site Access changes.</span>
+                    </template>
+
+                    <!-- People -->
+                    <template if:true={onPeople}>
+                        <div class="toolbar">
+                            <input class="search" type="search" placeholder="Search people or sites" value={search} oninput={handleSearch} aria-label="Search people or sites" />
+                            <span class="cq-grow"></span>
+                            <button class="cq-btn-primary" onclick={handleGrantOpen}>Grant Site Access</button>
+                        </div>
+                        <div class="cq-tblwrap"><table class="cq-tbl">
+                            <thead><tr><th scope="col">Person</th><th scope="col">Home site (Personnel)</th><th scope="col">Extra sites</th><th scope="col">All Sites</th><th scope="col">Department</th><th scope="col"><span class="cq-sr">Actions</span></th></tr></thead>
+                            <tbody>
+                                <template for:each={peopleRows} for:item="p">
+                                    <tr key={p.key}>
+                                        <td class="cq-strong">{p.name}</td>
+                                        <td><span class={p.homeCls}>{p.homeText}</span><template if:true={p.note}><span class="cq-sub"> ({p.note})</span></template></td>
+                                        <td>
+                                            <template if:true={p.hasGrants}><div class="pills"><template for:each={p.grantPills} for:item="g"><span key={g.key} class={g.cls}>{g.text}</span></template></div></template>
+                                            <template if:false={p.hasGrants}>&ndash;</template>
+                                        </td>
+                                        <td><template if:true={p.allSites}><span class="cq-pill soft pos">All Sites</span></template><template if:false={p.allSites}>&ndash;</template></td>
+                                        <td>{p.dept}</td>
+                                        <td><button class="cq-link" data-key={p.key} onclick={handleGrantOpen}>Grant</button></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table></div>
+                        <template if:true={noPeople}><div class="cq-infobox">No one matches.</div></template>
+                        <span class="cq-hint">Only system administrators grant extra sites or All Sites. Every grant and removal is kept with who and when.</span>
+                    </template>
+
+                    <!-- New Records & CQ.AI -->
+                    <template if:true={onRecords}>
+                        <div class="two">
+                            <div class="col">
+                                <span class="cq-label">New records</span>
+                                <button class="opt row" aria-pressed={fromReporterOn} data-f="siteFromReporter" onclick={handleToggle}>
+                                    <span class={fromReporterCls} aria-hidden="true"></span>
+                                    <span><strong>Fill in the site from the reporter's Personnel record</strong><span class="cq-sub block">Report an NC and Quick Log set Org. Site; the reporter can change it. No site on file: left blank and flagged.</span></span>
+                                </button>
+                                <button class="opt row" aria-pressed={routeOn} data-f="routeBySite" onclick={handleToggle}>
+                                    <span class={routeCls} aria-hidden="true"></span>
+                                    <span><strong>Route new NCs to their site's triage queue</strong><span class="cq-sub block">Queues are set per site on the Sites tab. No queue: CQ Nonconformance Default Queue.</span></span>
+                                </button>
+                                <button class="opt row" aria-pressed={mySiteOn} data-f="mySite" onclick={handleToggle}>
+                                    <span class={mySiteCls} aria-hidden="true"></span>
+                                    <span><strong>Open lists on My site</strong><span class="cq-sub block">Inbox, Quality Home and All Quality Records start on the person's home site, with a switch to All.</span></span>
+                                </button>
+                            </div>
+                            <div class="col">
+                                <span class="cq-label">What CQ.AI may say about other sites</span>
+                                <div class="opts">
+                                    <template for:each={crossOptions} for:item="o">
+                                        <button key={o.key} class={o.cls} aria-pressed={o.on} data-key={o.key} onclick={handleCross}>
+                                            <span class="dot" aria-hidden="true"></span>
+                                            <span><strong>{o.title}</strong><span class="cq-sub block">{o.desc}</span></span>
+                                        </button>
+                                    </template>
+                                </div>
+                                <div class="example"><span class="cq-sub">Example in Triage:</span> {crossExample}</div>
+                                <button class="opt row" aria-pressed={askOn} data-f="askAsPerson" onclick={handleToggle}>
+                                    <span class={askCls} aria-hidden="true"></span>
+                                    <span><strong>Ask CQ answers as the person asking</strong><span class="cq-sub block">Off until confirmed: today the agent may answer as the integration user.</span></span>
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </section>
+
+            <!-- Grant Site Access -->
+            <template if:true={granting}>
+                <div class="cq-modal-back" onkeydown={handleGrantModalKey}>
+                    <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="gt">
+                        <header class="cq-modal-head">
+                            <h2 id="gt" class="cq-modal-title">{grantTitle}</h2>
+                            <button class="cq-modal-x" onclick={handleGrantClose} aria-label="Close">&times;</button>
+                        </header>
+                        <div class="cq-modal-body">
+                            <label class="cq-field"><span class="cq-label">Person</span>
+                                <select data-f="gPerson" onchange={handleGField}>
+                                    <template for:each={personOptions} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template>
+                                </select></label>
+                            <label class="cq-field"><span class="cq-label">Site</span>
+                                <select data-f="gSite" onchange={handleGField}>
+                                    <template for:each={siteOptions} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template>
+                                </select></label>
+                            <div class="cq-field"><span class="cq-label">Access</span>
+                                <div class="chips">
+                                    <button class={readCls} aria-pressed={readOn} data-key="Read" onclick={handleGAccess}>Read</button>
+                                    <button class={editCls} aria-pressed={editOn} data-key="Edit" onclick={handleGAccess}>Edit</button>
+                                </div>
+                                <span class="cq-hint">{accessHint}</span>
+                            </div>
+                            <label class="cq-field"><span class="cq-label">Until (optional)</span>
+                                <input type="date" class="date" data-f="gUntil" value={gUntil} onchange={handleGField} />
+                                <span class="cq-hint">Access ends on its own after this date.</span></label>
+                            <label class="cq-field"><span class="cq-label">Reason</span>
+                                <textarea rows="2" data-f="gReason" value={gReason} oninput={handleGField}></textarea></label>
+                        </div>
+                        <footer class="cq-modal-foot">
+                            <button class="cq-btn-outline" onclick={handleGrantClose}>Cancel</button>
+                            <button class="cq-btn-primary" onclick={handleGrant}>Grant Access</button>
+                        </footer>
+                    </section>
+                </div>
+            </template>
+        </template>
+    </div>
+</template>
