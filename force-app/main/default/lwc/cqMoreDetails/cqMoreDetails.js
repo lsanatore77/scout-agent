@@ -7,10 +7,13 @@ import { getRelatedListsInfo, getRelatedListInfoBatch, getRelatedListRecordsBatc
 const OPEN_SECTIONS = 2;     // the first sections with values start open; the rest show a one-line summary
 const ROWS = 5;              // rows shown per related list
 const COLS = 4;              // columns shown per related list
+const WIDE = 80;             // a value longer than this takes both columns
 
 /**
- * More Details (Lou, 28 Nov 2026; board "More Details on an NC", option C): the record's fields and related lists in our
- * own style, under the workspace, so the record page needs no standard Salesforce or CQ sections.
+ * More Details (Lou, 28 Nov 2026; board "More Details on an NC", option C; tabs and two columns, board "More Details: tabs
+ * and two columns"): the record's fields and related lists in our own style, under the workspace, so the record page
+ * needs no standard Salesforce or CQ sections. Two tabs: Details (fields in two columns, a line under each) and Related
+ * (the lists with records, two to a row).
  *
  * Works on any record with no setup: the fields and their sections come from the record's page layout (an admin's change
  * to the layout shows here too), the related lists from the layout's related lists. Salesforce's record and layout
@@ -30,6 +33,7 @@ export default class CqMoreDetails extends NavigationMixin(LightningElement) {
     listRecs = {};       // relatedListId -> { records, more }
     error;
     toggled = {};        // section key -> open/closed when the person changed it
+    tab = 'details';     // details or related
 
     // the record, with every field on its layout
     @wire(getRecord, { recordId: '$recordId', layoutTypes: ['Full'], modes: ['View'] })
@@ -124,16 +128,29 @@ export default class CqMoreDetails extends NavigationMixin(LightningElement) {
                 const vals = comps.map((c) => this.value(c.apiName)).filter((v) => v !== null && v !== undefined && v !== '');
                 if (!comps.length || !vals.length) { return; }
                 const v = vals.join(', ');
-                items.push({ key: s.id + '-' + comps[0].apiName, label: it.label || comps[0].label || comps[0].apiName, value: v, cls: v.length > 80 ? 'kv wide' : 'kv' });
+                items.push({ key: s.id + '-' + comps[0].apiName, label: it.label || comps[0].label || comps[0].apiName, value: v, wide: v.length > WIDE });
             }));
             const key = s.id || 's' + si;
             const heading = s.useHeading && s.heading ? s.heading : (si === 0 ? 'Details' : 'More');
             const defOpen = items.length > 0 && opened < OPEN_SECTIONS;
             if (defOpen) { opened++; }
             const open = this.toggled[key] !== undefined ? this.toggled[key] : defOpen;
-            out.push({ key, heading, items, has: items.length > 0, open, mark: open ? '▾' : '▸',
+            out.push({ key, heading, items, cells: this.cells(key, items), has: items.length > 0, open, mark: open ? '▾' : '▸',
                 summary: items.slice(0, 3).map((i) => i.label + ' ' + String(i.value).split('\n')[0].slice(0, 40)).join(' · ') });
         });
+        return out;
+    }
+    /** Two columns: a wide value takes the whole row; a field left alone in its row gets an empty partner, so the lines stay even. */
+    cells(key, items) {
+        const out = [];
+        let col = 0;
+        const fill = () => { if (col === 1) { out.push({ key: key + '-f' + out.length, cls: 'fr blank', blank: true }); col = 0; } };
+        items.forEach((i) => {
+            if (i.wide) { fill(); out.push({ ...i, cls: 'fr wide' }); return; }
+            out.push({ ...i, cls: 'fr' });
+            col = col ? 0 : 1;
+        });
+        fill();
         return out;
     }
     get shownSections() { return this.sections.filter((s) => s.has); }
@@ -183,6 +200,24 @@ export default class CqMoreDetails extends NavigationMixin(LightningElement) {
         return e.length ? e.join(', ') : null;
     }
     get hasLists() { return this.lists.length > 0; }
+    get relatedCount() { const r = this.related.filter((l) => l.loaded && l.has).length; return r ? String(r) : ''; }
+
+    // ------------------------------------------------------------ tabs
+    get onDetails() { return this.tab === 'details'; }
+    get onRelated() { return this.tab === 'related'; }
+    get detailsTabCls() { return 'tab' + (this.onDetails ? ' on' : ''); }
+    get relatedTabCls() { return 'tab' + (this.onRelated ? ' on' : ''); }
+    get detailsSel() { return String(this.onDetails); }
+    get relatedSel() { return String(this.onRelated); }
+    get detailsTabIndex() { return this.onDetails ? '0' : '-1'; }
+    get relatedTabIndex() { return this.onRelated ? '0' : '-1'; }
+    handleTab(event) { this.tab = event.currentTarget.dataset.tab; }
+    handleTabKey(event) {
+        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') { return; }
+        this.tab = this.onDetails ? 'related' : 'details';
+        const b = this.template.querySelector('[data-tab="' + this.tab + '"]');
+        if (b) { b.focus(); }
+    }
     handleList(event) {
         const k = event.currentTarget.dataset.key;
         const l = this.related.find((x) => x.key === k);
