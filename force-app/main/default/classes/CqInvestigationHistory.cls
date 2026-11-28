@@ -247,6 +247,9 @@ public with sharing class CqInvestigationHistory {
     static Set<Id> components(Id partId) {
         Set<Id> out = new Set<Id>();
         if (partId == null) { return out; }
+        // someone who cannot read CQ's PLM objects gets the part alone (a user-mode query on them fails with 'tmpVar1')
+        if (!Schema.sObjectType.cqext__CQPLM_Part_Revision__c.isAccessible() || !Schema.sObjectType.cqext__CQPLM_Assembly__c.isAccessible()
+            || !Schema.sObjectType.cqext__CQPLM_Assembly_line_Item__c.isAccessible()) { return out; }
         Set<Id> level = new Set<Id>{ partId };
         for (Integer depth = 0; depth < 5 && !level.isEmpty(); depth++) {
             Set<Id> next = new Set<Id>();

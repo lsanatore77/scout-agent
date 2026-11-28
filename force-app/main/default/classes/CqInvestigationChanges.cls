@@ -96,8 +96,12 @@ public with sharing class CqInvestigationChanges {
                 Item it = dated(v, 'document', c.Id, docName(c.Name), what, 'Controlled document on ' + partName, d);
                 if (it != null) { it.category = 'Method'; v.items.add(it); }
             }
+            // CQ's PLM objects (part revisions, the bill of materials) are left out for someone who cannot read them (Lou, 28 Nov):
+            // a user-mode query on them fails with Salesforce's 'Variable does not exist: tmpVar1'
+            Boolean plm = Schema.sObjectType.cqext__CQPLM_Part_Revision__c.isAccessible()
+                && Schema.sObjectType.cqext__CQPLM_Assembly__c.isAccessible() && Schema.sObjectType.cqext__CQPLM_Assembly_line_Item__c.isAccessible();
             // the latest part revision, always shown
-            List<cqext__CQPLM_Part_Revision__c> revs = [
+            List<cqext__CQPLM_Part_Revision__c> revs = !plm ? new List<cqext__CQPLM_Part_Revision__c>() : [
                 SELECT Id, Name, cqext__Effective_Date__c FROM cqext__CQPLM_Part_Revision__c
                 WHERE cqext__CQPLM_Part__c = :partId WITH USER_MODE ORDER BY cqext__Effective_Date__c DESC NULLS LAST LIMIT 1];
             if (!revs.isEmpty()) {
@@ -114,7 +118,7 @@ public with sharing class CqInvestigationChanges {
             // supplier deviations on the part and its bill of materials components (walked down up to 5 levels), in effect during the window
             Map<Id, String> parts = new Map<Id, String>{ partId => partName };
             Set<Id> level = new Set<Id>{ partId };
-            for (Integer depth = 0; depth < 5 && !level.isEmpty(); depth++) {
+            for (Integer depth = 0; plm && depth < 5 && !level.isEmpty(); depth++) {
                 Set<Id> next = new Set<Id>();
                 for (cqext__CQPLM_Assembly_line_Item__c li : [
                         SELECT cqext__CQPLM_Part__c, cqext__CQPLM_Part__r.Name, cqext__CQPLM_Part__r.compliancequest__Part_Number__c
