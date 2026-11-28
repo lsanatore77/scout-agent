@@ -60,7 +60,7 @@
                         <template if:true={impError}><div class="cq-msg crit">{impError}</div></template>
                         <template if:true={impReady}>
                             <template if:true={hasLots}>
-                                <div class="cq-tblwrap"><table class="cq-tbl lots">
+                                <div class="cq-tblwrap lotswrap"><table class="cq-tbl lots">
                                     <thead><tr><th scope="col">Lot</th><th scope="col" class="c-qty">Quantity<span class="cq-req">*</span></th><th scope="col" class="c-cn">Containment</th><th scope="col" class="c-rm"><span class="cq-sr">Actions</span></th></tr></thead>
                                     <tbody>
                                         <template for:each={lotRows} for:item="r">
@@ -79,7 +79,7 @@
                                         </template>
                                         <template if:true={addingLot}>
                                             <tr class="newlot" onkeydown={handleNewLotKey}>
-                                                <td><input type="text" class="lotin" data-f="lot" value={newLot.lot} oninput={handleNewLot} placeholder="Lot number" aria-label="Lot number" /></td>
+                                                <td class="lotcell"><c-cq-nc-lot-picker record-id={recordId} data-f="lot" value={newLot.lot} oninput={handleNewLot}></c-cq-nc-lot-picker></td>
                                                 <td class="mid"><input class="qty" type="number" min="1" step="1" data-f="qty" value={newLot.qty} oninput={handleNewLot} aria-label="Quantity" /></td>
                                                 <td class="mid" colspan="2"><div class="newacts"><button class="cq-btn-primary cq-btn-sm" onclick={handleNewLotSave} disabled={cantSaveLot}>Add Lot</button><button class="smalllink" onclick={handleNewLotCancel}>Cancel</button></div></td>
                                             </tr>
@@ -91,7 +91,7 @@
                                 <template if:false={addingLot}><div class="cq-infobox">No lot is recorded on this NC. Add the lots with the problem, if there are any.</div></template>
                                 <template if:true={addingLot}>
                                     <div class="mrow" onkeydown={handleNewLotKey}>
-                                        <label class="cq-field"><span class="cq-label">Lot<span class="cq-req">*</span></span><input type="text" class="lotin" data-f="lot" value={newLot.lot} oninput={handleNewLot} /></label>
+                                        <div class="cq-field"><span class="cq-label">Lot<span class="cq-req">*</span></span><c-cq-nc-lot-picker record-id={recordId} data-f="lot" value={newLot.lot} oninput={handleNewLot} label="Lot" placeholder=""></c-cq-nc-lot-picker></div>
                                         <label class="cq-field"><span class="cq-label">Quantity<span class="cq-req">*</span></span><input class="qty" type="number" min="1" step="1" data-f="qty" value={newLot.qty} oninput={handleNewLot} /></label>
                                         <div class="newacts"><button class="cq-btn-primary cq-btn-sm" onclick={handleNewLotSave} disabled={cantSaveLot}>Add Lot</button><button class="smalllink" onclick={handleNewLotCancel}>Cancel</button></div>
                                     </div>

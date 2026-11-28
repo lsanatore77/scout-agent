@@ -133,6 +133,9 @@
 .cq-tbl td.right { text-align: right; }
 input.qty { width: 96px; box-sizing: border-box; }
 input.lotin { width: 100%; max-width: 240px; box-sizing: border-box; }
+/* the lot search list opens below the box, past the table's edge (page-local while cqStyles is on hold: backlog) */
+.cq-tblwrap.lotswrap { overflow: visible; }
+.cq-tbl.lots td.lotcell { overflow: visible; }
 .cns { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .newacts { display: flex; align-items: center; gap: 12px; }
 .lotacts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }

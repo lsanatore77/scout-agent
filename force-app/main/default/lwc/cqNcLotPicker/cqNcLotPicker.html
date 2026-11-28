@@ -1,0 +1,27 @@
+<template>
+    <div class="cq-pick wrap">
+        <div class="cq-pick-box">
+            <input type="text" class="cq-pick-in" value={value} placeholder={placeholder} aria-label={label} autocomplete="off"
+                role="combobox" aria-autocomplete="list" aria-expanded={showList}
+                oninput={handleInput} onfocus={handleFocus} onblur={handleBlur} onkeydown={handleKey} />
+            <lightning-icon icon-name="utility:search" size="x-small" class="cq-pick-icon" alternative-text=""></lightning-icon>
+        </div>
+        <template if:true={showList}>
+            <div class="list" role="listbox">
+                <div class="cq-pick-head">{headText}</div>
+                <template for:each={rows} for:item="r">
+                    <div key={r.key} class={r.cls} role="option" aria-selected={r.sel} data-idx={r.idx} onmousedown={handlePick}>
+                        <template if:false={r.typed}>
+                            <span class="cq-pick-n lot">{r.lot}</span>
+                            <span class="cq-pick-sub grow">{r.made}<template if:true={r.suggested}> &middot; <span class="sug">&#10022; Suggested below</span></template></span>
+                            <template if:true={r.status}><span class={r.pill}>{r.status}</span></template>
+                        </template>
+                        <template if:true={r.typed}>
+                            <span class="use">Use &ldquo;{r.lot}&rdquo; as typed</span><span class="cq-pick-sub grow">&middot; not in CQ's lot records</span>
+                        </template>
+                    </div>
+                </template>
+            </div>
+        </template>
+    </div>
+</template>
