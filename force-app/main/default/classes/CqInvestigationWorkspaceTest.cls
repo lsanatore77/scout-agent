@@ -89,6 +89,7 @@ private class CqInvestigationWorkspaceTest {
         System.assert(v.canWork, 'the investigator (here an administrator who owns it) may work on it');
         String why;
         System.runAs(other) {
+            CqAccess.forceAdmin = false;   // the admin answer is kept per request: ask as the analyst would
             try { CqInvestigationWorkspace.saveActions(invId, JSON.serialize(oneAction())); }
             catch (AuraHandledException e) { why = e.getMessage(); }
         }
@@ -114,6 +115,7 @@ private class CqInvestigationWorkspaceTest {
         System.assertEquals(analyst.Id, v.investigatorId);
         String why;
         System.runAs(other) {
+            CqAccess.forceAdmin = false;
             try { CqInvestigationWorkspace.remindInvestigator(ncId); } catch (AuraHandledException e) { why = e.getMessage(); }
         }
         Test.stopTest();
