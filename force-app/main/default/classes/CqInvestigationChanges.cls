@@ -262,7 +262,7 @@ public with sharing class CqInvestigationChanges {
     /** Saves a change found by hand. Payload: whatChanged, changeDate (yyyy-mm-dd), category, whereFound, reference. */
     @AuraEnabled
     public static Id addChange(Id recordId, String payload) {
-        Id invId = CqInvestigationWorkspace.investigationFor(recordId);
+        Id invId = CqInvestigationWorkspace.forWork(recordId);
         Map<String, Object> m = (Map<String, Object>) JSON.deserializeUntyped(payload);
         String what = str(m.get('whatChanged'));
         String day = str(m.get('changeDate'));
@@ -279,7 +279,7 @@ public with sharing class CqInvestigationChanges {
     /** Makes an Open hypothesis from a change. Payload: title, category, sourceId, sourceName. Returns its number. */
     @AuraEnabled
     public static Integer addHypothesis(Id recordId, String payload) {
-        Id invId = CqInvestigationWorkspace.investigationFor(recordId);
+        Id invId = CqInvestigationWorkspace.forWork(recordId);
         Map<String, Object> m = (Map<String, Object>) JSON.deserializeUntyped(payload);
         String title = str(m.get('title'));
         String cat = str(m.get('category'));

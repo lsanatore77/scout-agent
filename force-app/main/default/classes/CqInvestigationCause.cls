@@ -450,6 +450,7 @@ public with sharing class CqInvestigationCause {
     // ------------------------------------------------------------------ writes
     @AuraEnabled
     public static View setStatus(Id recordId, Id hypId, String status, String howKnow) {
+        CqInvestigationWorkspace.forWork(recordId);   // the investigator or an administrator (Lou, 29 Nov)
         if (status != 'Open' && status != 'Confirmed' && status != 'Ruled Out') { throw new AuraHandledException('Unknown status.'); }
         if (status != 'Open' && String.isBlank(howKnow)) { throw new AuraHandledException('Say how you know.'); }
         try {
@@ -460,6 +461,7 @@ public with sharing class CqInvestigationCause {
 
     @AuraEnabled
     public static View saveFit(Id recordId, Id hypId, String rowKey, String value) {
+        CqInvestigationWorkspace.forWork(recordId);   // the investigator or an administrator (Lou, 29 Nov)
         if (!ROWS.contains(rowKey)) { throw new AuraHandledException('Unknown row.'); }
         Investigation_Hypothesis__c h = [SELECT Is_Not_Fit__c FROM Investigation_Hypothesis__c WHERE Id = :hypId WITH USER_MODE];
         Map<String, Object> m = String.isBlank(h.Is_Not_Fit__c) ? new Map<String, Object>() : (Map<String, Object>) JSON.deserializeUntyped(h.Is_Not_Fit__c);
@@ -470,7 +472,7 @@ public with sharing class CqInvestigationCause {
 
     @AuraEnabled
     public static View saveIsNot(Id recordId, String payload) {
-        Id invId = CqInvestigationWorkspace.investigationFor(recordId);
+        Id invId = CqInvestigationWorkspace.forWork(recordId);
         List<Object> rows = (List<Object>) JSON.deserializeUntyped(payload);
         List<compliancequest__SQX_5W2H__c> fives = [SELECT Id FROM compliancequest__SQX_5W2H__c WHERE compliancequest__SQX_Investigation__c = :invId WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 1];
         compliancequest__SQX_5W2H__c f = fives.isEmpty() ? new compliancequest__SQX_5W2H__c(compliancequest__SQX_Investigation__c = invId) : fives[0];
@@ -486,7 +488,7 @@ public with sharing class CqInvestigationCause {
 
     @AuraEnabled
     public static View saveEvidence(Id recordId, String payload) {
-        Id invId = CqInvestigationWorkspace.investigationFor(recordId);
+        Id invId = CqInvestigationWorkspace.forWork(recordId);
         Map<String, Object> m = (Map<String, Object>) JSON.deserializeUntyped(payload);
         Investigation_Evidence__c e = new Investigation_Evidence__c();
         if (m.get('id') != null) { e.Id = (Id) m.get('id'); } else { e.Investigation__c = invId; }
@@ -519,6 +521,7 @@ public with sharing class CqInvestigationCause {
 
     @AuraEnabled
     public static View deleteEvidence(Id recordId, Id evidenceId) {
+        CqInvestigationWorkspace.forWork(recordId);   // the investigator or an administrator (Lou, 29 Nov)
         try { delete as user [SELECT Id FROM Investigation_Evidence__c WHERE Id = :evidenceId WITH USER_MODE]; } catch (DmlException e) { throw new AuraHandledException('It was not removed: ' + e.getDmlMessage(0)); } catch (SecurityException e) { throw new AuraHandledException('It was not removed: ' + CqSave.DENIED); }
         return build(recordId, false);
     }
@@ -526,7 +529,7 @@ public with sharing class CqInvestigationCause {
     /** The 5 Why for a hypothesis, saved in CQ's own 5 Why tool and Why records, in order. */
     @AuraEnabled
     public static View saveWhys(Id recordId, Id hypId, String payload) {
-        Id invId = CqInvestigationWorkspace.investigationFor(recordId);
+        Id invId = CqInvestigationWorkspace.forWork(recordId);
         Investigation_Hypothesis__c h = [SELECT Id, Number__c, Title__c, Five_Why_Tool__c FROM Investigation_Hypothesis__c WHERE Id = :hypId WITH USER_MODE];
         List<Object> rows = (List<Object>) JSON.deserializeUntyped(payload);
         Savepoint sp = Database.setSavepoint();
@@ -579,7 +582,7 @@ public with sharing class CqInvestigationCause {
     /** Saves the root cause rows as CQ root causes with category, code, justification, Verified and Role. */
     @AuraEnabled
     public static View saveRootCauses(Id recordId, String payload) {
-        Id invId = CqInvestigationWorkspace.investigationFor(recordId);
+        Id invId = CqInvestigationWorkspace.forWork(recordId);
         List<Object> rows = (List<Object>) JSON.deserializeUntyped(payload);
         Boolean primary = false;
         Set<Id> codeIds = new Set<Id>();

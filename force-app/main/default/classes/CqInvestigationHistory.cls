@@ -282,7 +282,7 @@ public with sharing class CqInvestigationHistory {
     /** Marks a record Not Relevant for this investigation. */
     @AuraEnabled
     public static void markNotRelevant(Id recordId, Id targetId, String targetName, String reason) {
-        Id invId = CqInvestigationWorkspace.investigationFor(recordId);
+        Id invId = CqInvestigationWorkspace.forWork(recordId);   // the investigator or an administrator (Lou, 29 Nov)
         if (targetId == null) { throw new AuraHandledException('No record to mark.'); }
         try {
             insert as user new Investigation_Not_Relevant__c(Investigation__c = invId, Record_Id__c = targetId, Record_Name__c = targetName == null ? null : targetName.left(80),
@@ -293,6 +293,9 @@ public with sharing class CqInvestigationHistory {
     /** Puts a record marked Not Relevant back on the list. */
     @AuraEnabled
     public static void restore(Id dismissedId) {
+        for (Investigation_Not_Relevant__c x : [SELECT Investigation__c FROM Investigation_Not_Relevant__c WHERE Id = :dismissedId WITH SYSTEM_MODE]) {
+            CqInvestigationWorkspace.requireInvestigator(x.Investigation__c);
+        }
         try {
             delete as user [SELECT Id FROM Investigation_Not_Relevant__c WHERE Id = :dismissedId WITH USER_MODE];
         } catch (DmlException e) { throw new AuraHandledException('It was not restored: ' + e.getDmlMessage(0)); } catch (SecurityException e) { throw new AuraHandledException('It was not restored: ' + CqSave.DENIED); }

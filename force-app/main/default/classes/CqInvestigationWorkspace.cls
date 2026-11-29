@@ -63,6 +63,8 @@ public with sharing class CqInvestigationWorkspace {
         @AuraEnabled public List<Tool> tools = new List<Tool>();
         @AuraEnabled public Integer openActions = 0;
         @AuraEnabled public Id capaId; @AuraEnabled public String capaName;     // the NC's CAPA, once escalated or linked
+        @AuraEnabled public String investigator;   // the investigation's owner: the one who works and completes it (Lou, 29 Nov)
+        @AuraEnabled public Boolean canWork = false; @AuraEnabled public String workBlocker;   // whether the running user may, and if not, why
     }
     public class Result {
         @AuraEnabled public String responseName; @AuraEnabled public Boolean needsApproval = false;
@@ -83,13 +85,34 @@ public with sharing class CqInvestigationWorkspace {
         return recordId;
     }
 
+    /**
+     * The investigation, for a save: only its investigator (the investigation's owner) or an administrator works on it
+     * (Lou, 29 Nov, option A), with the Analyst role, in Disposition / Investigate (CqGuard INVESTIGATE). Every save in the
+     * investigation workspace and its tools calls this; reading does not.
+     */
+    public static Id forWork(Id recordId) {
+        Id invId = investigationFor(recordId);
+        requireInvestigator(invId);
+        return invId;
+    }
+    public static void requireInvestigator(Id invId) {
+        List<compliancequest__SQX_Investigation__c> inv = [SELECT OwnerId, compliancequest__SQX_Nonconformance__c FROM compliancequest__SQX_Investigation__c
+                                                           WHERE Id = :invId WITH SYSTEM_MODE];
+        if (inv.isEmpty() || inv[0].compliancequest__SQX_Nonconformance__c == null) { return; }   // CQ's own rules apply
+        CqGuard.require(CqGuard.INVESTIGATE, inv[0].compliancequest__SQX_Nonconformance__c, investigatorIds(inv[0].OwnerId));
+    }
+    /** The person named for INVESTIGATE: the owner when it is a person (a queue names nobody, so any analyst may). */
+    static Set<Id> investigatorIds(Id ownerId) {
+        return ownerId != null && ownerId.getSObjectType() == User.SObjectType ? new Set<Id>{ ownerId } : new Set<Id>();
+    }
+
     @AuraEnabled
     public static View getView(Id recordId) {
         Id invId = investigationFor(recordId);
         compliancequest__SQX_Investigation__c inv = (compliancequest__SQX_Investigation__c) CqRead.first([
             SELECT Id, Name, compliancequest__Status__c, toLabel(compliancequest__Record_Stage__c), compliancequest__Conclusion__c,
                    compliancequest__Investigation_Summary__c, compliancequest__Completed_By__c, compliancequest__Completed_On__c,
-                   compliancequest__SQX_Nonconformance__c, LastModifiedDate
+                   compliancequest__SQX_Nonconformance__c, LastModifiedDate, OwnerId, Owner.Name
             FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH SYSTEM_MODE], List<compliancequest__SQX_Investigation__c>.class);
         if (inv == null) { throw new AuraHandledException('This investigation could not be found, or it is not shared with you.'); }
         View v = new View();
@@ -127,6 +150,9 @@ public with sharing class CqInvestigationWorkspace {
             v.dispositionComplete = nc.compliancequest__Is_Disposition_Complete__c == true;
             v.capaId = nc.compliancequest__SQX_CAPA__c;
             v.capaName = nc.compliancequest__SQX_CAPA__r == null ? null : nc.compliancequest__SQX_CAPA__r.Name;
+            v.investigator = inv.Owner == null ? null : inv.Owner.Name;
+            CqGuard.Decision gd = CqGuard.check(CqGuard.INVESTIGATE, nc.Name, stageApi(ncId), null, investigatorIds(inv.OwnerId));
+            v.canWork = gd.allowed; v.workBlocker = gd.reason;
 
             // what was done with the units, from the completed dispositions: "Scrap 4 · Rework 1"
             Map<String, Decimal> byType = new Map<String, Decimal>();
@@ -203,7 +229,7 @@ public with sharing class CqInvestigationWorkspace {
     /** Saves the Actions step: each row becomes (or updates) a CQ action plan; plans removed from the list are deleted. */
     @AuraEnabled
     public static List<Plan> saveActions(Id recordId, String payload) {
-        Id invId = investigationFor(recordId);
+        Id invId = forWork(recordId);
         refuseIfDone(invId);
         List<Object> raw = String.isBlank(payload) ? new List<Object>() : (List<Object>) JSON.deserializeUntyped(payload);
         Set<String> types = new Set<String>();
@@ -281,7 +307,7 @@ public with sharing class CqInvestigationWorkspace {
     @AuraEnabled
     public static Result completeInvestigation(Id recordId, String conclusion, String summary, String actionsPayload,
                                                String comment, String password) {
-        Id invId = investigationFor(recordId);
+        Id invId = forWork(recordId);   // the investigator or an administrator, with the Analyst role, in Disposition / Investigate
         refuseIfDone(invId);
         if (String.isBlank(conclusion)) { throw new AuraHandledException('Choose a conclusion.'); }
         if (String.isBlank(summary)) { throw new AuraHandledException('Write the investigation summary.'); }
@@ -290,7 +316,6 @@ public with sharing class CqInvestigationWorkspace {
                    compliancequest__SQX_Nonconformance__r.compliancequest__Investigation_Approval__c
             FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH USER_MODE];
         if (inv.compliancequest__SQX_Nonconformance__c == null) { throw new AuraHandledException('This investigation is not on a nonconformance.'); }
-        CqGuard.require(CqGuard.INVESTIGATE, inv.compliancequest__SQX_Nonconformance__c, null);   // the Analyst role, in Disposition / Investigate
         refuseWhileDispositionsOpen(inv.compliancequest__SQX_Nonconformance__c, inv.compliancequest__SQX_Nonconformance__r.Name);
 
         Result res = new Result();
@@ -416,6 +441,13 @@ public with sharing class CqInvestigationWorkspace {
             + '; root cause' + (causes.size() == 1 ? ' ' : 's ') + (causes.isEmpty() ? 'none recorded' : String.join(causes, ', '))
             + '; ' + actions + (actions == 1 ? ' action' : ' actions');
         return s.left(1000);
+    }
+
+    static String stageApi(Id ncId) {
+        for (compliancequest__SQX_Nonconformance__c n : [SELECT compliancequest__Record_Stage__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ncId WITH SYSTEM_MODE]) {
+            return n.compliancequest__Record_Stage__c;
+        }
+        return null;
     }
 
     static void refuseIfDone(Id invId) {
