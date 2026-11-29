@@ -23,16 +23,21 @@
                                                     <span class="tick" aria-hidden="true">{v.tick}</span>
                                                     <span class="cq-pick-n">{v.label}</span>
                                                     <span class="cq-sub vn">{v.n}</span>
+                                                    <span class="vpin" aria-hidden="true"><template if:true={v.pinned}><lightning-icon icon-name="utility:pinned" size="xx-small" alternative-text=""></lightning-icon></template></span>
                                                 </div>
                                             </div>
                                         </template>
                                     </div>
                                 </template>
+                                <button class={pinCls} aria-pressed={pinPressed} title={pinTitle} aria-label={pinTitle} onclick={handlePin} disabled={pinBusy}>
+                                    <lightning-icon icon-name={pinIcon} size="x-small" alternative-text=""></lightning-icon>
+                                </button>
                             </div>
                             <span class="cq-sub">{subLine}</span>
                         </div>
                     </div>
                     <div class="cq-hl-actions">
+                        <template if:true={isMine}><button class="cq-link bulk" onclick={handleReassignTicked} disabled={cantReassignTicked}>{reassignLinkLabel}</button></template>
                         <button class="cq-btn-outline" onclick={refresh}>Refresh</button>
                     </div>
                 </div>
@@ -60,13 +65,12 @@
                         <template if:true={hasWaiting}>
                             <div class="cq-tblwrap">
                                 <table class="cq-tbl compact">
-                                    <colgroup><col class="c-nc"><col><col class="c-part"><col class="c-type"><col class="c-when"><col class="c-flags"><col class="c-act"></colgroup>
-                                    <thead><tr><th scope="col">NC</th><th scope="col">Title</th><th scope="col">Part</th><th scope="col">Type</th><th scope="col">Waiting</th><th scope="col">Flags</th><th scope="col"><span class="cq-sr">Actions</span></th></tr></thead>
+                                    <thead><tr><th scope="col" class="c-nc">NC</th><th scope="col">Title</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-type">Type</th><th scope="col" class="c-when">Waiting</th><th scope="col" class="c-flags">Flags</th><th scope="col" class="c-take"><span class="cq-sr">Actions</span></th></tr></thead>
                                     <tbody>
                                         <template for:each={waitingRows} for:item="r">
                                             <tr key={r.id}>
                                                 <td><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a></td>
-                                                <td class="ttl">{r.title}</td>
+                                                <td class="ttl" title={r.title}>{r.title}</td>
                                                 <td>{r.part}</td>
                                                 <td>{r.type}</td>
                                                 <td><span class={r.waitCls}>{r.waiting}</span></td>
@@ -88,23 +92,20 @@
                         <template if:true={hasMine}>
                             <div class="cq-tblwrap">
                                 <table class="cq-tbl compact">
-                                    <colgroup><col class="c-nc"><col><col class="c-part"><col class="c-type"><col class="c-when"><col class="c-flags"><col class="c-act"></colgroup>
-                                    <thead><tr><th scope="col">NC</th><th scope="col">Title</th><th scope="col">Part</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Flags</th><th scope="col"><span class="cq-sr">Actions</span></th></tr></thead>
+                                    <thead><tr><th scope="col" class="c-tick"><input type="checkbox" class="tick" aria-label="Tick every record" checked={allTicked} onchange={handleTickAll}></th><th scope="col" class="c-nc">NC</th><th scope="col">Title</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-type">Type</th><th scope="col" class="c-when">Status</th><th scope="col" class="c-flags">Flags</th><th scope="col" class="c-step"><span class="cq-sr">Actions</span></th></tr></thead>
                                     <template for:each={mineGroups} for:item="g">
                                         <tbody key={g.key}>
-                                            <tr class="grp"><td colspan="7"><span class="cq-grouplabel">{g.label}</span></td></tr>
+                                            <tr class="grp"><td colspan="8">{g.label}</td></tr>
                                             <template for:each={g.rows} for:item="r">
-                                                <tr key={r.id}>
+                                                <tr key={r.key} class={r.rowCls}>
+                                                    <td><input type="checkbox" class="tick" aria-label={r.tickLabel} data-id={r.id} checked={r.ticked} onchange={handleTick}></td>
                                                     <td><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a></td>
-                                                    <td class="ttl">{r.title}</td>
+                                                    <td class="ttl" title={r.title}>{r.title}</td>
                                                     <td>{r.part}</td>
                                                     <td>{r.type}</td>
                                                     <td><span class={r.statusCls}>{r.status}</span></td>
                                                     <td><div class="flags"><template for:each={r.flagList} for:item="f"><span key={f.key} class="cq-pill soft warn">{f.text}</span></template></div></td>
-                                                    <td><div class="acts">
-                                                        <button class="cq-link" data-id={r.id} onclick={handleReassign}>Reassign</button>
-                                                        <button class={r.btnCls} data-id={r.id} data-part={r.openPart} onclick={handleOpen}>{r.primary}</button>
-                                                    </div></td>
+                                                    <td><div class="acts"><button class={r.btnCls} data-id={r.id} data-part={r.openPart} onclick={handleOpen}>{r.stepLabel}</button></div></td>
                                                 </tr>
                                             </template>
                                         </tbody>
@@ -120,18 +121,23 @@
                         <template if:true={hasAssigned}>
                             <div class="cq-tblwrap">
                                 <table class="cq-tbl compact">
-                                    <thead><tr><th scope="col">Item</th><th scope="col">What</th><th scope="col">Title</th><th scope="col">NC</th><th scope="col">Due</th></tr></thead>
-                                    <tbody>
-                                        <template for:each={assignedRows} for:item="i">
-                                            <tr key={i.id}>
-                                                <td><a href={i.url} data-id={i.id} onclick={handleOpen}>{i.name}</a></td>
-                                                <td>{i.kind}</td>
-                                                <td class="ttl">{i.titleText}</td>
-                                                <td><a href={i.ncUrl} data-id={i.ncId} onclick={handleOpen}>{i.ncName}</a></td>
-                                                <td><span class={i.dueCls}>{i.dueText}</span></td>
-                                            </tr>
-                                        </template>
-                                    </tbody>
+                                    <thead><tr><th scope="col" class="c-nc">NC</th><th scope="col">Title</th><th scope="col" class="c-item">Item</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-due">Status</th><th scope="col" class="c-owner">Owner</th><th scope="col" class="c-step"><span class="cq-sr">Actions</span></th></tr></thead>
+                                    <template for:each={assignedGroups} for:item="g">
+                                        <tbody key={g.key}>
+                                            <tr class="grp"><td colspan="7">{g.label}</td></tr>
+                                            <template for:each={g.rows} for:item="i">
+                                                <tr key={i.id}>
+                                                    <td><a href={i.ncUrl} data-id={i.ncId} data-part={i.openPart} onclick={handleOpen}>{i.ncName}</a></td>
+                                                    <td class="ttl" title={i.titleText}>{i.titleText}</td>
+                                                    <td><a href={i.url} data-id={i.id} onclick={handleOpen}>{i.name}</a></td>
+                                                    <td>{i.partText}</td>
+                                                    <td><span class={i.dueCls}>{i.dueText}</span></td>
+                                                    <td>{i.ownerText}</td>
+                                                    <td><div class="acts"><button class={i.btnCls} data-id={i.ncId} data-part={i.openPart} onclick={handleOpen}>{i.kind}</button></div></td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </template>
                                 </table>
                             </div>
                         </template>
@@ -143,12 +149,12 @@
                         <template if:true={hasToClose}>
                             <div class="cq-tblwrap">
                                 <table class="cq-tbl compact">
-                                    <thead><tr><th scope="col">NC</th><th scope="col">Title</th><th scope="col">Part</th><th scope="col">Owner</th><th scope="col">Asked</th><th scope="col"><span class="cq-sr">Actions</span></th></tr></thead>
+                                    <thead><tr><th scope="col" class="c-nc">NC</th><th scope="col">Title</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-owner">Owner</th><th scope="col" class="c-type">Asked</th><th scope="col" class="c-close"><span class="cq-sr">Actions</span></th></tr></thead>
                                     <tbody>
                                         <template for:each={toCloseRows} for:item="t">
                                             <tr key={t.id}>
                                                 <td><a href={t.url} data-id={t.id} onclick={handleOpen}>{t.name}</a></td>
-                                                <td class="ttl">{t.title}<template if:true={t.note}><span class="cq-sub block">{t.note}</span></template></td>
+                                                <td class="ttl" title={t.title}>{t.title}<template if:true={t.note}><span class="cq-sub block">{t.note}</span></template></td>
                                                 <td>{t.part}</td>
                                                 <td>{t.owner}</td>
                                                 <td>{t.asked}</td>
@@ -167,12 +173,12 @@
                         <template if:true={hasReported}>
                             <div class="cq-tblwrap">
                                 <table class="cq-tbl compact">
-                                    <thead><tr><th scope="col">NC</th><th scope="col">Title</th><th scope="col">Part</th><th scope="col">Reported</th><th scope="col">Stage</th><th scope="col">Owner</th></tr></thead>
+                                    <thead><tr><th scope="col" class="c-nc">NC</th><th scope="col">Title</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-type">Reported</th><th scope="col" class="c-stage">Stage</th><th scope="col" class="c-owner">Owner</th></tr></thead>
                                     <tbody>
                                         <template for:each={reportedRows} for:item="r">
                                             <tr key={r.id}>
                                                 <td><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a></td>
-                                                <td class="ttl">{r.title}</td>
+                                                <td class="ttl" title={r.title}>{r.title}</td>
                                                 <td>{r.part}</td>
                                                 <td>{r.when}</td>
                                                 <td><span class={r.stageCls}>{r.stageLabel}</span></td>
@@ -198,7 +204,7 @@
                 <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="rt">
                     <header class="cq-modal-head">
                         <h2 id="rt" class="cq-modal-title">{reassignTitle}</h2>
-                        <span class="cq-sub block">{reassignRow.title}</span>
+                        <span class="cq-sub block">{reassignSub}</span>
                         <button class="cq-modal-x" onclick={handleReassignClose} aria-label="Close">&times;</button>
                     </header>
                     <div class="cq-modal-body">

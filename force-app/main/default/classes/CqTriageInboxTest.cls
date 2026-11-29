@@ -135,6 +135,41 @@ private class CqTriageInboxTest {
     }
 
     @IsTest
+    static void aPinnedViewIsKeptForThePerson() {
+        System.assertEquals(null, CqTriageInbox.load().pinned, 'nothing pinned at first');
+        System.assertEquals('assigned', CqTriageInbox.pinView('assigned'));
+        System.assertEquals('assigned', CqTriageInbox.load().pinned);
+        System.assertEquals(null, CqTriageInbox.pinView(''), 'a blank view unpins');
+        System.assertEquals(null, CqTriageInbox.pinnedView());
+        Boolean refused = false;
+        try { CqTriageInbox.pinView('nosuch'); } catch (AuraHandledException e) { refused = true; }
+        System.assert(refused, 'only Inbox views can be pinned');
+    }
+
+    @IsTest
+    static void reassignManyMovesTheTickedNcs() {
+        Id q = queue();
+        if (q == null) { return; }
+        CqTriageInbox.queuesOverride = new Set<Id>{ q };
+        List<compliancequest__SQX_Nonconformance__c> ncs = new List<compliancequest__SQX_Nonconformance__c>{
+            new compliancequest__SQX_Nonconformance__c(compliancequest__Description__c = 'Bulk 1', compliancequest__NC_Title__c = 'Bulk 1', compliancequest__Type__c = 'Internal'),
+            new compliancequest__SQX_Nonconformance__c(compliancequest__Description__c = 'Bulk 2', compliancequest__NC_Title__c = 'Bulk 2', compliancequest__Type__c = 'Internal') };
+        insert ncs;   // owned by the running user
+        Boolean refused = false;
+        try { CqTriageInbox.reassignMany(new List<Id>(), UserInfo.getUserId(), null); } catch (AuraHandledException e) { refused = true; }
+        System.assert(refused, 'nothing ticked');
+        List<CqTriageInbox.Person> people = CqTriageInbox.candidates(UserInfo.getUserId());
+        if (people.isEmpty()) { return; }
+        CqTriageInbox.ReassignResult b = CqTriageInbox.reassignMany(new List<Id>{ ncs[0].Id, ncs[1].Id }, people[0].id, 'Covering this week.');
+        System.assertEquals(2, b.moved, b.message);
+        System.assertEquals(people[0].id, ownerOf(ncs[1].Id));
+        // the new owner already has them: named, not moved
+        CqTriageInbox.ReassignResult again = CqTriageInbox.reassignMany(new List<Id>{ ncs[0].Id }, people[0].id, null);
+        System.assertEquals(0, again.moved);
+        System.assertEquals(1, again.failed.size(), again.message);
+    }
+
+    @IsTest
     static void theButtonNamesTheNextStep() {
         Map<String, String> want = new Map<String, String>{ 'Triage' => 'Continue Triage', 'Implement' => 'Continue Implementation',
             'Verification' => 'Continue Verification', 'Closed' => 'Open' };

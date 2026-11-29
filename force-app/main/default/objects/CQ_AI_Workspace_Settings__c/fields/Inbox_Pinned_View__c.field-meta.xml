@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Inbox_Pinned_View__c</fullName>
+    <description>The Inbox view a user pinned (waiting, mine, assigned, toclose, reported or find); the Inbox opens on it. Set per user from the Inbox&apos;s pin.</description>
+    <inlineHelpText>Set from the pin beside the view name in the Inbox.</inlineHelpText>
+    <externalId>false</externalId>
+    <label>Inbox Pinned View</label>
+    <length>40</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

@@ -58,6 +58,7 @@ public with sharing class CqTriageInbox {
         @AuraEnabled public List<String> queues = new List<String>();
         @AuraEnabled public List<Row> waiting = new List<Row>();
         @AuraEnabled public List<Row> mine = new List<Row>();
+        @AuraEnabled public String pinned;                // the view this user pinned (board 10); blank when none
     }
     public class Taken {
         @AuraEnabled public Boolean ok = false;
@@ -82,6 +83,7 @@ public with sharing class CqTriageInbox {
         x.triager = x.inQueue && x.canOwn;
         if (x.inQueue) { x.waiting = waitingRows(qs); }
         x.mine = mineRows();
+        x.pinned = pinnedView();
         return x;
     }
 
@@ -427,6 +429,73 @@ public with sharing class CqTriageInbox {
         return null;
     }
 
+    // ------------------------------------------------------------ pin and bulk reassign (Lou, 29 Nov; mockup board 10)
+
+    public static final Set<String> VIEWS = new Set<String>{ 'waiting', 'mine', 'assigned', 'toclose', 'reported', 'find' };
+
+    /** The view the running user pinned, kept on their own CQ.AI Workspace Settings record; null when none. */
+    public static String pinnedView() {
+        CQ_AI_Workspace_Settings__c s = CQ_AI_Workspace_Settings__c.getValues(UserInfo.getUserId());
+        String v = s == null ? null : s.Inbox_Pinned_View__c;
+        return VIEWS.contains(v) ? v : null;
+    }
+
+    /** Pins a view for the running user (the Inbox opens on it), or unpins with a blank view. Returns what is pinned now. */
+    @AuraEnabled
+    public static String pinView(String view) {
+        String v = String.isBlank(view) ? null : view.trim();
+        if (v != null && !VIEWS.contains(v)) { throw new AuraHandledException('There is no such Inbox view.'); }
+        Id me = UserInfo.getUserId();
+        CQ_AI_Workspace_Settings__c s = CQ_AI_Workspace_Settings__c.getValues(me);
+        if (s == null || s.SetupOwnerId != me) { s = new CQ_AI_Workspace_Settings__c(SetupOwnerId = me); }
+        s.Inbox_Pinned_View__c = v;
+        try {
+            Database.upsert(s, true, AccessLevel.SYSTEM_MODE);
+        } catch (DmlException e) {
+            throw new AuraHandledException('The pin was not saved: ' + e.getDmlMessage(0));
+        }
+        return v;
+    }
+
+    public class ReassignResult {
+        @AuraEnabled public Integer moved = 0;
+        @AuraEnabled public List<String> failed = new List<String>();   // "NC-000155: why"
+        @AuraEnabled public String message;
+    }
+
+    /**
+     * Hands the ticked NCs to one queue member who can own NCs, with one note on each NC's feed. An NC that can't be moved
+     * is named with the reason; the others still move.
+     */
+    @AuraEnabled
+    public static ReassignResult reassignMany(List<Id> ncIds, Id userId, String note) {
+        ReassignResult b = new ReassignResult();
+        if (ncIds == null || ncIds.isEmpty()) { throw new AuraHandledException('Tick the NCs to reassign.'); }
+        if (ncIds.size() > 100) { throw new AuraHandledException('Reassign up to 100 NCs at a time.'); }
+        String name;
+        for (Person p : candidates(null)) { if (p.id == userId) { name = p.name; } }
+        if (name == null) { throw new AuraHandledException('Choose a member of your triage queue who can own NCs.'); }
+        Id me = UserInfo.getUserId();
+        Boolean admin = isAdmin();
+        List<compliancequest__SQX_Nonconformance__c> move = new List<compliancequest__SQX_Nonconformance__c>();
+        for (compliancequest__SQX_Nonconformance__c n : [SELECT Id, Name, OwnerId FROM compliancequest__SQX_Nonconformance__c WHERE Id IN :ncIds ORDER BY Name]) {
+            if (n.OwnerId != me && !admin) { b.failed.add(n.Name + ': only its owner can reassign it'); continue; }
+            if (n.OwnerId == userId) { b.failed.add(n.Name + ': ' + name + ' already owns it'); continue; }
+            move.add(n);
+        }
+        List<FeedItem> feed = new List<FeedItem>();
+        String body = 'Reassigned to ' + name + ' by ' + UserInfo.getName() + '.' + (String.isBlank(note) ? '' : '\n' + note.trim().left(4000));
+        List<Database.SaveResult> rs = new Sys().setOwners(move, userId);
+        for (Integer i = 0; i < rs.size(); i++) {
+            if (rs[i].isSuccess()) { b.moved++; feed.add(new FeedItem(ParentId = move[i].Id, Body = body)); }
+            else { b.failed.add(move[i].Name + ': ' + rs[i].getErrors()[0].getMessage()); }
+        }
+        if (!feed.isEmpty()) { Database.insert(feed, false); }
+        b.message = (b.moved == 0 ? 'Nothing was reassigned.' : b.moved + (b.moved == 1 ? ' NC is' : ' NCs are') + ' reassigned to ' + name + '.')
+            + (b.failed.isEmpty() ? '' : ' Not moved: ' + String.join(b.failed, '; ') + '.');
+        return b;
+    }
+
     // ------------------------------------------------------------ who
 
     public static Boolean isAdmin() {
@@ -487,6 +556,11 @@ public with sharing class CqTriageInbox {
         }
         void setOwner(Id ncId, Id userId) {
             update new compliancequest__SQX_Nonconformance__c(Id = ncId, OwnerId = userId);
+        }
+        List<Database.SaveResult> setOwners(List<compliancequest__SQX_Nonconformance__c> ncs, Id userId) {
+            List<compliancequest__SQX_Nonconformance__c> up = new List<compliancequest__SQX_Nonconformance__c>();
+            for (compliancequest__SQX_Nonconformance__c n : ncs) { up.add(new compliancequest__SQX_Nonconformance__c(Id = n.Id, OwnerId = userId)); }
+            return up.isEmpty() ? new List<Database.SaveResult>() : Database.update(up, false);
         }
     }
 }

@@ -3,11 +3,15 @@ import { NavigationMixin, CurrentPageReference } from 'lightning/navigation';
 import load from '@salesforce/apex/CqTriageInbox.load';
 import takeOwnership from '@salesforce/apex/CqTriageInbox.takeOwnership';
 import reassignTo from '@salesforce/apex/CqTriageInbox.reassignTo';
-import reassign from '@salesforce/apex/CqTriageInbox.reassign';
+import reassignMany from '@salesforce/apex/CqTriageInbox.reassignMany';
+import pinView from '@salesforce/apex/CqTriageInbox.pinView';
 import getWork from '@salesforce/apex/CqMyWork.work';
 
 const VIEWS = { waiting: 'Waiting for Triage', mine: 'My Records', assigned: 'Assigned to You', toclose: 'To Close', reported: 'Reported by You', find: 'All Quality Records' };
 const KEYS = Object.keys(VIEWS);
+const KINDS = [{ kind: 'Disposition', label: 'Dispositions' }, { kind: 'Containment', label: 'Containments' },
+    { kind: 'Investigation', label: 'Investigations' }, { kind: 'Correction', label: 'Corrections' }];
+const PART_OF = { Disposition: 'disposition', Investigation: 'investigation' };   // the side of the NC page it opens on
 
 /**
  * The Triage Inbox, list view style (decided with Lou 25 Nov 2026; mockup "Triage Inbox Mockup", board ListView).
@@ -20,6 +24,9 @@ const KEYS = Object.keys(VIEWS);
  * One fixed set of views for every process; a Process filter will join them when more processes go live (backlog).
  * All Quality Records (Lou, 28 Nov 2026; board "All Quality Records") is the Find view: any quality record, by type
  * (c-cq-record-finder). It replaces the Nonconformance tab in the Quality Management app.
+ * Board 9 and 10 (Lou, 29 Nov): titles on one line, white group rows, step buttons that name the step; a pin beside the
+ * view name makes that view the one the Inbox opens on (kept per user, CqTriageInbox.pinView); My Records has a tick on
+ * each row and Reassign beside Refresh, for one NC or many (CqTriageInbox.reassignMany).
  */
 export default class CqTriageInbox extends NavigationMixin(LightningElement) {
     view;                  // waiting, mine, assigned, toclose, reported or find
@@ -30,9 +37,11 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
     msg;                   // { tone, text, id }
     menuOpen = false;
     busyId;
+    ticked = {};           // My Records: id -> true
+    pinBusy = false;
 
     // reassign popup
-    reassignRow;
+    reassignRows;          // the ticked records being reassigned
     people = [];
     pickId;
     note = '';
@@ -68,6 +77,7 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
     /** The first view with something in it: the triage queue, assigned work, NCs to close, owned NCs, what they reported. */
     firstView() {
         const d = this.data || {}; const w = this.work || {};
+        if (d.pinned && (d.pinned !== 'waiting' || d.inQueue)) { return d.pinned; }   // the view the person pinned
         if (d.inQueue && (d.waiting || []).length) { return 'waiting'; }
         if ((w.assigned || []).length) { return 'assigned'; }
         if ((w.toClose || []).length) { return 'toclose'; }
@@ -94,7 +104,26 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
         list.push({ key: 'reported', label: VIEWS.reported, n: (w.reported || []).length });
         list[0].head = 'Your Work';
         list.push({ key: 'find', label: VIEWS.find, n: '', head: 'Find' });
-        return list.map((v) => ({ ...v, selected: String(v.key === this.view), cls: 'cq-pick-row vrow' + (v.key === this.view ? ' on' : ''), tick: v.key === this.view ? '✓' : '' }));
+        const pinned = this.data && this.data.pinned;
+        return list.map((v) => ({ ...v, pinned: v.key === pinned, selected: String(v.key === this.view), cls: 'cq-pick-row vrow' + (v.key === this.view ? ' on' : ''), tick: v.key === this.view ? '✓' : '' }));
+    }
+    // the pin: the Inbox opens on the pinned view, for this person only
+    get isPinned() { return !!this.data && this.data.pinned === this.view; }
+    get pinCls() { return 'pinbtn' + (this.isPinned ? ' on' : ''); }
+    get pinPressed() { return String(this.isPinned); }
+    get pinIcon() { return this.isPinned ? 'utility:pinned' : 'utility:pin'; }
+    get pinTitle() { return this.isPinned ? 'Pinned: the Inbox opens on ' + this.viewName + '. Click to unpin.' : 'Pin ' + this.viewName + ': the Inbox opens on it'; }
+    async handlePin() {
+        if (this.pinBusy || !this.data) { return; }
+        this.pinBusy = true;
+        try {
+            const v = await pinView({ view: this.isPinned ? '' : this.view });
+            this.data = { ...this.data, pinned: v };
+        } catch (e) {
+            this.msg = { tone: 'crit', text: this.errText(e) };
+        } finally {
+            this.pinBusy = false;
+        }
     }
     get subLine() {
         const d = this.data;
@@ -106,14 +135,15 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
         }
         const w = this.work || { assigned: [], toClose: [], reported: [] };
         const count = (n) => n + (n === 1 ? ' item' : ' items');
-        if (this.isAssigned) { return count((w.assigned || []).length) + ' · Soonest due first'; }
+        if (this.isAssigned) { return count((w.assigned || []).length) + ' · Grouped by kind, soonest due first'; }
         if (this.isToClose) { return count((w.toClose || []).length) + ' · Asked of you to close, oldest first'; }
         if (this.isReported) {
             const open = (w.reported || []).filter((r) => r.open).length;
             return 'NCs you reported · ' + open + ' open, ' + ((w.reported || []).length - open) + ' closed';
         }
         const n = d.mine.length;
-        return n + (n === 1 ? ' item' : ' items') + ' · Grouped by stage';
+        const t = this.tickedIds.length;
+        return n + (n === 1 ? ' item' : ' items') + ' · Grouped by stage' + (t ? ' · ' + t + ' selected' : '');
     }
     handleMenu() { this.menuOpen = !this.menuOpen; }
     handleMenuClose() { this.menuOpen = false; }
@@ -122,6 +152,7 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
         this.view = event.currentTarget.dataset.key;
         this.menuOpen = false;
         this.msg = undefined;
+        this.ticked = {};
     }
 
     // ------------------------------------------------------------ rows
@@ -144,13 +175,17 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
         let g;
         ((this.data && this.data.mine) || []).forEach((r) => {
             if (!g || g.label !== r.stageLabel) { g = { key: r.stage, label: r.stageLabel, rows: [] }; groups.push(g); }
+            const ticked = !!this.ticked[r.id];
             g.rows.push({
                 ...r,
+                key: r.id + ':' + r.stage,
                 url: '/' + r.id,
                 part: r.part || '–',
                 statusCls: r.statusWarn ? 'cq-marktext warn' : '',
                 flagList: (r.flags || []).map((f, i) => ({ key: r.id + '-' + i, text: f })),
-                btnCls: (r.primary === 'Continue Triage' ? 'cq-btn-primary' : 'cq-btn-outline') + ' cq-btn-sm next'
+                stepLabel: (r.primary || 'Open').replace(/^Continue /, ''),
+                btnCls: (r.primary === 'Continue Triage' ? 'cq-btn-primary' : 'cq-btn-outline') + ' cq-btn-sm next',
+                ticked, rowCls: ticked ? 'ticked' : '', tickLabel: 'Tick ' + r.name
             });
         });
         return groups;
@@ -162,8 +197,18 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
         return ((this.work && this.work.assigned) || []).map((i) => {
             const late = i.dueDays !== null && i.dueDays !== undefined && i.dueDays < 0;
             const due = i.due ? (late ? 'Overdue ' + -i.dueDays + (i.dueDays === -1 ? ' day' : ' days') : i.dueDays === 0 ? 'Due today' : 'Due ' + this.dateText(i.due)) : 'No due date';
-            return { ...i, url: '/' + i.id, ncUrl: '/' + i.ncId, titleText: i.title || i.ncTitle || '', dueText: due, dueCls: late || i.dueDays === 0 ? 'cq-marktext warn' : '' };
+            const title = [i.title, i.ncTitle].filter((x) => x).join(' · ');
+            return { ...i, url: '/' + i.id, ncUrl: '/' + i.ncId, titleText: title, dueText: due, dueCls: late || i.dueDays === 0 ? 'cq-marktext warn' : '',
+                partText: i.part || '–', ownerText: i.ncOwner || '–', openPart: PART_OF[i.kind] || null,
+                btnCls: (late || i.dueDays === 0 ? 'cq-btn-primary' : 'cq-btn-outline') + ' cq-btn-sm next' };
         });
+    }
+    /** Assigned to You, grouped by kind (board 9): dispositions, containments, investigations, corrections; soonest due first in each. */
+    get assignedGroups() {
+        const by = {};
+        this.assignedRows.forEach((i) => { (by[i.kind] = by[i.kind] || []).push(i); });
+        return KINDS.filter((k) => by[k.kind]).map((k) => ({ key: k.kind, label: k.label, rows: by[k.kind] }))
+            .concat(Object.keys(by).filter((k) => !KINDS.some((x) => x.kind === k)).map((k) => ({ key: k, label: k, rows: by[k] })));
     }
     get hasAssigned() { return this.assignedRows.length > 0; }
     get toCloseRows() {
@@ -213,8 +258,31 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
 
     // ------------------------------------------------------------ reassign
 
-    get showReassign() { return !!this.reassignRow; }
-    get reassignTitle() { return this.reassignRow ? 'Reassign ' + this.reassignRow.name : ''; }
+    // ticks and Reassign (board 10): one popup for every ticked record
+    get tickedIds() {
+        const mine = (this.data && this.data.mine) || [];
+        return [...new Set(mine.filter((r) => this.ticked[r.id]).map((r) => r.id))];
+    }
+    get allTicked() { const mine = (this.data && this.data.mine) || []; return mine.length > 0 && mine.every((r) => this.ticked[r.id]); }
+    handleTick(event) { this.ticked = { ...this.ticked, [event.target.dataset.id]: event.target.checked }; }
+    handleTickAll(event) {
+        const on = event.target.checked;
+        const t = {};
+        if (on) { ((this.data && this.data.mine) || []).forEach((r) => { t[r.id] = true; }); }
+        this.ticked = t;
+    }
+    get cantReassignTicked() { return this.tickedIds.length === 0; }
+    get reassignLinkLabel() { const n = this.tickedIds.length; return n ? 'Reassign (' + n + ')' : 'Reassign'; }
+
+    get showReassign() { return !!this.reassignRows; }
+    get reassignTitle() {
+        const r = this.reassignRows || [];
+        return r.length === 1 ? 'Reassign ' + r[0].name : 'Reassign ' + r.length + ' NCs';
+    }
+    get reassignSub() {
+        const r = this.reassignRows || [];
+        return r.length === 1 ? r[0].title : r.map((x) => x.name).join(', ');
+    }
     get peopleRows() {
         return this.people.map((p) => ({
             ...p,
@@ -229,14 +297,15 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
     get reassignLabel() { return this.saving ? 'Reassigning…' : this.pickName ? 'Reassign to ' + this.pickName : 'Reassign'; }
     get cantReassign() { return !this.pickId || this.saving; }
 
-    async handleReassign(event) {
-        const id = event.currentTarget.dataset.id;
-        const row = ((this.data && this.data.mine) || []).find((r) => r.id === id);
-        if (!row) { return; }
-        this.reassignRow = row; this.people = []; this.pickId = undefined; this.note = ''; this.modalError = undefined;
+    async handleReassignTicked() {
+        const ids = this.tickedIds;
+        if (!ids.length) { return; }
+        const seen = new Set();
+        this.reassignRows = ((this.data && this.data.mine) || []).filter((r) => ids.includes(r.id) && !seen.has(r.id) && seen.add(r.id));
+        this.people = []; this.pickId = undefined; this.note = ''; this.modalError = undefined;
         this.peopleLoading = true;
         try {
-            this.people = (await reassignTo({ ncId: id })) || [];
+            this.people = (await reassignTo({ ncId: ids[0] })) || [];
         } catch (e) {
             this.modalError = this.errText(e);
         } finally {
@@ -245,16 +314,16 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
     }
     handlePick(event) { this.pickId = event.target.value; }
     handleNote(event) { this.note = event.target.value; }
-    handleReassignClose() { if (!this.saving) { this.reassignRow = undefined; } }
+    handleReassignClose() { if (!this.saving) { this.reassignRows = undefined; } }
     handleModalKey(event) { if (event.key === 'Escape') { this.handleReassignClose(); } }
     async handleReassignSave() {
         if (this.cantReassign) { return; }
         this.saving = true; this.modalError = undefined;
-        const name = this.pickName, nc = this.reassignRow.name;
         try {
-            const warning = await reassign({ ncId: this.reassignRow.id, userId: this.pickId, note: this.note });
-            this.reassignRow = undefined;
-            this.msg = warning ? { tone: 'warn', text: warning } : { tone: 'pos', text: nc + ' is reassigned to ' + name + '.' };
+            const b = await reassignMany({ ncIds: this.reassignRows.map((r) => r.id), userId: this.pickId, note: this.note });
+            this.reassignRows = undefined;
+            this.ticked = {};
+            this.msg = { tone: b.failed && b.failed.length ? 'warn' : 'pos', text: b.message };
             await this.refresh();
         } catch (e) {
             this.modalError = this.errText(e);

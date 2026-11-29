@@ -25,6 +25,7 @@ public with sharing class CqMyWork {
         @AuraEnabled public Id ncId; @AuraEnabled public String ncName; @AuraEnabled public String ncTitle;
         @AuraEnabled public Date due; @AuraEnabled public Integer dueDays;   // negative = overdue
         @AuraEnabled public String status;
+        @AuraEnabled public String part; @AuraEnabled public String ncOwner;   // the Inbox's Assigned to You table (board 9)
     }
     public class Counts {
         @AuraEnabled public Integer dispositions = 0; @AuraEnabled public Integer corrections = 0;
@@ -83,7 +84,9 @@ public with sharing class CqMyWork {
         for (compliancequest__SQX_Disposition__c d : (List<compliancequest__SQX_Disposition__c>) CqRead.rows([
                 SELECT Id, Name, compliancequest__Lot_Number__c, compliancequest__Status__c, compliancequest__Due_Date__c,
                        compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Nonconformance__r.Name, compliancequest__SQX_Nonconformance__r.compliancequest__NC_Title__c,
-                       compliancequest__SQX_Nonconformance__r.OwnerId, compliancequest__SQX_Nonconformance__r.compliancequest__Record_Stage__c
+                       compliancequest__SQX_Nonconformance__r.OwnerId, compliancequest__SQX_Nonconformance__r.Owner.Name,
+                       compliancequest__SQX_Nonconformance__r.compliancequest__SQX_Part__r.Name, compliancequest__SQX_Nonconformance__r.compliancequest__SQX_Part__r.compliancequest__Part_Number__c,
+                       compliancequest__SQX_Nonconformance__r.compliancequest__Record_Stage__c
                 FROM compliancequest__SQX_Disposition__c WHERE compliancequest__SQX_User__c = :me AND compliancequest__Status__c NOT IN :ITEM_DONE
                 WITH SYSTEM_MODE ORDER BY compliancequest__Due_Date__c NULLS LAST LIMIT 200], List<compliancequest__SQX_Disposition__c>.class)) {
             if (mine(d.compliancequest__SQX_Nonconformance__r, me)) { continue; }
@@ -93,7 +96,9 @@ public with sharing class CqMyWork {
         for (compliancequest__SQX_Action__c a : (List<compliancequest__SQX_Action__c>) CqRead.rows([
                 SELECT Id, Name, compliancequest__Title__c, compliancequest__Status__c, compliancequest__Due_Date__c,
                        compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Nonconformance__r.Name, compliancequest__SQX_Nonconformance__r.compliancequest__NC_Title__c,
-                       compliancequest__SQX_Nonconformance__r.OwnerId, compliancequest__SQX_Nonconformance__r.compliancequest__Record_Stage__c
+                       compliancequest__SQX_Nonconformance__r.OwnerId, compliancequest__SQX_Nonconformance__r.Owner.Name,
+                       compliancequest__SQX_Nonconformance__r.compliancequest__SQX_Part__r.Name, compliancequest__SQX_Nonconformance__r.compliancequest__SQX_Part__r.compliancequest__Part_Number__c,
+                       compliancequest__SQX_Nonconformance__r.compliancequest__Record_Stage__c
                 FROM compliancequest__SQX_Action__c WHERE compliancequest__SQX_User__c = :me AND compliancequest__SQX_Nonconformance__c != null
                 AND compliancequest__Status__c NOT IN :ITEM_DONE AND compliancequest__Status__c != null
                 WITH SYSTEM_MODE ORDER BY compliancequest__Due_Date__c NULLS LAST LIMIT 200], List<compliancequest__SQX_Action__c>.class)) {
@@ -104,7 +109,9 @@ public with sharing class CqMyWork {
         for (compliancequest__SQX_Containment__c k : (List<compliancequest__SQX_Containment__c>) CqRead.rows([
                 SELECT Id, Name, compliancequest__Title__c, compliancequest__Status__c, compliancequest__Due_Date__c,
                        compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Nonconformance__r.Name, compliancequest__SQX_Nonconformance__r.compliancequest__NC_Title__c,
-                       compliancequest__SQX_Nonconformance__r.OwnerId, compliancequest__SQX_Nonconformance__r.compliancequest__Record_Stage__c
+                       compliancequest__SQX_Nonconformance__r.OwnerId, compliancequest__SQX_Nonconformance__r.Owner.Name,
+                       compliancequest__SQX_Nonconformance__r.compliancequest__SQX_Part__r.Name, compliancequest__SQX_Nonconformance__r.compliancequest__SQX_Part__r.compliancequest__Part_Number__c,
+                       compliancequest__SQX_Nonconformance__r.compliancequest__Record_Stage__c
                 FROM compliancequest__SQX_Containment__c WHERE compliancequest__SQX_User__c = :me AND compliancequest__SQX_Nonconformance__c != null
                 AND compliancequest__Status__c NOT IN :ITEM_DONE
                 WITH SYSTEM_MODE ORDER BY compliancequest__Due_Date__c NULLS LAST LIMIT 200], List<compliancequest__SQX_Containment__c>.class)) {
@@ -115,7 +122,9 @@ public with sharing class CqMyWork {
         for (compliancequest__SQX_Investigation__c i : (List<compliancequest__SQX_Investigation__c>) CqRead.rows([
                 SELECT Id, Name, compliancequest__Status__c, compliancequest__SQX_Nonconformance__c,
                        compliancequest__SQX_Nonconformance__r.Name, compliancequest__SQX_Nonconformance__r.compliancequest__NC_Title__c,
-                       compliancequest__SQX_Nonconformance__r.OwnerId, compliancequest__SQX_Nonconformance__r.compliancequest__Due_Date_Investigation__c,
+                       compliancequest__SQX_Nonconformance__r.OwnerId, compliancequest__SQX_Nonconformance__r.Owner.Name,
+                       compliancequest__SQX_Nonconformance__r.compliancequest__SQX_Part__r.Name, compliancequest__SQX_Nonconformance__r.compliancequest__SQX_Part__r.compliancequest__Part_Number__c,
+                       compliancequest__SQX_Nonconformance__r.compliancequest__Due_Date_Investigation__c,
                        compliancequest__SQX_Nonconformance__r.compliancequest__Record_Stage__c
                 FROM compliancequest__SQX_Investigation__c WHERE OwnerId = :me AND compliancequest__SQX_Nonconformance__c != null
                 AND compliancequest__Status__c NOT IN :ITEM_DONE
@@ -194,6 +203,9 @@ public with sharing class CqMyWork {
         i.ncName = nc?.Name; i.ncTitle = nc?.compliancequest__NC_Title__c;
         i.due = due; i.dueDays = due == null ? null : CqTriageInbox.today().daysBetween(due);
         i.status = status;
+        String pn = nc?.compliancequest__SQX_Part__r?.compliancequest__Part_Number__c;
+        i.part = String.isNotBlank(pn) ? pn : nc?.compliancequest__SQX_Part__r?.Name;
+        i.ncOwner = nc?.Owner?.Name;
         return i;
     }
     class ItemSort implements Comparable {
