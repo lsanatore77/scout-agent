@@ -18,6 +18,7 @@ import saveLinks from '@salesforce/apex/CqTriageLinks.saveLinks';
 import getDraft from '@salesforce/apex/CqTriageDraft.getDraft';
 import saveDraft from '@salesforce/apex/CqTriageDraft.saveDraft';
 import getDispositioner from '@salesforce/apex/CqTriageNext.dispositioner';
+import getInvestigators from '@salesforce/apex/CqTriageNext.investigators';
 import userId from '@salesforce/user/Id';
 
 const STEPS = ['Impact', 'Data Check', 'Risk', 'Next Steps'];
@@ -101,6 +102,9 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     dispUser;            // the dispositioner (CQ's Assignee on each disposition); blank is you
     dispUserName;
     invNote = '';        // optional note on what the investigation should look into
+    invUser;             // the investigator (owner of CQ's investigation): an analyst; starts as you when you are one
+    invUserName;
+    analysts = [];       // CqTriageNext.investigators: who can be the investigator
     dlg = null;          // the Required / Investigate popup while it is open: { kind, prev, due, appr, note, matrixId }
     inv = '';           // 'inv' or 'log'
     capa = '';          // the repeat: Escalate to CAPA, Link to Earlier CAPA or Not Needed
@@ -117,7 +121,7 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
             try { const d = await getDraft({ recordId: this.recordId }); draft = d ? JSON.parse(d) : null; } catch (e) { draft = null; }
         }
         if (draft && (draft.v === 1 || draft.v === 2)) {
-            ['step', 'maxStep', 'seen', 'added', 'notAffected', 'data', 'asks', 'askNote', 'picks', 'extra', 'disp', 'dispDue', 'dispAppr', 'dispNote', 'dispUser', 'dispUserName', 'inv', 'invDue', 'invAppr', 'invNote', 'matrixId', 'capa', 'capaReason'].forEach((k) => { if (draft[k] !== undefined) { this[k] = draft[k]; } });
+            ['step', 'maxStep', 'seen', 'added', 'notAffected', 'data', 'asks', 'askNote', 'picks', 'extra', 'disp', 'dispDue', 'dispAppr', 'dispNote', 'dispUser', 'dispUserName', 'inv', 'invDue', 'invAppr', 'invNote', 'invUser', 'invUserName', 'matrixId', 'capa', 'capaReason'].forEach((k) => { if (draft[k] !== undefined) { this[k] = draft[k]; } });
             // a draft saved before steps could be opened in any order: every step up to the furthest one was seen
             if (!draft.seen) { const m = {}; for (let i = 0; i <= this.maxStep; i++) { m[i] = true; } this.seen = m; }
             // a draft from before 28 Nov had Triage at a Glance as step 1 in the page: every step moves up one
@@ -155,6 +159,12 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
         if (!this.dispDue) { this.dispDue = this.nx.dispDue || this.inDays(5); }
         if (!this.invDue) { this.invDue = this.nx.invDue || this.inDays(60); }
         if (!this.matrixId) { this.matrixId = this.nx.defaultMatrixId; }
+        try { this.analysts = (await getInvestigators()) || []; } catch (e) { this.analysts = []; }
+        // the investigator starts as you when you are an analyst; otherwise it is picked (required)
+        if (!this.invUser || !this.analysts.some((a) => a.id === this.invUser)) {
+            const me = this.analysts.find((a) => a.me);
+            this.invUser = me ? me.id : undefined; this.invUserName = me ? me.name : undefined;
+        }
         this.preselect();
     }
     /** CQ.AI's suggestion starts selected, so its due date and approval show from the start; the triager clicks the other to change it. */
@@ -279,7 +289,7 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     persist() {
         if (!this.inline || this.done) { return; }
         const s = {};
-        ['step', 'maxStep', 'seen', 'added', 'notAffected', 'data', 'asks', 'askNote', 'sev', 'lik', 'picks', 'extra', 'disp', 'dispDue', 'dispAppr', 'dispNote', 'dispUser', 'dispUserName', 'inv', 'invDue', 'invAppr', 'invNote', 'matrixId', 'capa', 'capaReason'].forEach((k) => { s[k] = this[k]; });
+        ['step', 'maxStep', 'seen', 'added', 'notAffected', 'data', 'asks', 'askNote', 'sev', 'lik', 'picks', 'extra', 'disp', 'dispDue', 'dispAppr', 'dispNote', 'dispUser', 'dispUserName', 'inv', 'invDue', 'invAppr', 'invNote', 'invUser', 'invUserName', 'matrixId', 'capa', 'capaReason'].forEach((k) => { s[k] = this[k]; });
         saveDraft({ recordId: this.recordId, draft: JSON.stringify({ v: 2, ...s }) }).catch(() => {});
     }
     handleRestart() {
@@ -289,7 +299,7 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
         this.data = ''; this.asks = {}; this.askNote = '';
         if (this.rk) { this.sev = this.rk.severity; this.lik = this.rk.likelihood; }
         this.picks = {}; this.extra = []; this.summary = []; this.sugPage = 0; this.otherPage = 0;
-        this.disp = ''; this.dispAppr = false; this.dispNote = ''; this.dispUser = undefined; this.dispUserName = undefined; this.inv = ''; this.invAppr = false; this.invNote = ''; this.dlg = null; this.capa = ''; this.capaReason = '';
+        this.disp = ''; this.dispAppr = false; this.dispNote = ''; this.dispUser = undefined; this.dispUserName = undefined; this.inv = ''; this.invAppr = false; this.invNote = ''; this.invUser = undefined; this.invUserName = undefined; this.dlg = null; this.capa = ''; this.capaReason = '';
         if (this.nx) { this.dispDue = this.nx.dispDue; this.invDue = this.nx.invDue; this.matrixId = this.nx.defaultMatrixId; }
         this.preselect();
         if (this.inline) { saveDraft({ recordId: this.recordId, draft: null }).catch(() => {}); }
@@ -307,6 +317,8 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
             { key: 'sev', label: 'Severity', value: this.dash(g.severity) },
             { key: 'status', label: 'Status', value: this.dash(g.status) },
             { key: 'owner', label: 'Owner', value: this.dash(g.owner) },
+            // who the step is with (Lou 29 Nov): in triage, the person triaging, or the queue it waits in
+            { key: 'asg', label: 'Assignee', value: this.dash(g.owner) },
             { key: 'occ', label: 'Occurred', value: g.occurred ? new Date(g.occurred + 'T00:00:00').toLocaleDateString() : '—' }
         ];
     }
@@ -754,7 +766,7 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     /** The chip shows as chosen while its popup is open; Cancel puts it back to what it was. */
     openDlg(kind) {
         this.dlg = { kind, prev: this[kind], due: this[kind + 'Due'], appr: this[kind + 'Appr'], note: this[kind + 'Note'] || '', matrixId: this.matrixId,
-                     user: kind === 'disp' ? (this.dispUser || userId) : undefined, userName: kind === 'disp' ? this.dispUserName : undefined, userWarn: undefined };
+                     user: kind === 'disp' ? (this.dispUser || userId) : this.invUser, userName: kind === 'disp' ? this.dispUserName : this.invUserName, userWarn: undefined };
         this[kind] = kind === 'disp' ? 'req' : 'inv';
         this.dlgFocus = true;
     }
@@ -777,12 +789,25 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
             }
         } catch (e) { /* no warning when it cannot be told */ }
     }
+    /** The investigator: analysts only (CqTriageNext.investigators). */
+    handleDlgInvestigator(event) {
+        const id = event.target.value || undefined;
+        const a = this.analysts.find((x) => x.id === id);
+        this.dlg = { ...this.dlg, user: id, userName: a ? a.name : undefined };
+    }
+    get investigatorOpts() {
+        const cur = this.dlg ? this.dlg.user : undefined;
+        const list = this.analysts.map((a) => ({ value: a.id, label: a.name + (a.me ? ' (you)' : ''), selected: a.id === cur }));
+        return cur && list.some((o) => o.selected) ? list : [{ value: '', label: 'Choose an investigator', selected: true }, ...list];
+    }
+    get noAnalysts() { return this.analysts.length === 0; }
     get dlgUserFilter() { return { criteria: [{ fieldPath: 'IsActive', operator: 'eq', value: true }] }; }
     handleDlgSave() {
         const d = this.dlg;
         if (!d || this.dlgCantSave) { return; }
         this[d.kind + 'Due'] = d.due; this[d.kind + 'Appr'] = d.appr; this[d.kind + 'Note'] = (d.note || '').trim();
         if (d.kind === 'disp') { const me = !d.user || d.user === userId; this.dispUser = me ? undefined : d.user; this.dispUserName = me ? undefined : d.userName; }
+        else { this.invUser = d.user; this.invUserName = d.userName; }
         if (d.appr) { this.matrixId = d.matrixId; }
         this.dlg = null;
         this.persist();
@@ -808,7 +833,8 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
         return this.dlgMatrixOk ? list : [{ value: '', label: 'Choose', selected: true }, ...list];
     }
     get dlgNoMatrix() { return this.dlgShowMatrix && this.dlgMatrixList.length === 0; }
-    get dlgCantSave() { return !this.dlg || !this.dlg.due || (this.dlg.appr && !this.dlgMatrixOk) || (this.dlgIsDisp && !this.dlg.user); }
+    get dlgCantSave() { return !this.dlg || !this.dlg.due || (this.dlg.appr && !this.dlgMatrixOk) || !this.dlg.user; }
+    get invWho() { return !this.invUser ? '' : this.invUser === userId ? 'You' : this.invUserName || 'someone else'; }
     get dispWho() { return !this.dispUser || this.dispUser === userId ? 'you' : this.dispUserName || 'someone else'; }
     /** The state under each card's name, so a card never grows when something is chosen. */
     shortDate(v) {
@@ -825,7 +851,7 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
         if (!this.inv) { return 'Not set'; }
         if (!this.invReq) { return 'Log only'; }
         const own = this.lk && this.lk.ownName ? this.lk.ownName + ' · ' : '';
-        return own + 'due ' + this.shortDate(this.invDue) + (this.invAppr ? ' · needs approval' : '');
+        return own + 'due ' + this.shortDate(this.invDue) + ' · Investigator: ' + (this.invWho || 'not chosen') + (this.invAppr ? ' · needs approval' : '');
     }
 
     // ---- navigation: any step opens from the list, Back and Next always move; Complete Triage waits for every step
@@ -847,6 +873,7 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
             if (this.dispReq && !this.dispDue) { return 'Set the disposition due date'; }
             if (!this.inv) { return 'Investigate or Log Only?'; }
             if (this.invReq && !this.invDue) { return 'Set the investigation due date'; }
+            if (this.invReq && !this.invUser) { return 'Choose the investigator'; }
             if (this.needMatrix && !this.matrixOk) { return 'Choose an approval matrix'; }
             if (this.rep && !this.capa) { return 'Escalate to CAPA?'; }
             if (this.capaNeedsReason && !this.capaReason.trim()) { return 'Say why it is not escalated'; }
@@ -912,7 +939,7 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
                 + (this.riskChanged ? ' · changed from CQ.AI ' + this.suggestedRisk : ' · as CQ.AI suggested') },
             { k: 'Disposition', v: this.dispReq ? 'Required, due ' + this.dispDue + ', dispositioner ' + (this.dispWho === 'you' ? 'you' : this.dispWho) + (this.dispAppr ? ', needs approval' : '') : 'Not required' },
             { k: 'Investigation', v: !this.invReq ? 'Log only'
-                : (this.lk && this.lk.ownName ? 'Continues with ' + this.lk.ownName : 'Needs its own investigation') + ', due ' + this.invDue + (this.invAppr ? ', needs approval' : '') },
+                : (this.lk && this.lk.ownName ? 'Continues with ' + this.lk.ownName : 'Needs its own investigation') + ', due ' + this.invDue + ', investigator ' + (this.invWho === 'You' ? 'you' : this.invWho) + (this.invAppr ? ', needs approval' : '') },
             ...(this.needMatrix ? [{ k: 'Approval Matrix', v: this.matrixName }] : []),
             ...(this.rep ? [{ k: 'Repeat of ' + this.rep.ncName, v: this.capa === ESCALATE ? 'Escalate to CAPA (CQ Initiate CAPA)'
                 : (this.capa === LINK ? 'Linked to ' + this.rep.capaName : 'Not escalated') + ': ' + this.capaReason.trim() }] : []),
@@ -947,6 +974,7 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
                 investigationDue: this.invDue,
                 investigationApproval: this.invReq && this.invAppr,
                 investigationNote: this.invReq ? this.invNote : null,
+                investigatorId: this.invReq ? (this.invUser || null) : null,
                 matrixId: this.needMatrix ? this.matrixId : null,
                 repeatOfId: this.rep ? this.rep.ncId : null,
                 repeatCapaId: this.rep ? this.rep.capaId : null,

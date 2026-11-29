@@ -125,4 +125,53 @@ private class CqTriageNextTest {
         } catch (AuraHandledException e) { refused = true; } catch (Exception e) { refused = true; }
         System.assert(refused, 'a dispositioner that is not a person is refused');
     }
+
+    @IsTest
+    static void investigatorsAreAnalysts() {
+        User analyst = CqRoleUsers.make(CqRoleUsers.ANALYST);
+        User plain = CqRoleUsers.make(CqRoleUsers.CONTRIBUTOR);
+        Test.startTest();
+        List<CqTriageNext.Investigator> list1 = CqTriageNext.investigators();
+        Test.stopTest();
+        Set<Id> ids = new Set<Id>();
+        for (CqTriageNext.Investigator i : list1) { ids.add(i.id); }
+        System.assert(ids.contains(analyst.Id), 'an analyst is offered');
+        System.assert(!ids.contains(plain.Id), 'a contributor is not offered');
+        System.assertEquals(null, CqTriageNext.investigatorProblem(analyst.Id));
+        String why = CqTriageNext.investigatorProblem(plain.Id);
+        System.assert(why != null && why.contains('no Analyst role'), why);
+        System.assertNotEquals(null, CqTriageNext.investigatorProblem(UserInfo.getProfileId()), 'not a person');
+    }
+
+    @IsTest
+    static void aNonAnalystInvestigatorIsRefused() {
+        User plain = CqRoleUsers.make(CqRoleUsers.CONTRIBUTOR);
+        Id ncId = makeNc(0);
+        String msg;
+        try {
+            CqTriageNext.completeTriage(ncId, JSON.serialize(new Map<String, Object>{
+                'risk' => 'Medium', 'notes' => 'x', 'severity' => 3, 'containment' => false, 'containmentTitles' => new List<String>(),
+                'disposition' => false, 'investigate' => true, 'investigationDue' => String.valueOf(Date.today().addDays(60)),
+                'investigationApproval' => false, 'investigatorId' => plain.Id }));
+        } catch (AuraHandledException e) { msg = e.getMessage(); }
+        System.assert(msg != null && msg.contains('no Analyst role'), msg);
+    }
+
+    @IsTest
+    static void theInvestigationGoesToThePickedAnalyst() {
+        User analyst = CqRoleUsers.make(CqRoleUsers.ANALYST);
+        Id ncId = makeNc(0);
+        CqTriageNext.Done d = CqTriageNext.completeTriage(ncId, JSON.serialize(new Map<String, Object>{
+            'risk' => 'Medium', 'notes' => 'x', 'severity' => 3, 'containment' => false, 'containmentTitles' => new List<String>(),
+            'disposition' => false, 'investigate' => true, 'investigationDue' => String.valueOf(Date.today().addDays(60)),
+            'investigationApproval' => false, 'investigatorId' => analyst.Id }));
+        compliancequest__SQX_Nonconformance__c nc = [SELECT Triage_Investigator_Id__c, compliancequest__SQX_Investigation__c,
+            compliancequest__SQX_Investigation__r.OwnerId FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ncId];
+        if (d.moved) {
+            System.assertEquals(String.valueOf(analyst.Id), nc.Triage_Investigator_Id__c);
+            if (nc.compliancequest__SQX_Investigation__c != null) {
+                System.assertEquals(analyst.Id, nc.compliancequest__SQX_Investigation__r.OwnerId, 'the analyst owns the investigation');
+            }
+        }
+    }
 }

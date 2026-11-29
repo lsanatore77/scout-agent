@@ -11,6 +11,9 @@
  *
  * If a queue still owns the NC (new NCs go to a queue, CqNcAutoTriage), the person completing triage becomes the owner.
  *
+ * The investigator (Lou 29 Nov): an analyst picked in Next Steps (investigators()). They become the owner of the
+ * investigation CQ makes at Complete Triage, and get a notification; the NC owner stays. Kept on Triage_Investigator_Id__c.
+ *
  * startTriage() moves an older Draft NC to Triage the moment someone starts triage in the workspace (new NCs are
  * already in Triage when created).
  *
@@ -49,6 +52,7 @@ public with sharing class CqTriageNext {
         public Id matrixId;
         public String dispositionNote; public String investigationNote;     // optional: instructions for the disposer, what the investigator should look into
         public Id dispositionerId;      // who the dispositions go to (CQ's Assignee); blank is the person completing triage
+        public Id investigatorId;       // who gets the investigation (its owner): an analyst; blank is the person completing triage
         public String repeatDecision; public String repeatReason; public Id repeatOfId; public Id repeatCapaId;
     }
     public static final List<String> REPEAT_DECISIONS = new List<String>{ 'Escalate to CAPA', 'Link to Earlier CAPA', 'Not Needed' };
@@ -154,6 +158,11 @@ public with sharing class CqTriageNext {
             List<User> u = Database.query('SELECT Id FROM User WHERE Id = :dispositioner AND IsActive = true LIMIT 1');   // dynamic: IsActive does not compile here
             if (u.isEmpty()) { throw new AuraHandledException('The dispositioner is not an active user. Pick someone else.'); }
         }
+        Id investigator = inv && c.investigatorId != null ? c.investigatorId : UserInfo.getUserId();
+        if (inv) {
+            String why = investigatorProblem(investigator);
+            if (why != null) { AuraHandledException ex = new AuraHandledException(why); ex.setMessage(why); throw ex; }
+        }
         if (c.repeatOfId != null) {
             if (String.isBlank(c.repeatDecision) || !REPEAT_DECISIONS.contains(c.repeatDecision)) { throw new AuraHandledException('Choose what to do about the repeat: Escalate to CAPA, Link to Earlier CAPA or Not Needed.'); }
             if (c.repeatDecision != 'Escalate to CAPA' && String.isBlank(c.repeatReason)) { throw new AuraHandledException('Say why the repeat is not escalated to a CAPA.'); }
@@ -220,6 +229,12 @@ public with sharing class CqTriageNext {
                 update as user new compliancequest__SQX_Nonconformance__c(Id = recordId, compliancequest__Containment_Required__c = contain,
                     compliancequest__Disposition_Required__c = dispFlag, compliancequest__Investigation_Required__c = inv, Triage_Draft__c = null);
             } catch (Exception e2) { /* the triage is saved; the warning above says CQ refused the move */ }
+        }
+
+        // the investigator: kept on the NC, and given CQ's investigation (made by Complete Triage) with a notification
+        if (inv && d.moved) {
+            String w = handInvestigation(recordId, investigator);
+            if (w != null) { warnings.add(w); }
         }
 
         // the repeat: CQ's Initiate CAPA, or the earlier CAPA as Related CAPA (a closed CAPA is never reopened), and what was decided
@@ -314,6 +329,86 @@ public with sharing class CqTriageNext {
             d.canComplete = null;
         }
         return d;
+    }
+
+    /** Someone Triage can name as the investigator. */
+    public class Investigator { @AuraEnabled public Id id; @AuraEnabled public String name; @AuraEnabled public Boolean me = false; }
+    public static final String INVESTIGATE_PERM = 'CQAI_Can_Investigate';
+    public static final String NOTIFY_TYPE = 'CQ_Task_Custom_Notification';
+
+    /**
+     * The Investigator picker (Lou 29 Nov; mockup "NC Assignments Mockups", board Investigator): active users with the
+     * Analyst role (CQ.AI Can Investigate), by name. An administrator completing triage is listed too. No counts.
+     */
+    @AuraEnabled
+    public static List<Investigator> investigators() {
+        Set<Id> ids = CqCloser.holders(INVESTIGATE_PERM);
+        Id me = UserInfo.getUserId();
+        if (CqAccess.isAdmin()) { ids.add(me); }
+        Map<String, Investigator> byKey = new Map<String, Investigator>();
+        if (!ids.isEmpty()) {
+            for (SObject u : Database.query('SELECT Id, Name FROM User WHERE Id IN :ids AND IsActive = true LIMIT 2000')) {
+                Investigator i = new Investigator(); i.id = u.Id; i.name = (String) u.get('Name'); i.me = u.Id == me;
+                byKey.put(i.name.toLowerCase() + '|' + i.id, i);
+            }
+        }
+        List<String> keys = new List<String>(byKey.keySet());
+        keys.sort();
+        List<Investigator> out = new List<Investigator>();
+        for (String k : keys) { out.add(byKey.get(k)); }
+        return out;
+    }
+
+    /** Null when the person can be the investigator; otherwise why not. Administrators (ModifyAllData) always can. */
+    public static String investigatorProblem(Id userId) {
+        if (userId == null || userId.getSObjectType() != User.SObjectType) { return 'Pick the investigator.'; }
+        List<SObject> u = Database.query('SELECT Id, Name, Profile.PermissionsModifyAllData FROM User WHERE Id = :userId AND IsActive = true LIMIT 1');
+        if (u.isEmpty()) { return 'The investigator is not an active user. Pick someone else.'; }
+        SObject prof = u[0].getSObject('Profile');
+        if (prof != null && prof.get('PermissionsModifyAllData') == true) { return null; }
+        if (CqCloser.holders(INVESTIGATE_PERM).contains(userId)) { return null; }
+        return (String) u[0].get('Name') + ' can\'t complete investigations in CQ.AI (no Analyst role). Pick an analyst, or ask your administrator.';
+    }
+
+    /**
+     * Keeps the investigator on the NC and makes them the owner of CQ's investigation, with a notification. Runs after
+     * CqGuard's triage check, in system mode, so a triager who cannot transfer records can still hand it on.
+     * Returns a warning when the investigation could not be handed on.
+     */
+    static String handInvestigation(Id recordId, Id investigator) {
+        try {
+            Database.update(new compliancequest__SQX_Nonconformance__c(Id = recordId, Triage_Investigator_Id__c = investigator), true, AccessLevel.SYSTEM_MODE);
+        } catch (Exception e) { /* the investigation below still carries who it is */ }
+        compliancequest__SQX_Nonconformance__c nc = [SELECT Id, Name, compliancequest__NC_Title__c, compliancequest__SQX_Investigation__c,
+                compliancequest__SQX_Investigation__r.OwnerId, compliancequest__SQX_Investigation__r.Name
+            FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH SYSTEM_MODE];
+        if (nc.compliancequest__SQX_Investigation__c == null) {
+            return investigator == UserInfo.getUserId() ? null : 'CQ has not made the investigation yet, so it is not assigned. Assign it when it appears.';
+        }
+        if (nc.compliancequest__SQX_Investigation__r.OwnerId != investigator) {
+            try {
+                Database.update(new compliancequest__SQX_Investigation__c(Id = nc.compliancequest__SQX_Investigation__c, OwnerId = investigator), true, AccessLevel.SYSTEM_MODE);
+            } catch (DmlException e) {
+                return 'The investigation was not assigned: ' + e.getDmlMessage(0);
+            }
+        }
+        if (investigator != UserInfo.getUserId()) {
+            notifyUser(nc.Id, investigator, 'Investigation assigned: ' + nc.compliancequest__SQX_Investigation__r.Name,
+                UserInfo.getName() + ' assigned you the investigation of ' + nc.Name + ': ' + nc.compliancequest__NC_Title__c);
+        }
+        return null;
+    }
+
+    static void notifyUser(Id targetId, Id userId, String title, String body) {
+        String typeName = NOTIFY_TYPE;
+        List<SObject> t = Database.query('SELECT Id FROM CustomNotificationType WHERE DeveloperName = :typeName LIMIT 1');
+        if (t.isEmpty() || userId == null) { return; }
+        Messaging.CustomNotification n = new Messaging.CustomNotification();
+        n.setNotificationTypeId(t[0].Id);
+        n.setTargetId(targetId);
+        n.setTitle(title.left(250));
+        n.setBody(body == null ? '' : body.left(750));
+        try { n.send(new Set<String>{ String.valueOf(userId) }); } catch (Exception e) { /* the investigation still shows on their home */ }
     }
 
     /** A Draft disposition for each impacted part and lot with quantity left, unless one is already open for it. */

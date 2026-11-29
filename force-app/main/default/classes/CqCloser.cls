@@ -99,8 +99,10 @@ public with sharing class CqCloser {
     }
 
     /** Active users with CQ.AI NC Close, given by a permission set or through a permission set group. */
-    public static Set<Id> approverIds() {
-        String perm = CqAccess.CLOSE;
+    public static Set<Id> approverIds() { return holders(CqAccess.CLOSE); }
+
+    /** Active users holding a CQ.AI custom permission, given by a permission set or through a permission set group. */
+    public static Set<Id> holders(String perm) {
         Set<Id> sets = new Set<Id>();
         for (SObject cp : Database.query('SELECT Id FROM CustomPermission WHERE DeveloperName = :perm')) {
             Id cpId = cp.Id;

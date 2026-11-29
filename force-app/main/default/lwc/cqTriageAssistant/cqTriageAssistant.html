@@ -351,6 +351,15 @@
                                                 <template if:true={dlg.userWarn}><span class="cq-blocker">{dlg.userWarn}</span></template>
                                             </div>
                                         </template>
+                                        <template if:false={dlgIsDisp}>
+                                            <label class="cq-field"><span class="cq-label">Investigator<span class="cq-req">*</span></span>
+                                                <select onchange={handleDlgInvestigator}>
+                                                    <template for:each={investigatorOpts} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template>
+                                                </select>
+                                                <template if:true={noAnalysts}><span class="cq-blocker">No one has the Analyst role yet, so nobody can be the investigator. Ask your administrator.</span></template>
+                                                <template if:false={noAnalysts}><span class="cq-hint">Analysts only. They get the investigation, a notification, and it shows on their Quality Home. You stay the NC owner.</span></template>
+                                            </label>
+                                        </template>
                                         <label class="cq-field"><span class="cq-label">{dlgNoteLabel}</span>
                                             <textarea rows="3" data-f="note" value={dlg.note} oninput={handleDlgInput} placeholder={dlgNotePh}></textarea>
                                             <span class="cq-hint">{dlgNoteHint}</span>
