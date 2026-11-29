@@ -83,7 +83,7 @@
                         </template>
                     </template>
 
-                    <!-- My NCs -->
+                    <!-- My Records (the NCs you own) -->
                     <template if:true={isMine}>
                         <template if:true={hasMine}>
                             <div class="cq-tblwrap">
@@ -112,7 +112,78 @@
                                 </table>
                             </div>
                         </template>
-                        <template if:false={hasMine}><div class="cq-infobox">You don't own any open NCs.</div></template>
+                        <template if:false={hasMine}><div class="cq-infobox">You don't own any open records.</div></template>
+                    </template>
+
+                    <!-- Assigned to You (CqMyWork) -->
+                    <template if:true={isAssigned}>
+                        <template if:true={hasAssigned}>
+                            <div class="cq-tblwrap">
+                                <table class="cq-tbl compact">
+                                    <thead><tr><th scope="col">Item</th><th scope="col">What</th><th scope="col">Title</th><th scope="col">NC</th><th scope="col">Due</th></tr></thead>
+                                    <tbody>
+                                        <template for:each={assignedRows} for:item="i">
+                                            <tr key={i.id}>
+                                                <td><a href={i.url} data-id={i.id} onclick={handleOpen}>{i.name}</a></td>
+                                                <td>{i.kind}</td>
+                                                <td class="ttl">{i.titleText}</td>
+                                                <td><a href={i.ncUrl} data-id={i.ncId} onclick={handleOpen}>{i.ncName}</a></td>
+                                                <td><span class={i.dueCls}>{i.dueText}</span></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
+                        <template if:false={hasAssigned}><div class="cq-infobox">Nothing is assigned to you right now.</div></template>
+                    </template>
+
+                    <!-- To Close: NCs an owner asked you to close (CqCloseFlow) -->
+                    <template if:true={isToClose}>
+                        <template if:true={hasToClose}>
+                            <div class="cq-tblwrap">
+                                <table class="cq-tbl compact">
+                                    <thead><tr><th scope="col">NC</th><th scope="col">Title</th><th scope="col">Part</th><th scope="col">Owner</th><th scope="col">Asked</th><th scope="col"><span class="cq-sr">Actions</span></th></tr></thead>
+                                    <tbody>
+                                        <template for:each={toCloseRows} for:item="t">
+                                            <tr key={t.id}>
+                                                <td><a href={t.url} data-id={t.id} onclick={handleOpen}>{t.name}</a></td>
+                                                <td class="ttl">{t.title}<template if:true={t.note}><span class="cq-sub block">{t.note}</span></template></td>
+                                                <td>{t.part}</td>
+                                                <td>{t.owner}</td>
+                                                <td>{t.asked}</td>
+                                                <td><div class="acts"><button class="cq-btn-primary cq-btn-sm next" data-id={t.id} onclick={handleOpen}>Review and Close</button></div></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
+                        <template if:false={hasToClose}><div class="cq-infobox">Nobody has asked you to close an NC.</div></template>
+                    </template>
+
+                    <!-- Reported by You: read only, open first (the Quality Home arrow) -->
+                    <template if:true={isReported}>
+                        <template if:true={hasReported}>
+                            <div class="cq-tblwrap">
+                                <table class="cq-tbl compact">
+                                    <thead><tr><th scope="col">NC</th><th scope="col">Title</th><th scope="col">Part</th><th scope="col">Reported</th><th scope="col">Stage</th><th scope="col">Owner</th></tr></thead>
+                                    <tbody>
+                                        <template for:each={reportedRows} for:item="r">
+                                            <tr key={r.id}>
+                                                <td><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a></td>
+                                                <td class="ttl">{r.title}</td>
+                                                <td>{r.part}</td>
+                                                <td>{r.when}</td>
+                                                <td><span class={r.stageCls}>{r.stageLabel}</span></td>
+                                                <td>{r.owner}</td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
+                        <template if:false={hasReported}><div class="cq-infobox">You have not reported any NCs yet.</div></template>
                     </template>
 
                     <!-- All Quality Records -->

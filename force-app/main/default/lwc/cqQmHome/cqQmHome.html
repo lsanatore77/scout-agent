@@ -25,19 +25,10 @@
                                 <lightning-icon icon-name="utility:add" size="xx-small" alternative-text=""></lightning-icon>
                             </button>
                         </div>
-                        <div class="roles">
-                            <template for:each={ncLines} for:item="l">
-                                <button key={l.key} class="rline" data-view={l.view} onclick={handleLine} aria-label={l.aria}>
-                                    <span class="cq-grouplabel rname">{l.role}</span>
-                                    <span class="rstats">
-                                        <template for:each={l.statList} for:item="s">
-                                            <span key={s.key} class="rs"><span class={s.cls}>{s.n}</span> {s.label}</span>
-                                        </template>
-                                    </span>
-                                    <span class="arrow" aria-hidden="true">&rarr;</span>
-                                </button>
-                            </template>
-                        </div>
+                        <!-- card 5A (Lou 29 Nov): one number, one line, and the Inbox -->
+                        <div class="big"><span class="bignum">{waitingOnYou}</span><span class="biglbl">waiting on you</span></div>
+                        <template if:true={cardSub}><span class="cq-sub cardsub">{cardSubPre}<span class={overdueCls}>{overdueText}</span>{cardSubPost}</span></template>
+                        <button class="cq-btn-outline openbtn" onclick={handleNc}>Open Inbox</button>
                     </section>
                     <template for:each={soon} for:item="p">
                         <section key={p.key} class="tile soon" aria-label={p.name}>

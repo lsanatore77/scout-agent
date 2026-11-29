@@ -60,3 +60,10 @@
 @media (max-width: 1100px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .tiles { grid-template-columns: 1fr; } }
+
+/* card 5A (Lou 29 Nov): one number, one line, Open Inbox */
+.big { display: flex; align-items: baseline; gap: var(--cq-s3); margin-top: var(--cq-s2); }
+.bignum { font-size: 2.5rem; font-weight: 700; line-height: 1; color: var(--cq-ink); font-variant-numeric: tabular-nums; }
+.biglbl { font-size: var(--cq-fs-body); color: var(--cq-ink); }
+.cardsub { display: block; }
+.openbtn { margin-top: auto; align-self: flex-start; }

@@ -10,7 +10,6 @@ import CqNcReportModal from 'c/cqNcReportModal';
 
 const INBOX = 'Triage_Inbox';
 const SUB_MAX = 42;   // the approval detail line: cut at a whole word, then the full text on hover
-const NC_OBJECT = 'compliancequest__SQX_Nonconformance__c';
 const SOON = [
     { key: 'complaints', name: 'Complaints', desc: 'Customer complaints, reportability and responses.', icon: 'standard:case' },
     { key: 'capa', name: 'CAPA', desc: 'Corrective and preventive actions and effectiveness checks.', icon: 'standard:record_update' },
@@ -22,8 +21,9 @@ const SOON = [
 
 /**
  * The Quality Management home (decided with Lou 25 Nov 2026; mockup "Triage Inbox Mockup", board Home).
- * A card per process: Nonconformance has a line for each role the person has (Triage, My NCs, or what they reported),
- * each opening its view of the Triage Inbox; the processes not built yet show as Coming Soon.
+ * A card per process. Nonconformance (card 5A, Lou 29 Nov): how much is waiting on the person, a line with overdue and
+ * what they reported still open, and Open Inbox, which opens the first Inbox view with something in it. The processes
+ * not built yet show as Coming Soon.
  * Waiting for Your Approval lists CQ approval steps assigned to the person: Approve and Reject open the signature seat
  * (c-cq-sign-seat, docs/esignature.md) in a popup. Needs You lists the records that most need the person.
  */
@@ -73,16 +73,18 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
         }
         loadHome().then((h) => { this.home = h; }).catch(() => {});
     }
+    // card 5A: the one number and the line under it (overdue; reported by you still open)
+    get waitingOnYou() { return (this.home && this.home.waitingOnYou) || 0; }
+    get overdueText() { const n = (this.home && this.home.overdue) || 0; return n ? n + ' overdue' : ''; }
+    get overdueCls() { return 'cq-marktext warn sn'; }
+    get reportedText() { const n = (this.home && this.home.reportedOpen) || 0; return n ? n + ' reported by you still open' : ''; }
+    get cardSub() { return !!(this.overdueText || this.reportedText); }
+    get cardSubPre() { return ''; }
+    get cardSubPost() { return this.overdueText && this.reportedText ? ' · ' + this.reportedText : this.overdueText ? '' : this.reportedText; }
     handleLine(event) { this.go(event.currentTarget.dataset.view); }
-    handleNc() {
-        const first = (this.home && this.home.nc && this.home.nc[0]) || { view: 'waiting' };
-        this.go(first.view);
-    }
+    /** Open Inbox: the first view with something in it (CqQmHome.defaultView). */
+    handleNc() { this.go((this.home && this.home.defaultView) || 'mine'); }
     go(view) {
-        if (view === 'reported') {
-            this[NavigationMixin.Navigate]({ type: 'standard__objectPage', attributes: { objectApiName: NC_OBJECT, actionName: 'list' }, state: { filterName: 'Recent' } });
-            return;
-        }
         this[NavigationMixin.Navigate]({ type: 'standard__navItemPage', attributes: { apiName: INBOX }, state: { c__view: view } });
     }
 
@@ -102,8 +104,8 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
             ...a,
             url: a.recordId ? '/' + a.recordId : null,
             asked: this.ago(a.requestedOn),
-            sub: [a.objectLabel, a.recordTitle].filter((x) => x).join(' \u00b7 '),
-            subShort: this.cut([a.objectLabel, a.recordTitle].filter((x) => x).join(' \u00b7 '), SUB_MAX)
+            sub: [a.objectLabel, a.recordTitle].filter((x) => x).join(' · '),
+            subShort: this.cut([a.objectLabel, a.recordTitle].filter((x) => x).join(' · '), SUB_MAX)
         }));
     }
     get hasApprovals() { return this.approvals.length > 0; }
@@ -171,8 +173,8 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
         if (!s || s.length <= max) { return s; }
         let t = s.slice(0, max + 1);
         const sp = t.lastIndexOf(' ');
-        t = (sp > 0 ? t.slice(0, sp) : t.slice(0, max)).replace(/[\s,;:.\u00b7-]+$/, '');
-        return t + '\u2026';
+        t = (sp > 0 ? t.slice(0, sp) : t.slice(0, max)).replace(/[\s,;:.·-]+$/, '');
+        return t + '…';
     }
     errText(e) {
         return (e && e.body && e.body.message) || (e && e.message) || 'Something went wrong.';
