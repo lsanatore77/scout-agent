@@ -198,7 +198,9 @@ public with sharing class CqInvestigationHistory {
             if (!hyp.containsKey(k) && h.Number__c != null) { hyp.put(k, h.Number__c.intValue()); }
         }
 
-        // keep the PHR order (best first); split by whether they match the problem; find recurrences
+        // highest match first across NCs, CAPAs and inspections (the PHR model ranks within each type only; Lou, 28 Nov);
+        // a stable sort, so equal scores keep the PHR order; then split by whether they match the problem; find recurrences
+        rows = byScore(rows);
         for (PhrQmsPanelController.Row r : rows) {
             Item it = byId.remove(r.id);
             if (it == null) { continue; }
@@ -211,6 +213,19 @@ public with sharing class CqInvestigationHistory {
             }
         }
         return v;
+    }
+
+    /** The rows, highest relevance first; rows with the same score keep their order. */
+    @TestVisible
+    static List<PhrQmsPanelController.Row> byScore(List<PhrQmsPanelController.Row> rows) {
+        List<PhrQmsPanelController.Row> out = new List<PhrQmsPanelController.Row>();
+        for (PhrQmsPanelController.Row r : rows) {
+            Integer s = r.relevance == null ? -1 : Integer.valueOf(r.relevance);
+            Integer at = out.size();
+            while (at > 0 && (out[at - 1].relevance == null ? -1 : Integer.valueOf(out[at - 1].relevance)) < s) { at--; }
+            if (at == out.size()) { out.add(r); } else { out.add(at, r); }
+        }
+        return out;
     }
 
     /** A closed NC on the same problem, before this one started, whose CAPA was closed: the fix did not hold. */
