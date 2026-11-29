@@ -220,9 +220,9 @@ public with sharing class CqInvestigationHistory {
     static List<PhrQmsPanelController.Row> byScore(List<PhrQmsPanelController.Row> rows) {
         List<PhrQmsPanelController.Row> out = new List<PhrQmsPanelController.Row>();
         for (PhrQmsPanelController.Row r : rows) {
-            Integer s = r.relevance == null ? -1 : Integer.valueOf(r.relevance);
+            Integer s = r.relevance == null ? -1 : r.relevance;
             Integer at = out.size();
-            while (at > 0 && (out[at - 1].relevance == null ? -1 : Integer.valueOf(out[at - 1].relevance)) < s) { at--; }
+            while (at > 0 && (out[at - 1].relevance == null ? -1 : out[at - 1].relevance) < s) { at--; }
             if (at == out.size()) { out.add(r); } else { out.add(at, r); }
         }
         return out;

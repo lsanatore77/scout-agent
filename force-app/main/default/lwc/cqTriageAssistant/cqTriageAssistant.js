@@ -1,4 +1,5 @@
-import { LightningElement, api } from 'lwc';
+import { LightningElement, api, wire } from 'lwc';
+import { getRecord, notifyRecordUpdateAvailable } from 'lightning/uiRecordApi';
 import { NavigationMixin } from 'lightning/navigation';
 import getNext from '@salesforce/apex/CqTriageNext.getNext';
 import completeTriage from '@salesforce/apex/CqTriageNext.completeTriage';
@@ -20,6 +21,8 @@ import getDispositioner from '@salesforce/apex/CqTriageNext.dispositioner';
 import userId from '@salesforce/user/Id';
 
 const STEPS = ['Impact', 'Data Check', 'Risk', 'Next Steps'];
+// what the record page needs to move on to the next workspace: CQ makes the investigation a few seconds after Complete Triage
+const NC_NEXT = ['compliancequest__SQX_Nonconformance__c.compliancequest__SQX_Investigation__c', 'compliancequest__SQX_Nonconformance__c.compliancequest__Record_Stage__c'];
 const GLANCE = 'Triage at a Glance';
 const SEV = ['Negligible', 'Low', 'Moderate', 'Significant', 'Catastrophic'];
 const LIK = ['Improbable', 'Remote', 'Occasional', 'Probable', 'Frequent'];
@@ -60,6 +63,9 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     booted = false;
     resumed = false;
     done = false;
+    moved = false;        // Complete Triage moved the NC on to Disposition / Investigate
+    settingUp = false;    // waiting for CQ to make the investigation before the page switches
+    ncInv; connected = false;
     finished = false;
     saving = false;
     error;
@@ -105,6 +111,7 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     matrixId;
 
     async connectedCallback() {
+        this.connected = true;
         let draft;
         if (this.inline) {
             try { const d = await getDraft({ recordId: this.recordId }); draft = d ? JSON.parse(d) : null; } catch (e) { draft = null; }
@@ -368,7 +375,34 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     /** The glance shows in a pop-up from the header link, and in the page once triage is done. */
     get isGlance() { return this.showGlance || (this.done && this.finished); }
     get showSummary() { return this.done && !this.finished; }
-    handleFinish() { this.finished = true; }
+    handleFinish() {
+        if (this.moved) { this.openNext(); return; }
+        this.finished = true;
+    }
+
+    @wire(getRecord, { recordId: '$recordId', optionalFields: NC_NEXT })
+    wiredNc({ data }) {
+        if (data && data.fields && data.fields.compliancequest__SQX_Investigation__c) { this.ncInv = data.fields.compliancequest__SQX_Investigation__c.value; }
+    }
+    disconnectedCallback() { this.connected = false; }
+
+    /**
+     * After Complete Triage (Lou, 28 Nov: the page had to be refreshed by hand): wait for CQ to make the investigation, then
+     * refresh the record so the page shows the next workspace. If the page has not switched by itself, reload it.
+     */
+    async openNext() {
+        if (this.settingUp) { return; }
+        this.settingUp = true;
+        this.warning = 'Opening the next step. CQ is setting it up; this takes a few seconds.';
+        const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }); // eslint-disable-line @lwc/lwc/no-async-operation
+        for (let i = 0; i < 10; i++) {
+            try { await notifyRecordUpdateAvailable([{ recordId: this.recordId }]); } catch (e) { /* tries again */ }
+            if (!this.invReq || this.ncInv) { break; }
+            await wait(1500);
+        }
+        await wait(1200);
+        if (this.connected) { window.location.reload(); }
+    }
     get is0() { return this.live && this.cur === 0; }
     get is1() { return this.live && this.cur === 1; }
     get is2() { return this.live && this.cur === 2; }
@@ -863,7 +897,10 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
         const i = Number(event.detail);
         if (!this.done) { this.go(i); }
     }
-    handleClose() { this.dispatchEvent(new CustomEvent('close')); }
+    handleClose() {
+        if (this.done && this.moved) { this.openNext(); return; }
+        this.dispatchEvent(new CustomEvent('close'));
+    }
 
     buildSummary() {
         return [
@@ -917,7 +954,7 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
                 repeatReason: this.capaNeedsReason ? this.capaReason.trim() : null
             }) });
             if (t && t.created && t.created.length) { rows.push({ k: 'Created', v: 'Containment ' + t.created.join(', ') }); }
-            if (t && t.moved) { rows.push({ k: 'Next', v: 'Moved to Disposition / Investigate' }); }
+            if (t && t.moved) { rows.push({ k: 'Next', v: 'Moved to Disposition / Investigate' }); this.moved = true; }
             let linkWarning;
             const ids = this.invReq ? this.chosenLinks.map((v) => v.id) : [];
             if (ids.length) {

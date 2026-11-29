@@ -63,6 +63,7 @@ public with sharing class CqImplementWorkspace {
         @AuraEnabled public Id ncId; @AuraEnabled public String ncName; @AuraEnabled public String ncTitle; @AuraEnabled public String stage;
         @AuraEnabled public String stageKey; @AuraEnabled public String partNumber; @AuraEnabled public String lot; @AuraEnabled public String owner;
         @AuraEnabled public Boolean isOwner = false; @AuraEnabled public String rootCause;
+        @AuraEnabled public Boolean ownerIsMe = false;    // the running user really owns it (isOwner also lets an admin stand in)
         @AuraEnabled public List<Row> rows = new List<Row>();
         @AuraEnabled public Boolean canNotify = false;    // CQ's task notification type is in the org
         @AuraEnabled public String status; @AuraEnabled public String resolution; @AuraEnabled public String closeComment;
@@ -86,6 +87,7 @@ public with sharing class CqImplementWorkspace {
         v.partNumber = nc.compliancequest__SQX_Part__r == null ? null : nc.compliancequest__SQX_Part__r.compliancequest__Part_Number__c;
         v.lot = nc.compliancequest__Lot_Number__c; v.owner = nc.Owner == null ? null : nc.Owner.Name;
         v.isOwner = isOwner(nc);
+        v.ownerIsMe = nc.OwnerId == UserInfo.getUserId();
         v.status = nc.compliancequest__Status__c; v.resolution = nc.compliancequest__Resolution__c; v.closeComment = nc.compliancequest__Closure_Comment__c;
         v.closedOn = nc.compliancequest__Close_Date__c; v.capaId = nc.compliancequest__SQX_CAPA__c;
         v.capaName = nc.compliancequest__SQX_CAPA__r == null ? null : nc.compliancequest__SQX_CAPA__r.Name;
@@ -106,8 +108,12 @@ public with sharing class CqImplementWorkspace {
                     SELECT compliancequest__SQX_Root_Cause_Code__r.Name, toLabel(compliancequest__Category__c), compliancequest__Description__c
                     FROM compliancequest__SQX_Root_Cause__c WHERE compliancequest__SQX_Investigation__c = :nc.compliancequest__SQX_Investigation__c
                     WITH SYSTEM_MODE ORDER BY CreatedDate LIMIT 1], List<compliancequest__SQX_Root_Cause__c>.class)) {
-                String head = r.compliancequest__SQX_Root_Cause_Code__r != null ? r.compliancequest__SQX_Root_Cause_Code__r.Name : r.compliancequest__Category__c;
-                v.rootCause = String.isNotBlank(r.compliancequest__Description__c) ? r.compliancequest__Description__c.stripHtmlTags().left(200) : head;
+                // the code and its category first ("Inadequate in-process inspection · Method"); the description only when there is no code,
+                // since it can hold other text, such as the procedure (NC-000199, 28 Nov)
+                String code = r.compliancequest__SQX_Root_Cause_Code__r == null ? null : r.compliancequest__SQX_Root_Cause_Code__r.Name;
+                String cat = r.compliancequest__Category__c;
+                String descr = String.isBlank(r.compliancequest__Description__c) ? null : r.compliancequest__Description__c.stripHtmlTags().left(200);
+                v.rootCause = String.isNotBlank(code) ? code + (String.isNotBlank(cat) ? ' · ' + cat : '') : descr != null ? descr : cat;
             }
         }
         Id me = UserInfo.getUserId();
@@ -356,7 +362,8 @@ public with sharing class CqImplementWorkspace {
         if (String.isBlank(summary)) { throw new AuraHandledException('Write the closing summary.'); }
         Result res = new Result();
         Savepoint sp = Database.setSavepoint();
-        CqNcSignable.signing = ('closing ' + nc.Name + ' as ' + resolution).left(1000);
+        // the summary is part of what is signed, so it is kept with the signature even if CQ drops it from the NC
+        CqNcSignable.signing = ('closing ' + nc.Name + ' as ' + resolution + '. Summary: ' + summary.trim()).left(1000);
         try {
             res.signed = CqEsign.sign(nc.Id, CLOSE, comment, password, true);
         } catch (AuraHandledException e) {
@@ -380,12 +387,23 @@ public with sharing class CqImplementWorkspace {
             throw new AuraHandledException(nc.Name + ' was not closed: ' + CqSave.DENIED);
         }
         // CQ decides whether the NC is closed; if it did not close it, nothing stays (no signature for a close that did not happen)
-        String now = nc(nc.Id).compliancequest__Status__c;
+        compliancequest__SQX_Nonconformance__c after = nc(nc.Id);
+        String now = after.compliancequest__Status__c;
         if (now != 'Closed') {
             Database.rollback(sp);
             throw new AuraHandledException(nc.Name + ' was not closed: CQ kept it ' + now + ', so nothing was saved and no signature was recorded. Close it with CQ\'s Close for now.');
         }
+        // CQ's close left Comments empty on NC-000198 and NC-000199 (28 Nov): write the closing summary again once it is closed
         res.message = nc.Name + ' closed, ' + resolution + '.';
+        if (String.isBlank(after.compliancequest__Closure_Comment__c)) {
+            try {
+                update as user new compliancequest__SQX_Nonconformance__c(Id = nc.Id, compliancequest__Closure_Comment__c = summary.trim().left(32768));
+            } catch (Exception e) {
+                // the close stands; say the summary was not kept rather than undo a valid, signed close
+                res.message += ' CQ did not keep the closing summary (' + (e instanceof DmlException ? ((DmlException) e).getDmlMessage(0) : e.getMessage())
+                    + ')' + (res.signed ? '; it is kept with your signature in the NC\'s activity.' : '.');
+            }
+        }
         return res;
     }
 

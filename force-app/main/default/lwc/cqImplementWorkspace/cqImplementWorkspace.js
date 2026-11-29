@@ -90,7 +90,7 @@ export default class CqImplementWorkspace extends LightningElement {
             { key: 'part', label: 'Part · Lot', value: [v.partNumber, v.lot].filter((x) => x).join(' · ') || '—' },
             { key: 'stage', label: 'Stage', value: v.stage || '—' },
             { key: 'rc', label: 'Root Cause', value: v.rootCause || '—' },
-            { key: 'owner', label: 'Owner', value: v.isOwner && v.owner ? v.owner + ' (you)' : v.owner || '—' }
+            { key: 'owner', label: 'Owner', value: v.ownerIsMe && v.owner ? v.owner + ' (you)' : v.owner || '—' }
         ];
     }
     get askSuggestions() { return ASK; }
