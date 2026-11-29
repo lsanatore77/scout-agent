@@ -280,6 +280,7 @@ public with sharing class CqInvestigationWorkspace {
                    compliancequest__SQX_Nonconformance__r.compliancequest__Investigation_Approval__c
             FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH USER_MODE];
         if (inv.compliancequest__SQX_Nonconformance__c == null) { throw new AuraHandledException('This investigation is not on a nonconformance.'); }
+        CqGuard.require(CqGuard.INVESTIGATE, inv.compliancequest__SQX_Nonconformance__c, null);   // the Analyst role, in Disposition / Investigate
         refuseWhileDispositionsOpen(inv.compliancequest__SQX_Nonconformance__c, inv.compliancequest__SQX_Nonconformance__r.Name);
 
         Result res = new Result();

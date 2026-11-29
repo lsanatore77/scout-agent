@@ -139,6 +139,7 @@ public with sharing class CqTriageNext {
 
     @AuraEnabled
     public static Done completeTriage(Id recordId, String payload) {
+        CqGuard.require(CqGuard.TRIAGE, recordId, null);   // the Coordinator role, in Draft or Triage (NC Roles Standard)
         Choice c = (Choice) JSON.deserialize(payload, Choice.class);
         Boolean disp = c.disposition == true; Boolean inv = c.investigate == true;
         Boolean dispAppr = disp && c.dispositionApproval == true; Boolean invAppr = inv && c.investigationApproval == true;
