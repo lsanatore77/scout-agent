@@ -15,6 +15,8 @@
  * photo and the investigation. Scrap and Return To Vendor can be done at any time; Rework and Use As Is need the root cause
  * recorded on the investigation, or a stated reason. The dispositioner signs off on their work: completing asks CQ's
  * electronic signature policy for Nonconformance > Completing Disposition (completedisposition) and signs first.
+ *
+ * Only the dispositioner named at triage completes (Lou, 28 Nov; CqGuard). Reads go through the shared read (CqRead).
  */
 public with sharing class CqDispositionWorkspace {
     public static final String COMPLETE = 'complete';
@@ -86,10 +88,8 @@ public with sharing class CqDispositionWorkspace {
         @AuraEnabled public Boolean ncComplete = false;
     }
 
-    /** Rows as this user may read them: queried in system mode (sharing still applies), unreadable fields removed and left null. */
-    static List<SObject> readable(List<SObject> rows, System.Type listType) {
-        return (List<SObject>) JSON.deserialize(JSON.serialize(Security.stripInaccessible(AccessType.READABLE, rows).getRecords()), listType);
-    }
+    /** Rows as this user may read them: the shared read (CqRead). */
+    static List<SObject> readable(List<SObject> rows, System.Type listType) { return CqRead.rows(rows, listType); }
 
     /** The NC's triage risk and path, or nulls for someone who may not read them (a dispositioner needs no triage access). */
     public static String[] triage(Id ncId) {
@@ -423,6 +423,8 @@ public with sharing class CqDispositionWorkspace {
     public static Result completeDispositions(Id recordId, String payload, String comment, String password) {
         List<Row> rows = (List<Row>) JSON.deserialize(payload, List<Row>.class);
         if (rows == null || rows.isEmpty()) { throw new AuraHandledException('Add at least one disposition.'); }
+        // only the named dispositioner completes it (NC Roles Standard): the role, the stage and the person, in CqGuard
+        CqGuard.require(CqGuard.COMPLETE_DISPOSITION, recordId, dispositioners(recordId));
         View v = getView(recordId);
         if (v.needsApproval) { throw new AuraHandledException('This NC needs disposition approval, which the workspace does not do yet. Use the Disposition tab.'); }
         Map<Id, Lot> lots = new Map<Id, Lot>();
@@ -514,6 +516,19 @@ public with sharing class CqDispositionWorkspace {
         } catch (DmlException e) { /* the dispositions are complete; a missing draft for the rest is not worth failing over */ } catch (SecurityException e) { /* as above */ }
         res.ncComplete = ((List<compliancequest__SQX_Nonconformance__c>) readable([SELECT compliancequest__Is_Disposition_Complete__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH SYSTEM_MODE], List<compliancequest__SQX_Nonconformance__c>.class))[0].compliancequest__Is_Disposition_Complete__c == true;
         return res;
+    }
+
+    /** The people the NC's open dispositions are assigned to (triage names one dispositioner per NC). */
+    @TestVisible
+    static Set<Id> dispositioners(Id ncId) {
+        Set<Id> out = new Set<Id>();
+        for (compliancequest__SQX_Disposition__c d : [
+                SELECT compliancequest__SQX_User__c FROM compliancequest__SQX_Disposition__c
+                WHERE compliancequest__SQX_Nonconformance__c = :ncId AND compliancequest__SQX_User__c != null
+                  AND compliancequest__Status__c IN ('Draft', 'Open', 'In Approval') WITH SYSTEM_MODE]) {
+            out.add(d.compliancequest__SQX_User__c);
+        }
+        return out;
     }
 
     /** What the signature is for: each lot and its split, for example "Lot L26-0908: 3 Rework, 2 Scrap (5 units)". */
