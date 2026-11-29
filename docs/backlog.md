@@ -329,3 +329,4 @@ QMS connectors). Early version, aimed at manufacturers. Later: compare its full 
   - A Draft disposition left on an NC past Disposition / Investigate (NC-000197, "Scrap") stays in Needs You and Assigned to You, though CQ no longer completes it.
   - The owner of an NC in Verification who can close it gets no Ready to Close line in Needs You (only a named closer does).
 
+  - Triage Data Check step (Lou, 29 Nov): "not really relevant here". Discuss later: drop it, fold it into Impact, or show it only when something is missing.
