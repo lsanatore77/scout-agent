@@ -375,3 +375,7 @@ CQ dispositions by lot and quantity; the NC, its lot lines and dispositions have
 3. Prove it happened: each decision carried out with evidence (who, when, scrap ticket, ERP transaction number, rework order, RMA).
 4. Inventory stays in the ERP: record the ERP reference by hand, or a per-customer integration later. Look at CQ's Material Transaction object (has a Serialized flag) before designing.
 Also for Disposition: warn when a lot is also held by another NC (releasing here does not release that hold), and show decisions already made on the lot by other NCs (scrapped, accepted as is, reworked, returned).
+Serial numbers, boards 13 and 14 (Lou, 29 Nov; mockups only, not built):
+- Assume an ERP integration from the start: the ERP supplies which serial numbers make up a lot and where each one is. In dev a stand-in object plays the ERP (ERP Unit, Lot_Unit__c: serial, lot, part, status, location or customer, shipped on), like Lot Stock and Lot Shipment. Our screens only read it, so a real integration swaps the source and the screens stay the same.
+- Our own record of which units are on an NC: NC Unit (NC_Unit__c: NC, impacted lot, ERP Unit, serial as text, CQ disposition and type). A Serialized checkbox on the part.
+- Impact: + Serial Numbers on each lot row picks from that lot's ERP units (search, scan, filter by where); Quantity becomes the count. Disposition (board 14): each disposition has Type on the left and a tickable table of this NC's units on the right; a unit taken by another disposition is greyed with its type; Units is the number ticked.
