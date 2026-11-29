@@ -34,6 +34,8 @@ const TAG_CLS = { 'From CQ': 'tag', 'Test Done': 'tag ok', 'Test Planned': 'tag 
  */
 export default class CqInvestigationCause extends LightningElement {
     @api recordId;
+    /** Someone other than the investigator: shown, but nothing can be changed (board 8, Lou 29 Nov). */
+    @api readOnly = false;
     v;
     loadError;
     error;
@@ -383,6 +385,7 @@ export default class CqInvestigationCause extends LightningElement {
         }
     }
     renderedCallback() {
+        this.classList.toggle('ro', !!this.readOnly);   // :host(.ro) hides the editing controls (cqInvestigationCause.css)
         // a textarea's value binding can leave it empty: set each one from its data-val unless it is being typed in
         const active = this.template.activeElement;
         this.template.querySelectorAll('textarea').forEach((el) => {

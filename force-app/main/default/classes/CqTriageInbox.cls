@@ -47,6 +47,8 @@ public with sharing class CqTriageInbox {
         @AuraEnabled public List<String> flags = new List<String>();
         @AuraEnabled public String primary;               // what the button says: Continue Triage, Disposition, Investigation, Implementation, Verification
         @AuraEnabled public String openPart;              // Disposition / Investigate: which side the NC page opens on (its c__part)
+        @AuraEnabled public String closeState;            // Verification (Lou, 29 Nov): ready, sentBack, withCloser or send
+        @AuraEnabled public String sentBackBy; @AuraEnabled public String sentBackReason;
     }
     public class Inbox {
         @AuraEnabled public Boolean triager = false;      // in a triage queue (or an admin) and can own NCs
@@ -116,7 +118,8 @@ public with sharing class CqTriageInbox {
                        CreatedDate, compliancequest__Due_Date__c,
                        compliancequest__Due_Date_Investigation__c, compliancequest__Completion_Date_Investigation__c,
                        compliancequest__Due_Date_Disposition__c, compliancequest__Completion_Date_Disposition__c,
-                       compliancequest__Due_Date_Containment__c, compliancequest__Completion_Date_Containment__c
+                       compliancequest__Due_Date_Containment__c, compliancequest__Completion_Date_Containment__c,
+                       compliancequest__Status__c, Closer__c, Closer__r.Name, Closer_Sent_Back__c
                 FROM compliancequest__SQX_Nonconformance__c
                 WHERE OwnerId = :me AND compliancequest__Status__c NOT IN :MINE_DONE AND compliancequest__Record_Stage__c NOT IN :NOT_MINE_STAGES
                 ORDER BY CreatedDate ASC LIMIT 200]) {
@@ -225,7 +228,7 @@ public with sharing class CqTriageInbox {
             r.statusWarn = r.old;
             return;
         }
-        if (r.stage == 'Verification') { r.status = 'Waiting to be closed'; return; }
+        if (r.stage == 'Verification') { closing(r, n); return; }
         List<Object[]> dues = new List<Object[]>{
             new Object[]{ 'Containment', n.compliancequest__Due_Date_Containment__c, n.compliancequest__Completion_Date_Containment__c },
             new Object[]{ 'Disposition', n.compliancequest__Due_Date_Disposition__c, n.compliancequest__Completion_Date_Disposition__c },
@@ -234,6 +237,34 @@ public with sharing class CqTriageInbox {
         dueLine(r, dues, null);
         // none of those set: the NC's own due date
         if (r.status == null) { dueLine(r, new List<Object[]>{ new Object[]{ 'NC', n.compliancequest__Due_Date__c, null } }, stageLabel(r.stage)); }
+    }
+
+    /**
+     * Who has an NC in Verification (Lou, 29 Nov; mockup "NC Assignments Mockups", board 7): sent back by the closer (amber,
+     * with the reason), with the closer the owner asked, ready for the owner to close (an approver or an administrator), or
+     * waiting to be sent to an approver. CQ's Status is Complete once every correction is done.
+     */
+    static Boolean canCloseMe;   // the running user can close an NC they own (worked out once)
+    @TestVisible
+    private static void closing(Row r, compliancequest__SQX_Nonconformance__c n) {
+        if (n.Closer__c != null) {
+            r.closeState = 'withCloser'; r.status = 'With ' + n.Closer__r?.Name + ' to close'; return;
+        }
+        if (String.isNotBlank(n.Closer_Sent_Back__c)) {
+            // stored as "Name, Nov 29: reason"
+            String v = n.Closer_Sent_Back__c;
+            Integer comma = v.indexOf(', '), colon = v.indexOf(': ');
+            r.sentBackBy = comma > 0 ? v.left(comma) : null;
+            r.sentBackReason = colon > 0 ? v.substring(colon + 2) : v;
+            r.closeState = 'sentBack'; r.statusWarn = true;
+            r.status = 'Sent back' + (r.sentBackBy == null ? '' : ' by ' + r.sentBackBy);
+            return;
+        }
+        if (n.compliancequest__Status__c != 'Complete') { r.status = 'Waiting to be closed'; return; }
+        if (canCloseMe == null) { canCloseMe = CqAccess.isAdmin() || CqCloser.approverIds().contains(UserInfo.getUserId()); }
+        Boolean canClose = canCloseMe;
+        r.closeState = canClose ? 'ready' : 'send';
+        r.status = canClose ? 'Ready to close' : 'Send to an approver to close';
     }
 
     /** The nearest open due date among these, as the row's status (overdue in amber); the fallback when none is set. */

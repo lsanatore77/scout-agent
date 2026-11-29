@@ -130,3 +130,7 @@
 /* small chips inside a table row; Against, when chosen, is red */
 .cq-chip.xs { min-height: 26px; padding: 0 10px 1px; font-size: var(--cq-fs-meta); }
 .cq-chip.neg[aria-pressed="true"] { border-color: var(--cq-crit-solid); background: var(--cq-crit-solid); color: #fff; }
+
+/* read only, for anyone but the investigator (board 8): no editing controls */
+:host(.ro) .cq-btn-primary, :host(.ro) .cq-btn-outline, :host(.ro) .smalllink, :host(.ro) .addc, :host(.ro) .plainbtn, :host(.ro) button.cq-link:not(.hyplink) { display: none; }
+:host(.ro) input, :host(.ro) textarea, :host(.ro) select, :host(.ro) lightning-record-picker, :host(.ro) button:not(.hyplink):not(.tab) { pointer-events: none; }

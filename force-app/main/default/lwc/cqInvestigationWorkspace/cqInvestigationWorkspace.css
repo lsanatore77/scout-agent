@@ -136,3 +136,15 @@ button.wc-num:focus-visible { outline: 2px solid var(--cq-link); outline-offset:
 .capatitle { font-weight: 700; color: var(--cq-accent); }
 /* the open dispositions box above the conclusion (Lou 28 Nov) */
 c-cq-open-dispositions.opendisp { display: block; margin-bottom: 16px; }
+
+/* read only, for anyone but the investigator (board 8): the banner, and no editing controls */
+.robanner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.robtn { font: inherit; padding: 6px 12px; min-height: 32px; border-radius: 4px; border: 1px solid var(--cq-field, #c4cad2); background: #fff; color: var(--cq-link, #0b5cad); cursor: pointer; }
+.robtn.primary { background: var(--cq-link, #0b5cad); color: #fff; border-color: var(--cq-link, #0b5cad); font-weight: 700; }
+.robtn:disabled { opacity: .55; cursor: default; }
+.ropick { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.roseat { border: 1px dashed var(--cq-field, #c4cad2); border-radius: 6px; padding: 12px 14px; color: var(--cq-muted, #5b6470); }
+:host(.ro) .cq-btn-primary, :host(.ro) .cq-btn-outline, :host(.ro) .smalllink, :host(.ro) c-cq-sign-seat { display: none; }
+:host(.ro) input, :host(.ro) textarea, :host(.ro) select, :host(.ro) lightning-record-picker { pointer-events: none; }
+:host(.ro) .conbtn { pointer-events: none; }
+:host(.ro) .ropick select { pointer-events: auto; }

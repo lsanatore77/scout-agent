@@ -6,6 +6,29 @@
             steps={railSteps} progress={progress} error={error}
             show-foot={notDone} blocker={blocker} back-disabled={cantBack} next-disabled={cantNext} next-outline={cantNext}
             onstep={handleStep} onback={handleBack} onnext={handleNext} onedit={handleEdit} onopen={handleShellOpen} onaskcqpin={handleAskPin}>
+                    <!-- someone other than the investigator: read only (Lou, 29 Nov; mockup "NC Assignments Mockups", board 8) -->
+                    <template if:true={readOnly}>
+                        <div class="cq-msg info robanner" role="status">
+                            <span class="cq-grow"><strong>{v.investigator} is the investigator.</strong> You can read everything here. Only {v.investigator}, or an administrator, can change it or complete it.</span>
+                            <template if:true={v.canManage}>
+                                <button class="robtn" onclick={handleRemindInvestigator} disabled={roBusy}>Send Reminder</button>
+                                <button class="robtn" onclick={handleChangeInvestigatorOpen} disabled={roBusy}>Change Investigator</button>
+                            </template>
+                        </div>
+                        <template if:true={roPicking}>
+                            <div class="ropick">
+                                <label class="cq-field"><span class="cq-label">New Investigator</span>
+                                    <select onchange={handleRoPick}>
+                                        <template for:each={roOpts} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template>
+                                    </select>
+                                </label>
+                                <button class="robtn primary" onclick={handleChangeInvestigatorSave} disabled={roCantSave}>Change</button>
+                                <button class="robtn" onclick={handleChangeInvestigatorCancel}>Cancel</button>
+                            </div>
+                        </template>
+                        <template if:true={roNote}><div class="cq-msg pos">{roNote}</div></template>
+                        <template if:true={roError}><div class="cq-msg crit">{roError}</div></template>
+                    </template>
                     <!-- 1 Investigation at a Glance -->
                     <template if:true={showGlance}>
                         <div class="cq-cols wide">
@@ -326,7 +349,7 @@
                     <!-- 4 Find the Cause -->
                     <template if:true={showCause}>
                         <h3 class="cq-step-title">Find the Cause</h3>
-                        <c-cq-investigation-cause record-id={v.investigationId} onaddhyp={handleCauseAddHyp} oncausestate={handleCauseState} oncausechanged={handleCauseChanged}></c-cq-investigation-cause>
+                        <c-cq-investigation-cause record-id={v.investigationId} read-only={readOnly} onaddhyp={handleCauseAddHyp} oncausestate={handleCauseState} oncausechanged={handleCauseChanged}></c-cq-investigation-cause>
                     </template>
 
                     <!-- 5 Actions -->
@@ -407,6 +430,7 @@
                         </div>
                         <aside class="signsec">
                             <div class="cq-card-title nom">Sign the Investigation</div>
+                            <template if:true={readOnly}><div class="roseat">Investigated By: {v.investigator} signs here when the investigation is complete.</div></template>
                             <c-cq-sign-seat record-id={v.ncId} policy-key="compliancequest__SQX_Nonconformance__c" actions={seatActions}
                                 seat="Investigated By" person="You" sub={signFor} status="Your Signature" tone="you" mine
                                 meaning={signMeaning} comment-hint="Optional, for example reviewed with the line supervisor." submit={seatSubmit} disabled={cantComplete}>

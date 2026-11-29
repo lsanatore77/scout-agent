@@ -11,6 +11,9 @@ import addHypothesis from '@salesforce/apex/CqInvestigationChanges.addHypothesis
 import getHistory from '@salesforce/apex/CqInvestigationHistory.getHistory';
 import markNotRelevant from '@salesforce/apex/CqInvestigationHistory.markNotRelevant';
 import restoreRecord from '@salesforce/apex/CqInvestigationHistory.restore';
+import remindInvestigator from '@salesforce/apex/CqInvestigationWorkspace.remindInvestigator';
+import changeInvestigator from '@salesforce/apex/CqInvestigationWorkspace.changeInvestigator';
+import getInvestigators from '@salesforce/apex/CqTriageNext.investigators';
 import { sortRows, nextSort, heads } from 'c/cqSort';
 
 const STEPS = ['Investigation at a Glance', 'What Changed', 'Check History', 'Find the Cause', 'Actions', 'Conclusion'];
@@ -151,6 +154,31 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
     get askSuggestions() { return ASK[this.askStep]; }
 
     // ---- what is shown
+    // ---- read only for anyone but the investigator (or an administrator): Lou, 29 Nov, option A; board 8
+    get readOnly() { return !!this.v && !this.v.canWork && !this.isDone; }
+    roBusy = false; roPicking = false; roPick; roNote; roError; roPeople = [];
+    get roOpts() {
+        const list = this.roPeople.filter((p) => p.id !== this.v.investigatorId).map((p) => ({ value: p.id, label: p.name + (p.me ? ' (you)' : ''), selected: p.id === this.roPick }));
+        return [{ value: '', label: 'Choose an analyst', selected: !this.roPick }, ...list];
+    }
+    get roCantSave() { return this.roBusy || !this.roPick; }
+    async roRun(fn) {
+        this.roBusy = true; this.roNote = undefined; this.roError = undefined;
+        try { this.roNote = await fn(); } catch (e) { this.roError = this.msg(e, 'That did not work.'); }
+        this.roBusy = false;
+    }
+    handleRemindInvestigator() { this.roRun(() => remindInvestigator({ recordId: this.recordId })); }
+    async handleChangeInvestigatorOpen() {
+        this.roPicking = true; this.roPick = undefined;
+        if (!this.roPeople.length) { try { this.roPeople = (await getInvestigators()) || []; } catch (e) { this.roPeople = []; } }
+    }
+    handleRoPick(event) { this.roPick = event.target.value || undefined; }
+    handleChangeInvestigatorCancel() { this.roPicking = false; this.roPick = undefined; }
+    async handleChangeInvestigatorSave() {
+        await this.roRun(() => changeInvestigator({ recordId: this.recordId, userId: this.roPick }));
+        if (!this.roError) { this.roPicking = false; this.roPick = undefined; await this.load(false); }
+    }
+
     get isDone() { return !!this.result || this.v.isComplete || this.v.inApproval || this.v.submitted; }
     get showDone() { return this.isDone; }
     get showGlance() { return !this.isDone && this.step === 0; }
@@ -726,6 +754,7 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
     hypFocus = false;
     planFocus = false;
     renderedCallback() {
+        this.classList.toggle('ro', this.readOnly);   // :host(.ro) hides the editing controls (cqInvestigationWorkspace.css)
         if (this.sumFill) {
             const st = this.template.querySelector('textarea.summary');
             if (st) { this.sumFill = false; st.value = this.summary || ''; }
@@ -1027,6 +1056,7 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
 
     // ---- footer
     get blocker() {
+        if (this.readOnly) { return null; }   // nothing for a reader to do (board 8)
         if (this.showCause) { return this.causeState ? this.causeState.blocker : null; }
         if (this.showActions) { return this.planBlocker(); }
         if (this.showConclusion) { return this.conclusionBlocker(); }

@@ -84,6 +84,7 @@
                                         <span class={n.whyCls}>{n.why}</span>
                                         <a href={n.url} data-id={n.id} onclick={handleRecord}>{n.name}</a>
                                         <span class="cq-sub block">{n.title}</span>
+                                        <template if:true={n.detail}><span class="cq-marktext warn block">{n.detail}</span></template>
                                     </div>
                                 </template>
                             </div>

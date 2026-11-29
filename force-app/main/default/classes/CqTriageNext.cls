@@ -415,6 +415,8 @@ public with sharing class CqTriageNext {
         return null;
     }
 
+    /** The same notification, for other workspaces (the investigation reminder and hand-over). */
+    public static void notifyAs(Id targetId, Id userId, String title, String body) { notifyUser(targetId, userId, title, body); }
     static void notifyUser(Id targetId, Id userId, String title, String body) {
         String typeName = NOTIFY_TYPE;
         List<SObject> t = Database.query('SELECT Id FROM CustomNotificationType WHERE DeveloperName = :typeName LIMIT 1');

@@ -63,6 +63,10 @@ public with sharing class CqInvestigationWorkspace {
         @AuraEnabled public List<Tool> tools = new List<Tool>();
         @AuraEnabled public Integer openActions = 0;
         @AuraEnabled public Id capaId; @AuraEnabled public String capaName;     // the NC's CAPA, once escalated or linked
+        @AuraEnabled public String investigator;   // the investigation's owner: the one who works and completes it (Lou, 29 Nov)
+        @AuraEnabled public Boolean canWork = false; @AuraEnabled public String workBlocker;   // whether the running user may, and if not, why
+        @AuraEnabled public Id investigatorId;
+        @AuraEnabled public Boolean canManage = false;   // the NC owner or an administrator: remind or change the investigator (board 8)
     }
     public class Result {
         @AuraEnabled public String responseName; @AuraEnabled public Boolean needsApproval = false;
@@ -83,13 +87,34 @@ public with sharing class CqInvestigationWorkspace {
         return recordId;
     }
 
+    /**
+     * The investigation, for a save: only its investigator (the investigation's owner) or an administrator works on it
+     * (Lou, 29 Nov, option A), with the Analyst role, in Disposition / Investigate (CqGuard INVESTIGATE). Every save in the
+     * investigation workspace and its tools calls this; reading does not.
+     */
+    public static Id forWork(Id recordId) {
+        Id invId = investigationFor(recordId);
+        requireInvestigator(invId);
+        return invId;
+    }
+    public static void requireInvestigator(Id invId) {
+        List<compliancequest__SQX_Investigation__c> inv = [SELECT OwnerId, compliancequest__SQX_Nonconformance__c FROM compliancequest__SQX_Investigation__c
+                                                           WHERE Id = :invId WITH SYSTEM_MODE];
+        if (inv.isEmpty() || inv[0].compliancequest__SQX_Nonconformance__c == null) { return; }   // CQ's own rules apply
+        CqGuard.require(CqGuard.INVESTIGATE, inv[0].compliancequest__SQX_Nonconformance__c, investigatorIds(inv[0].OwnerId));
+    }
+    /** The person named for INVESTIGATE: the owner when it is a person (a queue names nobody, so any analyst may). */
+    static Set<Id> investigatorIds(Id ownerId) {
+        return ownerId != null && ownerId.getSObjectType() == User.SObjectType ? new Set<Id>{ ownerId } : new Set<Id>();
+    }
+
     @AuraEnabled
     public static View getView(Id recordId) {
         Id invId = investigationFor(recordId);
         compliancequest__SQX_Investigation__c inv = (compliancequest__SQX_Investigation__c) CqRead.first([
             SELECT Id, Name, compliancequest__Status__c, toLabel(compliancequest__Record_Stage__c), compliancequest__Conclusion__c,
                    compliancequest__Investigation_Summary__c, compliancequest__Completed_By__c, compliancequest__Completed_On__c,
-                   compliancequest__SQX_Nonconformance__c, LastModifiedDate
+                   compliancequest__SQX_Nonconformance__c, LastModifiedDate, OwnerId, Owner.Name
             FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH SYSTEM_MODE], List<compliancequest__SQX_Investigation__c>.class);
         if (inv == null) { throw new AuraHandledException('This investigation could not be found, or it is not shared with you.'); }
         View v = new View();
@@ -127,6 +152,11 @@ public with sharing class CqInvestigationWorkspace {
             v.dispositionComplete = nc.compliancequest__Is_Disposition_Complete__c == true;
             v.capaId = nc.compliancequest__SQX_CAPA__c;
             v.capaName = nc.compliancequest__SQX_CAPA__r == null ? null : nc.compliancequest__SQX_CAPA__r.Name;
+            v.investigator = inv.Owner == null ? null : inv.Owner.Name;
+            CqGuard.Decision gd = CqGuard.check(CqGuard.INVESTIGATE, nc.Name, stageApi(ncId), null, investigatorIds(inv.OwnerId));
+            v.canWork = gd.allowed; v.workBlocker = gd.reason;
+            v.investigatorId = inv.OwnerId != null && inv.OwnerId.getSObjectType() == User.SObjectType ? inv.OwnerId : null;
+            v.canManage = CqAccess.isAdmin() || ncOwner(ncId) == UserInfo.getUserId();
 
             // what was done with the units, from the completed dispositions: "Scrap 4 · Rework 1"
             Map<String, Decimal> byType = new Map<String, Decimal>();
@@ -203,7 +233,7 @@ public with sharing class CqInvestigationWorkspace {
     /** Saves the Actions step: each row becomes (or updates) a CQ action plan; plans removed from the list are deleted. */
     @AuraEnabled
     public static List<Plan> saveActions(Id recordId, String payload) {
-        Id invId = investigationFor(recordId);
+        Id invId = forWork(recordId);
         refuseIfDone(invId);
         List<Object> raw = String.isBlank(payload) ? new List<Object>() : (List<Object>) JSON.deserializeUntyped(payload);
         Set<String> types = new Set<String>();
@@ -281,7 +311,7 @@ public with sharing class CqInvestigationWorkspace {
     @AuraEnabled
     public static Result completeInvestigation(Id recordId, String conclusion, String summary, String actionsPayload,
                                                String comment, String password) {
-        Id invId = investigationFor(recordId);
+        Id invId = forWork(recordId);   // the investigator or an administrator, with the Analyst role, in Disposition / Investigate
         refuseIfDone(invId);
         if (String.isBlank(conclusion)) { throw new AuraHandledException('Choose a conclusion.'); }
         if (String.isBlank(summary)) { throw new AuraHandledException('Write the investigation summary.'); }
@@ -290,7 +320,6 @@ public with sharing class CqInvestigationWorkspace {
                    compliancequest__SQX_Nonconformance__r.compliancequest__Investigation_Approval__c
             FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH USER_MODE];
         if (inv.compliancequest__SQX_Nonconformance__c == null) { throw new AuraHandledException('This investigation is not on a nonconformance.'); }
-        CqGuard.require(CqGuard.INVESTIGATE, inv.compliancequest__SQX_Nonconformance__c, null);   // the Analyst role, in Disposition / Investigate
         refuseWhileDispositionsOpen(inv.compliancequest__SQX_Nonconformance__c, inv.compliancequest__SQX_Nonconformance__r.Name);
 
         Result res = new Result();
@@ -416,6 +445,74 @@ public with sharing class CqInvestigationWorkspace {
             + '; root cause' + (causes.size() == 1 ? ' ' : 's ') + (causes.isEmpty() ? 'none recorded' : String.join(causes, ', '))
             + '; ' + actions + (actions == 1 ? ' action' : ' actions');
         return s.left(1000);
+    }
+
+    /**
+     * The NC owner (or an administrator) nudges the investigator (board 8, Lou 29 Nov): CQ's task notification, as for
+     * dispositions and corrections.
+     */
+    @AuraEnabled
+    public static String remindInvestigator(Id recordId) {
+        Id invId = investigationFor(recordId);
+        compliancequest__SQX_Investigation__c inv = invRow(invId);
+        requireManager(inv);
+        if (inv.OwnerId == null || inv.OwnerId.getSObjectType() != User.SObjectType) { fail('Nobody is named as the investigator yet.'); }
+        String due = inv.compliancequest__SQX_Nonconformance__r.compliancequest__Due_Date_Investigation__c == null ? ''
+            : ', due ' + inv.compliancequest__SQX_Nonconformance__r.compliancequest__Due_Date_Investigation__c.format();
+        CqTriageNext.notifyAs(inv.compliancequest__SQX_Nonconformance__c, inv.OwnerId, ('Reminder: ' + inv.Name + due).left(250),
+            UserInfo.getName() + ' asks you to complete the investigation of ' + inv.compliancequest__SQX_Nonconformance__r.Name + '.');
+        return 'Reminder sent to ' + inv.Owner.Name + '.';
+    }
+
+    /** The NC owner (or an administrator) gives the investigation to another analyst: its owner, kept on the NC, with a notification. */
+    @AuraEnabled
+    public static String changeInvestigator(Id recordId, Id userId) {
+        Id invId = investigationFor(recordId);
+        compliancequest__SQX_Investigation__c inv = invRow(invId);
+        requireManager(inv);
+        refuseIfDone(invId);
+        String why = CqTriageNext.investigatorProblem(userId);
+        if (why != null) { fail(why); }
+        if (userId == inv.OwnerId) { return inv.Owner.Name + ' is already the investigator.'; }
+        Id ncId = inv.compliancequest__SQX_Nonconformance__c;
+        try {
+            Database.update(new compliancequest__SQX_Investigation__c(Id = invId, OwnerId = userId), true, AccessLevel.SYSTEM_MODE);
+            Database.update(new compliancequest__SQX_Nonconformance__c(Id = ncId, Triage_Investigator_Id__c = userId), false, AccessLevel.SYSTEM_MODE);
+        } catch (DmlException e) {
+            fail('The investigator was not changed: ' + e.getDmlMessage(0));
+        }
+        String name = [SELECT Name FROM User WHERE Id = :userId WITH SYSTEM_MODE].Name;
+        if (userId != UserInfo.getUserId()) {
+            CqTriageNext.notifyAs(ncId, userId, 'Investigation assigned: ' + inv.Name,
+                UserInfo.getName() + ' gave you the investigation of ' + inv.compliancequest__SQX_Nonconformance__r.Name + '.');
+        }
+        return name + ' is now the investigator.';
+    }
+
+    static compliancequest__SQX_Investigation__c invRow(Id invId) {
+        List<compliancequest__SQX_Investigation__c> r = [SELECT Id, Name, OwnerId, Owner.Name, compliancequest__SQX_Nonconformance__c,
+                compliancequest__SQX_Nonconformance__r.Name, compliancequest__SQX_Nonconformance__r.OwnerId,
+                compliancequest__SQX_Nonconformance__r.compliancequest__Due_Date_Investigation__c
+            FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH SYSTEM_MODE];
+        if (r.isEmpty() || r[0].compliancequest__SQX_Nonconformance__c == null) { fail('This investigation is not on a nonconformance.'); }
+        return r[0];
+    }
+    static void requireManager(compliancequest__SQX_Investigation__c inv) {
+        if (!CqAccess.isAdmin() && inv.compliancequest__SQX_Nonconformance__r.OwnerId != UserInfo.getUserId()) {
+            fail('Only the NC owner or an administrator can do this.');
+        }
+    }
+    static Id ncOwner(Id ncId) {
+        for (compliancequest__SQX_Nonconformance__c n : [SELECT OwnerId FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ncId WITH SYSTEM_MODE]) { return n.OwnerId; }
+        return null;
+    }
+    static void fail(String m) { AuraHandledException e = new AuraHandledException(m); e.setMessage(m); throw e; }
+
+    static String stageApi(Id ncId) {
+        for (compliancequest__SQX_Nonconformance__c n : [SELECT compliancequest__Record_Stage__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ncId WITH SYSTEM_MODE]) {
+            return n.compliancequest__Record_Stage__c;
+        }
+        return null;
     }
 
     static void refuseIfDone(Id invId) {

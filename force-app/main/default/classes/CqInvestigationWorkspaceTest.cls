@@ -76,6 +76,49 @@ private class CqInvestigationWorkspaceTest {
     }
 
     @IsTest
+    static void onlyTheInvestigatorWorksOnIt() {
+        User other = CqRoleUsers.make(CqRoleUsers.ANALYST);   // before the test data (mixed DML)
+        Id ncId = makeNc();
+        compliancequest__SQX_Nonconformance__c nc = [SELECT compliancequest__SQX_Investigation__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ncId];
+        if (nc.compliancequest__SQX_Investigation__c == null) { return; } // CQ did not make one in this org's test context
+        Id invId = nc.compliancequest__SQX_Investigation__c;
+        Test.startTest();
+        CqInvestigationWorkspace.View v = CqInvestigationWorkspace.getView(ncId);
+        System.assert(v.canWork, 'the investigator (here an administrator who owns it) may work on it');
+        String why;
+        System.runAs(other) {
+            try { CqInvestigationWorkspace.saveActions(invId, JSON.serialize(oneAction())); }
+            catch (AuraHandledException e) { why = e.getMessage(); }
+        }
+        Test.stopTest();
+        System.assert(why != null && why.startsWith('Only '), 'another analyst is refused: ' + why);
+    }
+
+    @IsTest
+    static void theOwnerChangesAndRemindsTheInvestigator() {
+        User analyst = CqRoleUsers.make(CqRoleUsers.ANALYST);   // before the test data (mixed DML)
+        User other = CqRoleUsers.make(CqRoleUsers.ANALYST);
+        Id ncId = makeNc();
+        compliancequest__SQX_Nonconformance__c nc = [SELECT compliancequest__SQX_Investigation__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ncId];
+        if (nc.compliancequest__SQX_Investigation__c == null) { return; } // CQ did not make one in this org's test context
+        Id invId = nc.compliancequest__SQX_Investigation__c;
+        Test.startTest();
+        String m = CqInvestigationWorkspace.changeInvestigator(ncId, analyst.Id);
+        System.assert(m.endsWith('is now the investigator.'), m);
+        System.assertEquals(analyst.Id, [SELECT OwnerId FROM compliancequest__SQX_Investigation__c WHERE Id = :invId].OwnerId);
+        System.assert(CqInvestigationWorkspace.remindInvestigator(ncId).startsWith('Reminder sent to '));
+        CqInvestigationWorkspace.View v = CqInvestigationWorkspace.getView(ncId);
+        System.assert(v.canManage, 'the owner (an administrator here) can remind and change');
+        System.assertEquals(analyst.Id, v.investigatorId);
+        String why;
+        System.runAs(other) {
+            try { CqInvestigationWorkspace.remindInvestigator(ncId); } catch (AuraHandledException e) { why = e.getMessage(); }
+        }
+        Test.stopTest();
+        System.assertEquals('Only the NC owner or an administrator can do this.', why);
+    }
+
+    @IsTest
     static void refusesBadInput() {
         Id ncId = makeNc();
         compliancequest__SQX_Nonconformance__c nc = [SELECT compliancequest__SQX_Investigation__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ncId];

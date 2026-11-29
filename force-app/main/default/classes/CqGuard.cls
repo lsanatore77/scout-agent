@@ -57,8 +57,9 @@ public with sharing class CqGuard {
         // CQ allows a disposition until Implement (its rule on the lot record), so the stages match CQ's
         COMPLETE_DISPOSITION => new Rule(COMPLETE_DISPOSITION, 'complete the disposition', 'Analyst', new List<String>{ CqAccess.DISPOSITION },
             new List<String>{ DRAFT, TRIAGE_STAGE, DISP_INV }, NAMED, 'before Implement'),
-        INVESTIGATE => new Rule(INVESTIGATE, 'complete the investigation', 'Analyst', new List<String>{ 'CQAI_Can_Investigate' },
-            new List<String>{ DISP_INV }, ANYONE),
+        // the investigator (the investigation's owner) or an administrator; others read it (Lou, 29 Nov, option A)
+        INVESTIGATE => new Rule(INVESTIGATE, 'work on the investigation', 'Analyst', new List<String>{ 'CQAI_Can_Investigate' },
+            new List<String>{ DISP_INV }, NAMED),
         REMIND_REASSIGN => new Rule(REMIND_REASSIGN, 'remind or reassign', 'Analyst', new List<String>{ CqAccess.IMPLEMENT },
             new List<String>{ DISP_INV, IMPLEMENT_STAGE, VERIFICATION }, OWNER),
         COMPLETE_CORRECTION => new Rule(COMPLETE_CORRECTION, 'complete this correction', 'Contributor', new List<String>{ CqAccess.COMPLETE },

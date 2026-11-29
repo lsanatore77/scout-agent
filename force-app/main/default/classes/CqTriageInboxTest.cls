@@ -110,6 +110,31 @@ private class CqTriageInboxTest {
     }
 
     @IsTest
+    static void verificationSaysWhoHasIt() {
+        // sent back by the closer: amber, with who and why (board 7, 29 Nov)
+        CqTriageInbox.Row r = new CqTriageInbox.Row();
+        CqTriageInbox.closing(r, new compliancequest__SQX_Nonconformance__c(compliancequest__Status__c = 'Complete',
+            Closer_Sent_Back__c = 'Test Chicago, Nov 29: COR-0042 re-test results are not attached'));
+        System.assertEquals('sentBack', r.closeState);
+        System.assertEquals('Sent back by Test Chicago', r.status);
+        System.assertEquals('COR-0042 re-test results are not attached', r.sentBackReason);
+        System.assert(r.statusWarn);
+        // nobody asked: the running user (an administrator here) can close it
+        CqTriageInbox.Row ready = new CqTriageInbox.Row();
+        CqTriageInbox.closing(ready, new compliancequest__SQX_Nonconformance__c(compliancequest__Status__c = 'Complete'));
+        System.assertEquals('ready', ready.closeState);
+        System.assertEquals('Ready to close', ready.status);
+        // a closer was asked
+        CqTriageInbox.Row w = new CqTriageInbox.Row();
+        CqTriageInbox.closing(w, new compliancequest__SQX_Nonconformance__c(compliancequest__Status__c = 'Complete', Closer__c = UserInfo.getUserId()));
+        System.assertEquals('withCloser', w.closeState);
+        // not complete yet
+        CqTriageInbox.Row o = new CqTriageInbox.Row();
+        CqTriageInbox.closing(o, new compliancequest__SQX_Nonconformance__c(compliancequest__Status__c = 'Open'));
+        System.assertEquals('Waiting to be closed', o.status);
+    }
+
+    @IsTest
     static void theButtonNamesTheNextStep() {
         Map<String, String> want = new Map<String, String>{ 'Triage' => 'Continue Triage', 'Implement' => 'Continue Implementation',
             'Verification' => 'Continue Verification', 'Closed' => 'Open' };

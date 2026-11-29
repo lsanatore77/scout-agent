@@ -12,6 +12,8 @@
  * (owned NCs, work assigned to them, NCs to close, and the triage queue for a triager), with overdue and what they
  * reported still open under it. Open Inbox goes to the first view with something in it (defaultView). Needs You also
  * lists NCs ready for them to close, and assigned work that is overdue or due soon (CqMyWork).
+ * Board 7 (Lou, 29 Nov): the owner's own NCs in Verification too, Sent back by the closer (with the reason) and Ready to
+ * close when the owner can close it; both first, with the closer's asks.
  */
 public with sharing class CqQmHome {
     public static final Integer NEEDS_MAX = 8;
@@ -28,6 +30,7 @@ public with sharing class CqQmHome {
     public class Need {
         @AuraEnabled public Id id; @AuraEnabled public String name; @AuraEnabled public String title;
         @AuraEnabled public String why; @AuraEnabled public Boolean warn = false;
+        @AuraEnabled public String detail;   // a line under the title: the closer's reason, when sent back
         Integer rank; Integer weight;
     }
     public class Home {
@@ -93,6 +96,11 @@ public with sharing class CqQmHome {
         // Needs You: overdue first (most overdue), then due soon (soonest), then the longest waits for triage
         List<Need> needs = new List<Need>();
         for (CqTriageInbox.Row r : mine) {
+            if (r.closeState == 'sentBack') {
+                Need n = need(r, r.status, true, -1, 0); n.detail = r.sentBackReason == null ? null : '"' + r.sentBackReason + '"';
+                needs.add(n); continue;
+            }
+            if (r.closeState == 'ready') { needs.add(need(r, 'Ready to close', false, -1, 1)); continue; }
             if (r.dueDays == null) {
                 if (r.stage == 'Triage' && r.old) { needs.add(need(r, r.status, true, 2, -r.waitDays)); }
                 continue;
@@ -106,7 +114,7 @@ public with sharing class CqQmHome {
         // NCs an owner asked them to close come first; then their assigned work that is overdue or due soon
         for (CqMyWork.ToClose t : toClose) {
             Need n = new Need(); n.id = t.id; n.name = t.name; n.title = t.title + (t.owner == null ? '' : ' · asked by ' + t.owner);
-            n.why = 'Ready to Close'; n.rank = -1; n.weight = 0;
+            n.why = 'Ready to close'; n.rank = -1; n.weight = 1;
             needs.add(n);
         }
         for (CqMyWork.Item i : assigned) {
