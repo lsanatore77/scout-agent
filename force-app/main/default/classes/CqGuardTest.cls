@@ -31,6 +31,22 @@ private class CqGuardTest {
     }
 
     @IsTest
+    static void approverClosesWithoutOwning() {
+        User approver = CqRoleUsers.make(CqRoleUsers.APPROVER);
+        User analyst = CqRoleUsers.make(CqRoleUsers.ANALYST);
+        Id owner = UserInfo.getUserId();
+        System.runAs(approver) {
+            System.assert(CqGuard.check(CqGuard.CLOSE, 'NC-1', CqGuard.VERIFICATION, owner, null).allowed, 'the Approver closes, owner or not');
+            CqGuard.Decision early = CqGuard.check(CqGuard.CLOSE, 'NC-1', CqGuard.IMPLEMENT_STAGE, owner, null);
+            System.assert(!early.allowed && early.reason.contains('only in Verification'), early.reason);
+        }
+        System.runAs(analyst) {
+            CqGuard.Decision d = CqGuard.check(CqGuard.CLOSE, 'NC-1', CqGuard.VERIFICATION, analyst.Id, null);
+            System.assertEquals('You need the Approver role to close this NC. Ask your administrator.', d.reason, 'owning it is not enough');
+        }
+    }
+
+    @IsTest
     static void ownerOnlyAndAdmin() {
         User analyst = CqRoleUsers.make(CqRoleUsers.ANALYST);
         Id admin = UserInfo.getUserId();

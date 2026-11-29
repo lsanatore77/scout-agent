@@ -7,8 +7,8 @@
  * Verify follows CQ's own Verify (CQ_Quick_Action__mdt CQUI_Action_verify): Activity Code 'implementation_verify' with the
  * comment in Verified Comments. Send Back opens CQ's own Reopen. Reassign changes the action's assignee. Send Reminder
  * sends CQ's own task notification (CQ_Task_Custom_Notification) to the assignee: the bell, and the mobile app.
- * In Verification (every correction done, CQ has completed the NC) the owner closes it here: Resolution Effective or
- * Ineffective (the only values CQ allows once the NC is Complete), the closing summary in CQ's Comments, and the owner's
+ * In Verification (every correction done, CQ has completed the NC) an Approver closes it here: Resolution Effective or
+ * Ineffective (the only values CQ allows once the NC is Complete), the closing summary in CQ's Comments, and the Approver's
  * signature, through CQ's own Close (Activity Code 'close'). No override: while a correction is open the NC is not
  * Complete and close() refuses. Reopen Implementation and Escalate to CAPA open CQ's own actions.
  *
@@ -67,7 +67,7 @@ public with sharing class CqImplementWorkspace {
         @AuraEnabled public Boolean canNotify = false;    // CQ's task notification type is in the org
         @AuraEnabled public String status; @AuraEnabled public String resolution; @AuraEnabled public String closeComment;
         @AuraEnabled public Date closedOn; @AuraEnabled public Id capaId; @AuraEnabled public String capaName;
-        @AuraEnabled public Boolean canClose = false;     // Complete (in Verification), the running user owns it, and may close (CqAccess)
+        @AuraEnabled public Boolean canClose = false;     // Complete (in Verification) and the running user may close (CqGuard: the Approver role)
         @AuraEnabled public Boolean mayImplement = false; // may remind and reassign (CQ.AI NC Implement)
         @AuraEnabled public Boolean mayComplete = false;  // may complete their own corrections and containments (CQ.AI NC Complete Corrections)
         @AuraEnabled public Boolean closed = false;
@@ -90,7 +90,9 @@ public with sharing class CqImplementWorkspace {
         v.closedOn = nc.compliancequest__Close_Date__c; v.capaId = nc.compliancequest__SQX_CAPA__c;
         v.capaName = nc.compliancequest__SQX_CAPA__r == null ? null : nc.compliancequest__SQX_CAPA__r.Name;
         v.closed = nc.compliancequest__Status__c == 'Closed';
-        v.canClose = v.isOwner && nc.compliancequest__Status__c == 'Complete' && CqAccess.has(CqAccess.CLOSE);
+        // closing is the Approver's final approval, owner or not (NC Roles Standard; CqGuard)
+        v.canClose = nc.compliancequest__Status__c == 'Complete'
+            && CqGuard.check(CqGuard.CLOSE, nc.Name, nc.compliancequest__Record_Stage__c, nc.OwnerId, null).allowed;
         v.mayImplement = CqAccess.has(CqAccess.IMPLEMENT);
         v.mayComplete = CqAccess.has(CqAccess.COMPLETE);
         Boolean mayVerify = CqAccess.has(CqAccess.VERIFY);
@@ -325,12 +327,16 @@ public with sharing class CqImplementWorkspace {
         return res;
     }
 
-    /** The owner closes the NC once every correction is done: the resolution, the closing summary, and their signature. */
+    /**
+     * An Approver closes the NC once every correction is done: the resolution, the closing summary, and their signature.
+     * Closing is the final approval (NC Roles Standard, 28 Nov), so it is not limited to the owner: CqGuard checks the role and
+     * the stage. CQ's own Close still runs as the user, so CQ's record access decides whether a non-owner may save it.
+     */
     @AuraEnabled
     public static Result close(Id recordId, String resolution, String summary, String comment, String password) {
-        CqAccess.require(CqAccess.CLOSE);
         compliancequest__SQX_Nonconformance__c nc = nc(recordId);
-        if (!isOwner(nc)) { throw new AuraHandledException('Only the NC owner can close ' + nc.Name + '.'); }
+        if (nc.compliancequest__Status__c == 'Closed') { throw new AuraHandledException(nc.Name + ' is already closed.'); }
+        CqGuard.require(CqGuard.CLOSE, nc.Id, null);
         if (nc.compliancequest__Status__c != 'Complete') {
             throw new AuraHandledException(nc.compliancequest__Status__c == 'Closed' ? nc.Name + ' is already closed.' : nc.Name + ' is not ready to close: every correction has to be done first.');
         }
@@ -363,6 +369,12 @@ public with sharing class CqImplementWorkspace {
                 compliancequest__Resolution__c = resolution, compliancequest__Closure_Comment__c = summary.trim().left(32768));
         } catch (DmlException e) {
             Database.rollback(sp);
+            StatusCode code = e.getDmlType(0);
+            if (code == StatusCode.INSUFFICIENT_ACCESS_OR_READONLY || code == StatusCode.INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY) {
+                // an Approver who does not own the NC: CQ's record access, not our check (NC Roles Standard, open item)
+                throw new AuraHandledException(nc.Name + ' was not closed: CQ only lets someone who can edit the NC close it. Ask the owner, '
+                    + nc.Owner.Name + ', or your administrator to share it with you.');
+            }
             throw new AuraHandledException(nc.Name + ' was not closed: ' + e.getDmlMessage(0));
         } catch (SecurityException e) {
             Database.rollback(sp);
