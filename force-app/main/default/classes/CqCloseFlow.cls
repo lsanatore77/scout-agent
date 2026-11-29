@@ -28,6 +28,7 @@ public with sharing class CqCloseFlow {
         @AuraEnabled public Boolean canSend = false;       // the owner (or an admin) may send it to a closer, change or take it back
         @AuraEnabled public String signBlocker;            // why the named closer may not sign any more (they worked on the NC since)
         @AuraEnabled public List<Candidate> candidates = new List<Candidate>();
+        @AuraEnabled public List<String> leftOut = new List<String>();   // approvers who can't close it, each with why ("Lou Admin, the owner")
     }
 
     /** What the Close section shows and allows, for the running user. */
@@ -54,13 +55,18 @@ public with sharing class CqCloseFlow {
             s.canSend = s.iAmOwner || s.admin;
             s.canAdminClose = s.admin && !s.canSign;
         }
-        if (s.canSend) { s.candidates = candidates(nc.Id, nc.OwnerId); }
+        if (s.canSend) {
+            CqCloser.Closers c = CqCloser.forNc(nc.Id);
+            s.candidates = candidates(c, nc.OwnerId);
+            for (CqCloser.Person p : c.can) { if (p.id == nc.OwnerId) { s.leftOut.add(p.name + ', the owner'); } }
+            for (CqCloser.Person p : c.cannot) { s.leftOut.add(p.name + ': ' + p.reason.uncapitalize()); }
+        }
         return s;
     }
 
     /** The approvers who may close this NC, besides the owner, with job function, site and how many NCs they already have to close. */
-    public static List<Candidate> candidates(Id ncId, Id ownerId) {
-        CqCloser.Closers c = CqCloser.forNc(ncId);
+    public static List<Candidate> candidates(Id ncId, Id ownerId) { return candidates(CqCloser.forNc(ncId), ownerId); }
+    static List<Candidate> candidates(CqCloser.Closers c, Id ownerId) {
         List<Candidate> out = new List<Candidate>();
         Set<Id> ids = new Set<Id>();
         for (CqCloser.Person p : c.can) { if (p.id != ownerId) { ids.add(p.id); } }

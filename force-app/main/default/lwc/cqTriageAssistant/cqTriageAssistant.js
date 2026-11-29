@@ -981,7 +981,7 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
                 repeatDecision: this.rep ? this.capa : null,
                 repeatReason: this.capaNeedsReason ? this.capaReason.trim() : null
             }) });
-            if (t && t.created && t.created.length) { rows.push({ k: 'Created', v: 'Containment ' + t.created.join(', ') }); }
+            if (t && t.created && t.created.length) { rows.push({ k: 'Created', v: t.created.join(', ') }); }
             if (t && t.moved) { rows.push({ k: 'Next', v: 'Moved to Disposition / Investigate' }); this.moved = true; }
             let linkWarning;
             const ids = this.invReq ? this.chosenLinks.map((v) => v.id) : [];

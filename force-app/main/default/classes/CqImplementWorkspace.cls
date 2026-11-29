@@ -383,7 +383,8 @@ public with sharing class CqImplementWorkspace {
         }
         try {
             update as user new compliancequest__SQX_Nonconformance__c(Id = nc.Id, compliancequest__Activity_Code__c = CLOSE,
-                compliancequest__Resolution__c = resolution, compliancequest__Closure_Comment__c = summary.trim().left(32768));
+                compliancequest__Resolution__c = resolution, compliancequest__Closure_Comment__c = summary.trim().left(32768),
+                compliancequest__Activity_Comment__c = summary.trim().left(32768));   // CQ logs this as the closing comment in the NC's activity
         } catch (DmlException e) {
             Database.rollback(sp);
             StatusCode code = e.getDmlType(0);
@@ -405,11 +406,13 @@ public with sharing class CqImplementWorkspace {
             throw new AuraHandledException(nc.Name + ' was not closed: CQ kept it ' + now + ', so nothing was saved and no signature was recorded. Close it with CQ\'s Close for now.');
         }
         CqCloseFlow.closed(nc.Id);   // the closer's edit access is no longer needed
-        // CQ's close left Comments empty on NC-000198 and NC-000199 (28 Nov): write the closing summary again once it is closed
+        // CQ's close clears Comments (NC-000198, -199, -200): write the closing summary again once it is closed. A closed NC is
+        // read-only to the closer, so this is written in system mode; the close itself was checked and signed as the user above.
         res.message = nc.Name + ' closed, ' + resolution + '.';
         if (String.isBlank(after.compliancequest__Closure_Comment__c)) {
             try {
-                update as user new compliancequest__SQX_Nonconformance__c(Id = nc.Id, compliancequest__Closure_Comment__c = summary.trim().left(32768));
+                Database.update(new compliancequest__SQX_Nonconformance__c(Id = nc.Id, compliancequest__Closure_Comment__c = summary.trim().left(32768)),
+                    true, AccessLevel.SYSTEM_MODE);
             } catch (Exception e) {
                 // the close stands; say the summary was not kept rather than undo a valid, signed close
                 res.message += ' CQ did not keep the closing summary (' + (e instanceof DmlException ? ((DmlException) e).getDmlMessage(0) : e.getMessage())

@@ -140,7 +140,7 @@
                         <template if:true={showWaiting}>
                             <div class="waitbox">
                                 <span class="wdot" aria-hidden="true"></span>
-                                <span class="grow"><span class="cq-strong">Waiting for {cs.closerName} to close.</span> <span class="cq-sub">{askedLine}</span></span>
+                                <span class="grow"><span class="cq-strong">Waiting for {cs.closerName} to close.</span>&nbsp;<span class="cq-sub">{askedLine}</span></span>
                                 <template if:true={cs.canSend}>
                                     <button class="cq-btn-outline cq-btn-sm" onclick={handleRemindCloser} disabled={busy}>Remind</button>
                                     <button class="cq-btn-outline cq-btn-sm" onclick={handleChangeCloser} disabled={busy}>Change Closer</button>
@@ -151,7 +151,7 @@
                         </template>
                         <template if:true={showAsk}>
                             <div class="askbox">
-                                <span><span class="cq-strong">{cs.ownerName}</span> <span class="cq-sub">(owner) asked you to close it{askedOnText}</span></span>
+                                <span><span class="cq-strong">{cs.ownerName}</span>&nbsp;<span class="cq-sub">(owner) asked you to close it{askedOnText}</span></span>
                                 <template if:true={cs.note}><span>{cs.note}</span></template>
                             </div>
                         </template>
@@ -174,7 +174,7 @@
                                     </div>
                                 </template>
                                 <template if:false={hasCandidates}>
-                                    <div class="cq-infobox">Nobody else on the approver list can close {v.ncName}: everyone with the Approver role worked on it. {noCandidateTail}</div>
+                                    <div class="cq-infobox">Nobody else on the approver list can close {v.ncName}. {leftOutText} {noCandidateTail}</div>
                                 </template>
                             </div>
                             <template if:true={hasCandidates}>
@@ -323,7 +323,7 @@
                             <label class="cq-field"><span class="cq-label">How You Checked It<span class="cq-req">*</span></span>
                                 <textarea rows="3" value={howChecked} oninput={handleChecked} placeholder="For example, checked 5 bonded units from the next run: all within tolerance."></textarea>
                             </label>
-                            <div class="links"><span class="cq-muted">Not done properly?</span><button class="cq-link plainbtn" onclick={handleSendBack}>Send Back<svg class="ext" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5h5v5M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></div>
+                            <div class="links"><span class="cq-muted">Not done properly?</span><button class="cq-link plainbtn" onclick={handleReopenCorrection}>Send Back<svg class="ext" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5h5v5M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></div>
                         </template>
                         <!-- give it to someone else -->
                         <template if:true={isReassignModal}>

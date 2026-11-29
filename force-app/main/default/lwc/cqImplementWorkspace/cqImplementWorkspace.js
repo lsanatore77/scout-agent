@@ -237,7 +237,11 @@ export default class CqImplementWorkspace extends LightningElement {
         const dOpen = c.dTotal - c.dDone;
         const waiting = c.verify;
         if (v.closed) { return v.ncName + ' is closed' + (v.resolution ? ', ' + v.resolution : '') + '.'; }
-        if (!c.total && !cnOpen && !dOpen) { return 'No corrections on ' + v.ncName + ' yet. They are added in the investigation.'; }
+        const verifying = v.stageKey === 'verification' || v.stage === 'Verification';
+        if (!c.total && !cnOpen && !dOpen) {
+            if (verifying) { return v.canClose ? 'No corrections were needed. Close ' + v.ncName + ' below.' : 'No corrections were needed. ' + v.ncName + ' is in Verification, where the owner closes it.'; }
+            return 'No corrections on ' + v.ncName + ' yet. They are added in the investigation.';
+        }
         const parts = [];
         if (cnOpen) { parts.push(cnOpen + (cnOpen === 1 ? ' containment is' : ' containments are') + ' open'); }
         if (dOpen) { parts.push(dOpen + (dOpen === 1 ? ' disposition is' : ' dispositions are') + ' open'); }
@@ -247,7 +251,7 @@ export default class CqImplementWorkspace extends LightningElement {
             return parts.join(' and ') + '. When everything is done' + (waiting ? ' and verified' : '') + ', ' + v.ncName + ' can be closed in Verification.';
         }
         if (v.canClose) { return 'Everything is done. Close ' + v.ncName + ' below.'; }
-        return v.stageKey === 'verification' || v.stage === 'Verification'
+        return verifying
             ? 'Every correction is done. ' + v.ncName + ' is in Verification, where the owner closes it.'
             : 'Every correction is done.';
     }
@@ -312,7 +316,7 @@ export default class CqImplementWorkspace extends LightningElement {
     // ---- verify
     handleChecked(event) { this.howChecked = event.target.value; }
     get verifyBlocker() { return this.howChecked.trim() ? null : 'Say how you checked it'; }
-    handleSendBack() {
+    handleReopenCorrection() {   // CQ's own Reopen on the correction (not the closer's Send Back, below)
         const id = this.modalId;
         const back = encodeURIComponent('/lightning/r/' + id + '/view');
         window.open('/lightning/action/quick/' + REOPEN + '?objectApiName=' + OBJ + '&context=RECORD_DETAIL&recordId=' + id + '&backgroundContext=' + back, '_blank');
@@ -400,7 +404,7 @@ export default class CqImplementWorkspace extends LightningElement {
     get showWays() { return this.choosing && this.wayOpts.length > 1; }
     get wayOpts() {
         const c = this.cs; const list = [];
-        if (c.canSign) { list.push({ key: 'self', title: 'I\'ll Close It', desc: 'You are the owner and on the approver list.' }); }
+        if (c.canSign) { list.push({ key: 'self', title: 'I\'ll Close It', desc: c.ownerIsApprover ? 'You are the owner and on the approver list.' : 'You are the owner, and an administrator.' }); }
         if (c.canSend) { list.push({ key: 'send', title: 'Send to an Approver', desc: 'Someone who did not work on this NC reviews and signs.' }); }
         if (c.canAdminClose) { list.push({ key: 'admin', title: 'Close as Administrator', desc: 'When nobody else can. Asks for a reason.' }); }
         return list.map((o) => ({ ...o, cls: 'rchip way' + (this.way === o.key ? ' on' : ''), pressed: String(this.way === o.key) }));
@@ -431,6 +435,7 @@ export default class CqImplementWorkspace extends LightningElement {
     get askedLine() { const c = this.cs; return ['Sent ' + this.fmtDay(c.askedOn), c.note ? 'Note: ' + c.note : null].filter((x) => x).join(' · '); }
     get askedOnText() { return this.cs.askedOn ? ' on ' + this.fmtDay(this.cs.askedOn) + (this.cs.note ? ':' : '.') : (this.cs.note ? ':' : '.'); }
     get hasCandidates() { return (this.cs.candidates || []).length > 0; }
+    get leftOutText() { const l = this.cs.leftOut || []; return l.length ? 'Not available: ' + l.join('; ') + '.' : ''; }
     get noCandidateTail() { return this.cs.canAdminClose ? 'As an administrator you can close it with a reason.' : 'Ask your administrator to close it, or to give the Approver role to someone else.'; }
     get closerRows() {
         return (this.cs.candidates || []).map((k) => {
@@ -441,7 +446,7 @@ export default class CqImplementWorkspace extends LightningElement {
     }
     handlePickCloser(event) { this.pickedCloser = event.currentTarget.dataset.id; }
     get pickedName() { const k = (this.cs.candidates || []).find((x) => x.id === this.pickedCloser); return k ? k.name : 'Select an approver'; }
-    get sendLabel() { const k = (this.cs.candidates || []).find((x) => x.id === this.pickedCloser); return k ? 'Send to ' + k.name.split(' ')[0] : 'Send'; }
+    get sendLabel() { const k = (this.cs.candidates || []).find((x) => x.id === this.pickedCloser); return k ? 'Send to ' + k.name : 'Send'; }
     get cantSendCloser() { return this.busy || !this.pickedCloser; }
     handleCloserNote(event) { this.closerNote = event.target.value; }
     async closerStep(fn, failed) {
