@@ -108,7 +108,7 @@ public with sharing class CqInvestigationWorkspace {
             compliancequest__SQX_Nonconformance__c nc = [
                 SELECT Id, Name, compliancequest__NC_Title__c, compliancequest__Description__c, compliancequest__SQX_Part__c,
                        compliancequest__SQX_Part__r.compliancequest__Part_Number__c, compliancequest__Lot_Number__c,
-                       toLabel(compliancequest__Record_Stage__c), Owner.Name, Triage_Risk__c, Triage_Path__c, compliancequest__Defective_Quantity__c,
+                       toLabel(compliancequest__Record_Stage__c), Owner.Name, compliancequest__Defective_Quantity__c,
                        compliancequest__Due_Date_Investigation__c, compliancequest__Investigation_Approval__c,
                        compliancequest__Disposition_Required__c, compliancequest__Is_Disposition_Complete__c,
                        compliancequest__SQX_CAPA__c, compliancequest__SQX_CAPA__r.Name
@@ -116,7 +116,8 @@ public with sharing class CqInvestigationWorkspace {
             v.ncId = nc.Id; v.ncName = nc.Name; v.title = nc.compliancequest__NC_Title__c; v.description = nc.compliancequest__Description__c;
             v.partId = nc.compliancequest__SQX_Part__c; v.lot = nc.compliancequest__Lot_Number__c;
             v.partNumber = nc.compliancequest__SQX_Part__r == null ? null : nc.compliancequest__SQX_Part__r.compliancequest__Part_Number__c;
-            v.ncStage = nc.compliancequest__Record_Stage__c; v.owner = nc.Owner.Name; v.risk = nc.Triage_Risk__c; v.path = nc.Triage_Path__c;
+            v.ncStage = nc.compliancequest__Record_Stage__c; v.owner = nc.Owner.Name;
+            String[] tr = CqDispositionWorkspace.triage(ncId); v.risk = tr[0]; v.path = tr[1];
             v.defective = nc.compliancequest__Defective_Quantity__c; v.due = nc.compliancequest__Due_Date_Investigation__c;
             v.needsApproval = nc.compliancequest__Investigation_Approval__c == true;
             v.dispositionComplete = nc.compliancequest__Is_Disposition_Complete__c == true;

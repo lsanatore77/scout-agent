@@ -91,6 +91,16 @@
         <field>compliancequest__SQX_Lot_Info__c.Supplier__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Nonconformance__c.Triage_Path__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Nonconformance__c.Triage_Risk__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>CQ.AI NC Disposition</label>
 </PermissionSet>

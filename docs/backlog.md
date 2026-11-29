@@ -278,3 +278,5 @@ QMS connectors). Early version, aimed at manufacturers. Later: compare its full 
 - **On hold (Lou, 28 Nov): Disposition workspace does not enforce the dispositioner.** Anyone with CQAI_Can_Disposition who can edit the
   disposition (e.g. the NC owner who created the draft) can sign and complete it. Split rows and leftover-unit drafts take the signer as
   Assignee, not the dispositioner. Proposed: read-only view for non-assignees with Send Reminder / Reassign; admins pass. Discuss and mock up first.
+- **Ask CQ.AI on an NC for someone without triage field access** (CqQualityAgentContext.build reads Triage_* WITH USER_MODE): likely the same
+  "No such column 'Triage_Risk__c'" error for a dispositioner without CQAI_Can_Disposition's new field read. Use CqDispositionWorkspace.triage().

@@ -86,12 +86,23 @@ public with sharing class CqDispositionWorkspace {
         @AuraEnabled public Boolean ncComplete = false;
     }
 
+    /** The NC's triage risk and path, or nulls for someone who may not read them (a dispositioner needs no triage access). */
+    public static String[] triage(Id ncId) {
+        String[] out = new String[]{ null, null };
+        List<SObject> recs = Security.stripInaccessible(AccessType.READABLE,
+            [SELECT Triage_Risk__c, Triage_Path__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ncId WITH SYSTEM_MODE]).getRecords();
+        if (recs.isEmpty()) { return out; }
+        Map<String, Object> f = recs[0].getPopulatedFieldsAsMap();
+        out[0] = (String) f.get('Triage_Risk__c'); out[1] = (String) f.get('Triage_Path__c');
+        return out;
+    }
+
     @AuraEnabled
     public static View getView(Id recordId) {
         compliancequest__SQX_Nonconformance__c nc = [
             SELECT Name, compliancequest__NC_Title__c, compliancequest__Description__c, compliancequest__SQX_Part__c,
                    compliancequest__SQX_Part__r.Name, compliancequest__SQX_Part__r.compliancequest__Part_Number__c, compliancequest__Lot_Number__c,
-                   toLabel(compliancequest__Record_Stage__c), compliancequest__Status__c, Owner.Name, Triage_Risk__c, Triage_Path__c,
+                   toLabel(compliancequest__Record_Stage__c), compliancequest__Status__c, Owner.Name,
                    compliancequest__SQX_Investigation__c, compliancequest__SQX_Investigation__r.Name,
                    compliancequest__Due_Date_Disposition__c, compliancequest__Disposition_Approval__c, compliancequest__Is_Disposition_Complete__c,
                    compliancequest__SQX_Investigation__r.compliancequest__Status__c, compliancequest__Due_Date_Investigation__c,
@@ -105,7 +116,7 @@ public with sharing class CqDispositionWorkspace {
             v.partNumber = nc.compliancequest__SQX_Part__r.compliancequest__Part_Number__c; v.partName = nc.compliancequest__SQX_Part__r.Name;
         }
         v.stage = nc.compliancequest__Record_Stage__c; v.status = nc.compliancequest__Status__c; v.owner = nc.Owner.Name;
-        v.risk = nc.Triage_Risk__c; v.path = nc.Triage_Path__c;
+        String[] tr = triage(recordId); v.risk = tr[0]; v.path = tr[1];
         v.investigationId = nc.compliancequest__SQX_Investigation__c;
         v.investigationName = nc.compliancequest__SQX_Investigation__r == null ? null : nc.compliancequest__SQX_Investigation__r.Name;
         v.dispDue = nc.compliancequest__Due_Date_Disposition__c;
