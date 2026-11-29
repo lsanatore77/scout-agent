@@ -289,3 +289,11 @@ QMS connectors). Early version, aimed at manufacturers. Later: compare its full 
   over, or recreate them on the second completion.
 - **NC record page (org only, CQEA_NC_Record_Page1, not in the repo):** the Implement workspace now also shows on stage Closed
   (was Implement or Verification only), so a closed NC shows its read-only summary instead of a blank page.
+- **Roles created in dev (28 Nov, Lou approved):** permission set CQAI_NC_Analyst_Records (Read/Create/Edit + View All on the NC
+  and 11 related objects; no Delete or Modify All); groups CQAI_Role_Contributor, _Coordinator, _Analyst, _Approver; CQAI_Nonconformance
+  relabelled "CQ.AI Quality Lead" and given Analyst Records. Each role is assigned with a CQ group (Task Assignee / NC Owner / NC Approver),
+  since a group cannot hold groups.
+  Test users: Chicago = Quality Lead + Contributor (+ CQ Task Assignee, CQ NC Approver added); Dallas = Contributor + Analyst (+ CQ NC Owner added).
+  To revert Dallas: remove the two role groups and CQ NC Owner; re-add CQAI_Can_Disposition, CQAI_NC_Complete_Corrections, CQAI_NC_Verify.
+  To revert Chicago: remove Contributor, CQ Task Assignee, CQ NC Approver.
+  Known gaps: Close is owner-only in CqImplementWorkspace (an Approver who is not the owner can't close); Verify is still a separate set (in Analyst).

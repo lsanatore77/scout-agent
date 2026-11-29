@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSetGroup xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Role. Final approval: closes, reopens and escalates NCs; voids after triage; moves absent people's work. Assign with CQ.AI Quality Base and CQ NC Approver PSG.</description>
+    <label>CQ.AI Approver</label>
+    <permissionSets>CQAI_NC_Close</permissionSets>
+    <permissionSets>CQAI_All_Divisions</permissionSets>
+    <status>Updated</status>
+</PermissionSetGroup>

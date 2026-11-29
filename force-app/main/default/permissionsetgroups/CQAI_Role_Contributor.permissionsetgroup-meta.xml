@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSetGroup xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Role. Reports problems and completes containments and corrections assigned to them. Assign with CQ.AI Quality Base and CQ NC Task Assignee PSG.</description>
+    <label>CQ.AI Contributor</label>
+    <permissionSets>CQAI_NC_Complete_Corrections</permissionSets>
+    <status>Updated</status>
+</PermissionSetGroup>
