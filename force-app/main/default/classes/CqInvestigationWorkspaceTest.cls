@@ -82,6 +82,8 @@ private class CqInvestigationWorkspaceTest {
         compliancequest__SQX_Nonconformance__c nc = [SELECT compliancequest__SQX_Investigation__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ncId];
         if (nc.compliancequest__SQX_Investigation__c == null) { return; } // CQ did not make one in this org's test context
         Id invId = nc.compliancequest__SQX_Investigation__c;
+        // a person is named as the investigator (CQ may give a new investigation to a queue, which names nobody)
+        update new compliancequest__SQX_Investigation__c(Id = invId, OwnerId = UserInfo.getUserId());
         Test.startTest();
         CqInvestigationWorkspace.View v = CqInvestigationWorkspace.getView(ncId);
         System.assert(v.canWork, 'the investigator (here an administrator who owns it) may work on it');
