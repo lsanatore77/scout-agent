@@ -56,11 +56,11 @@ public with sharing class CqTriageImpact {
 
         Map<Id, Lot> byId = new Map<Id, Lot>();
         Boolean reportedStored = false;
-        for (compliancequest__SQX_NC_Impacted_Product__c ip : [
+        for (compliancequest__SQX_NC_Impacted_Product__c ip : ((List<compliancequest__SQX_NC_Impacted_Product__c>) CqRead.rows([
                 SELECT Id, compliancequest__Lot_Number__c, compliancequest__Lot_Quantity__c, compliancequest__Total_Quantity_Disposed__c,
                        compliancequest__SQX_Impacted_Part__r.Name, compliancequest__SQX_Impacted_Part__r.compliancequest__Part_Number__c
                 FROM compliancequest__SQX_NC_Impacted_Product__c WHERE compliancequest__SQX_Nonconformance__c = :recordId
-                WITH USER_MODE ORDER BY CreatedDate, Name]) {
+                WITH SYSTEM_MODE ORDER BY CreatedDate, Name], List<compliancequest__SQX_NC_Impacted_Product__c>.class))) {
             Lot l = new Lot();
             l.id = ip.Id; l.lot = ip.compliancequest__Lot_Number__c; l.qty = ip.compliancequest__Lot_Quantity__c;
             l.part = ip.compliancequest__SQX_Impacted_Part__r == null ? x.partName : partLabel(ip.compliancequest__SQX_Impacted_Part__r);
@@ -83,9 +83,9 @@ public with sharing class CqTriageImpact {
         for (Lot l : x.lots) { if (!l.reported) { ordered.add(l); } }
         x.lots = ordered;
 
-        for (compliancequest__SQX_Containment__c c : [SELECT Id, Name, compliancequest__Title__c, Impacted_Lot__c
+        for (compliancequest__SQX_Containment__c c : ((List<compliancequest__SQX_Containment__c>) CqRead.rows([SELECT Id, Name, compliancequest__Title__c, Impacted_Lot__c
                 FROM compliancequest__SQX_Containment__c WHERE compliancequest__SQX_Nonconformance__c = :recordId
-                AND compliancequest__Status__c != 'Void' WITH USER_MODE ORDER BY CreatedDate, Name]) {
+                AND compliancequest__Status__c != 'Void' WITH SYSTEM_MODE ORDER BY CreatedDate, Name], List<compliancequest__SQX_Containment__c>.class))) {
             Ref r = new Ref(); r.id = c.Id; r.name = c.Name; r.title = c.compliancequest__Title__c;
             if (c.Impacted_Lot__c != null && byId.containsKey(c.Impacted_Lot__c)) { byId.get(c.Impacted_Lot__c).containments.add(r); }
             else { x.allLots.add(r); }
@@ -182,9 +182,12 @@ public with sharing class CqTriageImpact {
         for (Lot l : x.lots) { if (l.lot != null) { mine.add(l.lot.trim().toUpperCase()); } }
         if (mine.isEmpty()) { return new List<Suggestion>(); }
         Id partId = x.partId;
-        List<compliancequest__SQX_Lot_Info__c> partLots = Database.query('SELECT Name, compliancequest__Manufacturing_Date__c, Sterilization_Lot__c,'
-            + ' Supplier_Lot__c, Release_Status__c FROM compliancequest__SQX_Lot_Info__c WHERE Part__c = :partId'
-            + ' ORDER BY compliancequest__Manufacturing_Date__c DESC NULLS LAST LIMIT 500', AccessLevel.USER_MODE);
+        // the shared read: lot fields the user may not see come back blank instead of failing the step
+        List<compliancequest__SQX_Lot_Info__c> partLots = !Schema.sObjectType.compliancequest__SQX_Lot_Info__c.isAccessible()
+            ? new List<compliancequest__SQX_Lot_Info__c>()
+            : (List<compliancequest__SQX_Lot_Info__c>) CqRead.rows(Database.query('SELECT Name, compliancequest__Manufacturing_Date__c, Sterilization_Lot__c,'
+                + ' Supplier_Lot__c, Release_Status__c FROM compliancequest__SQX_Lot_Info__c WHERE Part__c = :partId'
+                + ' ORDER BY compliancequest__Manufacturing_Date__c DESC NULLS LAST LIMIT 500', AccessLevel.SYSTEM_MODE), List<compliancequest__SQX_Lot_Info__c>.class);
         List<compliancequest__SQX_Lot_Info__c> ours = new List<compliancequest__SQX_Lot_Info__c>();
         for (compliancequest__SQX_Lot_Info__c li : partLots) { if (mine.contains(li.Name.trim().toUpperCase())) { ours.add(li); } }
 
@@ -210,9 +213,9 @@ public with sharing class CqTriageImpact {
             }
         }
         // a complaint on another lot of the part that reports the same problem (shares a telling word with this NC)
-        for (compliancequest__SQX_Complaint__c cp : [SELECT Name, compliancequest__Lot_Number__c, compliancequest__Complaint_Title__c
+        for (compliancequest__SQX_Complaint__c cp : ((List<compliancequest__SQX_Complaint__c>) CqRead.rows([SELECT Name, compliancequest__Lot_Number__c, compliancequest__Complaint_Title__c
                 FROM compliancequest__SQX_Complaint__c WHERE compliancequest__SQX_Part__c = :partId AND compliancequest__Lot_Number__c != null
-                WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 500]) {
+                WITH SYSTEM_MODE ORDER BY CreatedDate DESC LIMIT 500], List<compliancequest__SQX_Complaint__c>.class))) {
             String k = cp.compliancequest__Lot_Number__c.trim().toUpperCase();
             if (mine.contains(k) || (best.containsKey(k) && best.get(k).rank <= 3)) { continue; }
             Set<String> w = words(cp.compliancequest__Complaint_Title__c, null);
@@ -267,11 +270,11 @@ public with sharing class CqTriageImpact {
     // ------------------------------------------------------------ helpers
 
     static compliancequest__SQX_Nonconformance__c nc(Id recordId) {
-        List<compliancequest__SQX_Nonconformance__c> rows = [SELECT Id, compliancequest__Lot_Number__c, compliancequest__SQX_Part__c,
+        List<compliancequest__SQX_Nonconformance__c> rows = ((List<compliancequest__SQX_Nonconformance__c>) CqRead.rows([SELECT Id, compliancequest__Lot_Number__c, compliancequest__SQX_Part__c,
                 compliancequest__NC_Title__c, compliancequest__Description__c,
                 compliancequest__SQX_Part__r.Name, compliancequest__SQX_Part__r.compliancequest__Part_Number__c,
                 compliancequest__Defective_Quantity__c, compliancequest__Record_Stage__c
-            FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH USER_MODE];
+            FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH SYSTEM_MODE], List<compliancequest__SQX_Nonconformance__c>.class));
         if (rows.isEmpty()) { throw new AuraHandledException('This page works on a nonconformance.'); }
         return rows[0];
     }

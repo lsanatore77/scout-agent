@@ -45,7 +45,7 @@ public with sharing class CqTriageController {
         g.lot = nc.compliancequest__Lot_Number__c; g.lotQuantity = nc.compliancequest__Lot_Quantity__c;
         g.defectiveQuantity = nc.compliancequest__Defective_Quantity__c; g.occurred = nc.compliancequest__Occurrence_Date__c;
         g.status = nc.compliancequest__Status__c; g.triageResult = nc.compliancequest__Triage_Result__c;
-        g.partId = nc.compliancequest__SQX_Part__c; g.severity = nc.compliancequest__Severity__c; g.owner = nc.Owner.Name;
+        g.partId = nc.compliancequest__SQX_Part__c; g.severity = nc.compliancequest__Severity__c; g.owner = nc.Owner?.Name;
         List<String> tp = new List<String>();
         if (nc.compliancequest__Type__c != null) { tp.add(nc.compliancequest__Type__c); }
         if (nc.compliancequest__Type_Of_Issue__c != null) { tp.add(nc.compliancequest__Type_Of_Issue__c); }
@@ -56,12 +56,12 @@ public with sharing class CqTriageController {
         List<compliancequest__SQX_Complaint__c> complaints = new List<compliancequest__SQX_Complaint__c>();
         if (nc.compliancequest__SQX_Part__c != null) {
             Date since = Date.today().addDays(-REPEAT_DAYS);
-            others = [SELECT Id, Name, compliancequest__Lot_Number__c, compliancequest__Status__c, CreatedDate
+            others = ((List<compliancequest__SQX_Nonconformance__c>) CqRead.rows([SELECT Id, Name, compliancequest__Lot_Number__c, compliancequest__Status__c, CreatedDate
                       FROM compliancequest__SQX_Nonconformance__c
                       WHERE compliancequest__SQX_Part__c = :nc.compliancequest__SQX_Part__c AND Id != :nc.Id AND CreatedDate >= :since
-                      WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 200];
-            complaints = [SELECT Id, Name, compliancequest__Lot_Number__c FROM compliancequest__SQX_Complaint__c
-                          WHERE compliancequest__SQX_Part__c = :nc.compliancequest__SQX_Part__c WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 200];
+                      WITH SYSTEM_MODE ORDER BY CreatedDate DESC LIMIT 200], List<compliancequest__SQX_Nonconformance__c>.class));
+            complaints = ((List<compliancequest__SQX_Complaint__c>) CqRead.rows([SELECT Id, Name, compliancequest__Lot_Number__c FROM compliancequest__SQX_Complaint__c
+                          WHERE compliancequest__SQX_Part__c = :nc.compliancequest__SQX_Part__c WITH SYSTEM_MODE ORDER BY CreatedDate DESC LIMIT 200], List<compliancequest__SQX_Complaint__c>.class));
         }
         Integer sameLot = 0;
         for (compliancequest__SQX_Nonconformance__c o : others) {
@@ -85,9 +85,9 @@ public with sharing class CqTriageController {
         g.cards.add(risk);
 
         // 2. Containment: counts the CQ containment records on this NC (CQ's own Has Containment box lags behind them)
-        List<compliancequest__SQX_Containment__c> cons = [
+        List<compliancequest__SQX_Containment__c> cons = ((List<compliancequest__SQX_Containment__c>) CqRead.rows([
             SELECT Name, compliancequest__Status__c, compliancequest__Is_Complete__c FROM compliancequest__SQX_Containment__c
-            WHERE compliancequest__SQX_Nonconformance__c = :nc.Id AND compliancequest__Status__c != 'Void' WITH USER_MODE ORDER BY CreatedDate LIMIT 50];
+            WHERE compliancequest__SQX_Nonconformance__c = :nc.Id AND compliancequest__Status__c != 'Void' WITH SYSTEM_MODE ORDER BY CreatedDate LIMIT 50], List<compliancequest__SQX_Containment__c>.class));
         Integer openCons = 0; List<String> conLabels = new List<String>();
         for (compliancequest__SQX_Containment__c c : cons) {
             conLabels.add(c.Name + ' (' + c.compliancequest__Status__c + ')');
@@ -156,9 +156,9 @@ public with sharing class CqTriageController {
             }
         }
         // Field Actions has its own permission set (Lou, 28 Nov): someone without it triages without the review link
-        List<Field_Action_Review__c> revs = !Schema.sObjectType.Field_Action_Review__c.isAccessible() ? new List<Field_Action_Review__c>() : [
+        List<Field_Action_Review__c> revs = !Schema.sObjectType.Field_Action_Review__c.isAccessible() ? new List<Field_Action_Review__c>() : ((List<Field_Action_Review__c>) CqRead.rows([
             SELECT Id, Name, Status__c, Outcome__c, Field_Action__c, Field_Action__r.Name
-            FROM Field_Action_Review__c WHERE Nonconformance__c = :nc.Id WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 1];
+            FROM Field_Action_Review__c WHERE Nonconformance__c = :nc.Id WITH SYSTEM_MODE ORDER BY CreatedDate DESC LIMIT 1], List<Field_Action_Review__c>.class));
         if (!revs.isEmpty()) {
             fa.reviewId = revs[0].Id; fa.reviewName = revs[0].Name; fa.reviewStatus = revs[0].Status__c; fa.reviewOutcome = revs[0].Outcome__c;
             fa.faId = revs[0].Field_Action__c; fa.faName = revs[0].Field_Action__r?.Name;
@@ -215,10 +215,10 @@ public with sharing class CqTriageController {
     /** Someone with the NC Triage set triages an NC they can edit; a queue's NC is taken first (Take Ownership). */
     @AuraEnabled
     public static Access getAccess(Id recordId) {
-        compliancequest__SQX_Nonconformance__c nc = [SELECT Id, Name, OwnerId, Owner.Name, compliancequest__Record_Stage__c
-                                                     FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH USER_MODE];
+        compliancequest__SQX_Nonconformance__c nc = ((List<compliancequest__SQX_Nonconformance__c>) CqRead.rows([SELECT Id, Name, OwnerId, Owner.Name, compliancequest__Record_Stage__c
+                                                     FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH SYSTEM_MODE], List<compliancequest__SQX_Nonconformance__c>.class))[0];
         Access a = new Access();
-        a.name = nc.Name; a.owner = nc.Owner.Name;
+        a.name = nc.Name; a.owner = nc.Owner?.Name;
         Id me = UserInfo.getUserId();
         a.inQueue = !String.valueOf(nc.OwnerId).startsWith('005');
         if (a.inQueue) {
@@ -234,13 +234,13 @@ public with sharing class CqTriageController {
     }
 
     private static compliancequest__SQX_Nonconformance__c load(Id recordId) {
-        return [SELECT Id, Name, compliancequest__NC_Title__c, compliancequest__Description__c, compliancequest__Description_RT__c, compliancequest__Status__c, compliancequest__Triage_Result__c,
+        return ((List<compliancequest__SQX_Nonconformance__c>) CqRead.rows([SELECT Id, Name, compliancequest__NC_Title__c, compliancequest__Description__c, compliancequest__Description_RT__c, compliancequest__Status__c, compliancequest__Triage_Result__c,
                        compliancequest__Defect_Severity__c, compliancequest__Severity__c, compliancequest__Reoccurring__c,
                        compliancequest__Lot_Number__c, compliancequest__Lot_Quantity__c, compliancequest__Defective_Quantity__c, compliancequest__Occurrence_Date__c,
                        compliancequest__Has_Containment__c, compliancequest__SQX_Investigation__c, compliancequest__SQX_Investigation__r.Name,
                        compliancequest__SQX_Part__c, compliancequest__SQX_Part__r.Name, compliancequest__SQX_Part__r.compliancequest__Part_Number__c,
                        Field_Action_Review__c, Field_Action_Review_Reason__c, Field_Action_Review_By__r.Name, Field_Action_Review_On__c,
                        compliancequest__Type__c, compliancequest__Type_Of_Issue__c, Owner.Name
-                FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH USER_MODE];
+                FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH SYSTEM_MODE], List<compliancequest__SQX_Nonconformance__c>.class))[0];
     }
 }

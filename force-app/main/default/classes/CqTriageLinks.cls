@@ -30,37 +30,37 @@ public with sharing class CqTriageLinks {
 
     @AuraEnabled
     public static Links getLinks(Id recordId) {
-        compliancequest__SQX_Nonconformance__c nc = [
+        compliancequest__SQX_Nonconformance__c nc = ((List<compliancequest__SQX_Nonconformance__c>) CqRead.rows([
             SELECT compliancequest__SQX_Part__c, compliancequest__Lot_Number__c, compliancequest__Investigation_Required__c,
                    compliancequest__Due_Date_Investigation__c, compliancequest__SQX_Investigation__c, compliancequest__SQX_Investigation__r.Name,
                    compliancequest__SQX_Investigation__r.compliancequest__SQX_Nonconformance__c
-            FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH USER_MODE];
+            FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH SYSTEM_MODE], List<compliancequest__SQX_Nonconformance__c>.class))[0];
         Links r = new Links();
         r.required = nc.compliancequest__Investigation_Required__c == true;
         r.due = nc.compliancequest__Due_Date_Investigation__c;
         // Only count the investigation as this NC's own when it really belongs to this NC
         Boolean own = nc.compliancequest__SQX_Investigation__c != null
-            && nc.compliancequest__SQX_Investigation__r.compliancequest__SQX_Nonconformance__c == recordId;
-        if (own) { r.ownName = nc.compliancequest__SQX_Investigation__r.Name; }
+            && nc.compliancequest__SQX_Investigation__r?.compliancequest__SQX_Nonconformance__c == recordId;
+        if (own) { r.ownName = nc.compliancequest__SQX_Investigation__r?.Name; }
 
         Set<Id> linked = new Set<Id>();
-        for (compliancequest__SQX_NC_Investigation__c x : [
+        for (compliancequest__SQX_NC_Investigation__c x : ((List<compliancequest__SQX_NC_Investigation__c>) CqRead.rows([
                 SELECT compliancequest__SQX_Investigation__c FROM compliancequest__SQX_NC_Investigation__c
-                WHERE compliancequest__SQX_Nonconformance__c = :recordId WITH USER_MODE]) {
+                WHERE compliancequest__SQX_Nonconformance__c = :recordId WITH SYSTEM_MODE], List<compliancequest__SQX_NC_Investigation__c>.class))) {
             linked.add(x.compliancequest__SQX_Investigation__c);
         }
 
         // strongest first (Lou, 28 Nov): already linked or same lot, then ones with findings written up, then the rest; newest first in each
         List<Inv> top = new List<Inv>(); List<Inv> strong = new List<Inv>(); List<Inv> rest = new List<Inv>();
         if (nc.compliancequest__SQX_Part__c != null || !linked.isEmpty()) {
-            for (compliancequest__SQX_Investigation__c i : [
+            for (compliancequest__SQX_Investigation__c i : ((List<compliancequest__SQX_Investigation__c>) CqRead.rows([
                     SELECT Id, Name, compliancequest__Status__c, compliancequest__Investigation_Summary__c,
                            compliancequest__SQX_Nonconformance__r.Name, compliancequest__SQX_Nonconformance__r.compliancequest__Lot_Number__c
                     FROM compliancequest__SQX_Investigation__c
                     WHERE compliancequest__SQX_Nonconformance__c != :recordId
                       AND (Id IN :linked OR (compliancequest__SQX_Nonconformance__r.compliancequest__SQX_Part__c = :nc.compliancequest__SQX_Part__c
                                              AND compliancequest__SQX_Nonconformance__r.compliancequest__SQX_Part__c != null))
-                    WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 25]) {
+                    WITH SYSTEM_MODE ORDER BY CreatedDate DESC LIMIT 25], List<compliancequest__SQX_Investigation__c>.class))) {
                 Inv v = toInv(i, nc.compliancequest__Lot_Number__c);
                 v.linked = linked.contains(i.Id);
                 if (v.linked || v.why == 'Same part and same lot') { top.add(v); }
@@ -74,11 +74,11 @@ public with sharing class CqTriageLinks {
     /** One investigation picked by hand, in the same shape as a suggestion. */
     @AuraEnabled
     public static Inv getOne(Id recordId, Id investigationId) {
-        String lot = [SELECT compliancequest__Lot_Number__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH USER_MODE].compliancequest__Lot_Number__c;
-        Inv v = toInv([
+        String lot = ((List<compliancequest__SQX_Nonconformance__c>) CqRead.rows([SELECT compliancequest__Lot_Number__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH SYSTEM_MODE], List<compliancequest__SQX_Nonconformance__c>.class))[0].compliancequest__Lot_Number__c;
+        Inv v = toInv(((List<compliancequest__SQX_Investigation__c>) CqRead.rows([
             SELECT Id, Name, compliancequest__Status__c, compliancequest__Investigation_Summary__c,
                    compliancequest__SQX_Nonconformance__r.Name, compliancequest__SQX_Nonconformance__r.compliancequest__Lot_Number__c
-            FROM compliancequest__SQX_Investigation__c WHERE Id = :investigationId WITH USER_MODE], lot);
+            FROM compliancequest__SQX_Investigation__c WHERE Id = :investigationId WITH SYSTEM_MODE], List<compliancequest__SQX_Investigation__c>.class))[0], lot);
         v.why = 'Added by you'; v.suggested = false;
         return v;
     }

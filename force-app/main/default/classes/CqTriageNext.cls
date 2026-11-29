@@ -61,9 +61,9 @@ public with sharing class CqTriageNext {
 
     @AuraEnabled
     public static Next getNext(Id recordId) {
-        compliancequest__SQX_Nonconformance__c nc = [
+        compliancequest__SQX_Nonconformance__c nc = ((List<compliancequest__SQX_Nonconformance__c>) CqRead.rows([
             SELECT compliancequest__Lot_Number__c, compliancequest__Defective_Quantity__c
-            FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH USER_MODE];
+            FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH SYSTEM_MODE], List<compliancequest__SQX_Nonconformance__c>.class))[0];
         Next n = new Next();
         n.containmentDue = Date.today().addDays(CONTAINMENT_DAYS);
         n.dispDue = Date.today().addDays(DISPOSITION_DAYS);
@@ -123,10 +123,10 @@ public with sharing class CqTriageNext {
         List<Matrix> out = new List<Matrix>();
         Schema.RecordTypeInfo rt = Schema.SObjectType.compliancequest__SQX_Approval_Matrix__c.getRecordTypeInfosByDeveloperName().get(MATRIX_TYPE);
         Id rtId = rt == null ? null : rt.getRecordTypeId();
-        for (compliancequest__SQX_Approval_Matrix__c a : [
+        for (compliancequest__SQX_Approval_Matrix__c a : ((List<compliancequest__SQX_Approval_Matrix__c>) CqRead.rows([
                 SELECT Id, Name,
                        (SELECT compliancequest__Disposition_Approval__c, compliancequest__Investigation_Approval__c FROM compliancequest__SQX_Approval_Matrix_Steps__r)
-                FROM compliancequest__SQX_Approval_Matrix__c WHERE RecordTypeId = :rtId WITH USER_MODE ORDER BY Name LIMIT 200]) {
+                FROM compliancequest__SQX_Approval_Matrix__c WHERE RecordTypeId = :rtId WITH SYSTEM_MODE ORDER BY Name LIMIT 200], List<compliancequest__SQX_Approval_Matrix__c>.class))) {
             Matrix m = new Matrix(); m.id = a.Id; m.name = a.Name;
             for (compliancequest__SQX_Approval_Matrix_Step__c s : a.compliancequest__SQX_Approval_Matrix_Steps__r) {
                 if (s.compliancequest__Disposition_Approval__c == true) { m.disp = true; }

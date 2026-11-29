@@ -34,21 +34,21 @@ public with sharing class CqTriageRisk {
 
     @AuraEnabled
     public static Risk getRisk(Id recordId) {
-        compliancequest__SQX_Nonconformance__c nc = [
+        compliancequest__SQX_Nonconformance__c nc = ((List<compliancequest__SQX_Nonconformance__c>) CqRead.rows([
             SELECT Id, compliancequest__Severity__c, compliancequest__Defect_Severity__c, compliancequest__Lot_Number__c, compliancequest__SQX_Part__c,
                    compliancequest__SQX_Defect_Code__r.Name, compliancequest__SQX_Defect_Code__r.compliancequest__Impact__c,
                    compliancequest__SQX_Part__r.compliancequest__Part_Risk_Level__c
-            FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH USER_MODE];
+            FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH SYSTEM_MODE], List<compliancequest__SQX_Nonconformance__c>.class))[0];
         Risk r = new Risk();
 
         // Likelihood from recent NCs on the same part (this NC is not counted)
         r.count = 0;
         if (nc.compliancequest__SQX_Part__c != null) {
             Datetime since = Datetime.now().addDays(-WINDOW_DAYS);
-            for (compliancequest__SQX_Nonconformance__c o : [
+            for (compliancequest__SQX_Nonconformance__c o : ((List<compliancequest__SQX_Nonconformance__c>) CqRead.rows([
                     SELECT Name FROM compliancequest__SQX_Nonconformance__c
                     WHERE compliancequest__SQX_Part__c = :nc.compliancequest__SQX_Part__c AND Id != :nc.Id AND CreatedDate >= :since
-                    WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 200]) {
+                    WITH SYSTEM_MODE ORDER BY CreatedDate DESC LIMIT 200], List<compliancequest__SQX_Nonconformance__c>.class))) {
                 r.count++;
                 if (r.recent.size() < 5) { r.recent.add(o.Name); }
             }
@@ -78,7 +78,7 @@ public with sharing class CqTriageRisk {
         // Escape: complaints on the same part and lot
         if (nc.compliancequest__SQX_Part__c != null && nc.compliancequest__Lot_Number__c != null) {
             Integer c = [SELECT COUNT() FROM compliancequest__SQX_Complaint__c
-                         WHERE compliancequest__SQX_Part__c = :nc.compliancequest__SQX_Part__c AND compliancequest__Lot_Number__c = :nc.compliancequest__Lot_Number__c WITH USER_MODE];
+                         WHERE compliancequest__SQX_Part__c = :nc.compliancequest__SQX_Part__c AND compliancequest__Lot_Number__c = :nc.compliancequest__Lot_Number__c WITH SYSTEM_MODE];
             if (c > 0) { r.escaped = true; r.escapedWhy = c + ' complaint(s) on lot ' + nc.compliancequest__Lot_Number__c + ': it has reached customers'; }
         }
 

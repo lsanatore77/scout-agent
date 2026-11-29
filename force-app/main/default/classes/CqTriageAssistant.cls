@@ -16,9 +16,9 @@ public with sharing class CqTriageAssistant {
 
     @AuraEnabled
     public static Triage getTriage(Id recordId) {
-        compliancequest__SQX_Nonconformance__c nc = [
+        compliancequest__SQX_Nonconformance__c nc = ((List<compliancequest__SQX_Nonconformance__c>) CqRead.rows([
             SELECT Triage_Risk__c, Triage_Path__c, Triage_Notes__c, Triage_By__r.Name, Triage_On__c
-            FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH USER_MODE];
+            FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH SYSTEM_MODE], List<compliancequest__SQX_Nonconformance__c>.class))[0];
         Triage t = new Triage();
         t.risk = nc.Triage_Risk__c; t.path = nc.Triage_Path__c; t.notes = nc.Triage_Notes__c;
         t.setBy = nc.Triage_By__r?.Name; t.setOn = nc.Triage_On__c;
