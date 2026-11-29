@@ -63,3 +63,15 @@
    Where This Stands' text (13px, muted). Page-local while cqStyles is on hold: backlog. */
 .cq-cols.wide .cq-ai-head { font-size: var(--cq-fs-body); }
 .cq-cols.wide .cq-prob { font-size: var(--cq-fs-meta); line-height: 1.45; color: var(--cq-muted); }
+/* Dispose by Lot, board 12 (Lou, 29 Nov): three type sizes like Impact. 20 for the step title; 14 for what you read or click
+   (the instruction, the lot name, the CQ.AI line, chips, typed text, + Split Quantity); 13 for labels, the part and notes.
+   + Split Quantity is a plain link with its help in the hover. Page-local while cqStyles is on hold. */
+.dispose .instr { margin: -6px 0 14px; font-size: var(--cq-fs-para); color: var(--cq-ink); max-width: 80ch; }
+.dispose .lotname { font-size: var(--cq-fs-para); }
+.dispose .lothead .cq-muted, .dispose .cq-label, .dispose .cq-hint, .dispose .cq-note, .dispose .snote { font-size: var(--cq-fs-meta); }
+.dispose .cq-ai-card.fsug, .dispose .cq-ai-card.fsug strong { font-size: var(--cq-fs-para); }
+.dispose .cq-chip { font-size: var(--cq-fs-para); }
+.dispose .drow input, .dispose .drow textarea { font-size: var(--cq-fs-para); }
+.dispose .okline, .dispose .qtymsg { font-size: var(--cq-fs-para); }
+.splitlink { align-self: flex-start; border: none; background: transparent; padding: 0; font: inherit; font-size: var(--cq-fs-para); color: var(--cq-link); cursor: pointer; }
+.splitlink:hover { text-decoration: underline; }

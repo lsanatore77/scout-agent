@@ -103,8 +103,10 @@
                     </template>
 
                     <template if:true={showDispose}>
+                        <!-- Dispose by Lot, board 12 (Lou, 29 Nov): a plain instruction, three type sizes, + Split Quantity as a link -->
+                        <div class="dispose">
                         <h3 class="cq-step-title">Dispose by Lot</h3>
-                        <p class="cq-step-intro">{disposeIntro}</p>
+                        <p class="instr">Choose what happens to each lot's units and when it was done, then sign. Split the quantity if some units go one way and some another.</p>
                         <template if:true={v.needsApproval}>
                             <div class="cq-msg warn">This NC needs disposition approval, which this workspace does not do yet. Use the Disposition tab to send it for approval.</div>
                         </template>
@@ -134,7 +136,7 @@
                                     <template if:true={l.doneText}><span class="count green">{l.doneText}</span></template>
                                 </div>
                                 <template if:true={l.open}>
-                                    <template if:true={l.suggestText}><div class="cq-ai-card fsug"><c-cq-ai-why variant="label" text="CQ.AI Suggests:" question="Why does CQ.AI suggest this disposition?"></c-cq-ai-why> <strong>{l.suggestText}.</strong></div></template>
+                                    <template if:true={l.suggestText}><div class="cq-ai-card fsug"><c-cq-ai-why variant="label" text="CQ.AI Suggests:" question="Why does CQ.AI suggest this disposition?"></c-cq-ai-why> <strong>{l.suggestText}.</strong><template if:true={isHold}> No type is preselected.</template></div></template>
                                     <template for:each={l.rows} for:item="r">
                                         <div key={r.key} class="drow">
                                             <div class="cq-field"><span class="cq-label">Type<span class="cq-req">*</span></span>
@@ -167,8 +169,7 @@
                                         </div>
                                     </template>
                                     <div class="cq-splitline">
-                                        <button class="cq-btn-outline" data-lot={l.idx} onclick={handleSplit}>+ Split Quantity</button>
-                                        <span class="cq-note">For example, rework some units and scrap the rest.</span>
+                                        <button class="splitlink" data-lot={l.idx} onclick={handleSplit} title="Give part of this lot a different type, for example rework some units and scrap the rest. Each split gets its own quantity and date.">+ Split Quantity</button>
                                     </div>
                                     <template if:true={l.qtyMsg}><p class="qtymsg" role="alert">{l.qtyMsg}</p></template>
                                     <template if:true={l.draftName}><p class="cq-note">The draft {l.draftName} from triage is used for the first row, not duplicated.</p></template>
@@ -186,6 +187,7 @@
                             <p class="snote">On Complete Disposition each row is saved as a CQ disposition and marked Complete by you, signed for every lot and split on the left. CQ updates each lot's disposed quantity, and when nothing is left the NC's disposition is complete. Anything left on a lot gets a new draft for later.</p>
                         </aside>
                         </template>
+                        </div>
                         </div>
                     </template>
 
