@@ -355,3 +355,19 @@ QMS connectors). Early version, aimed at manufacturers. Later: compare its full 
   - Ask CQ.AI's triage context (CqQualityAgentContext) still names the old steps (Containment, Data Check, Risk) by index, so it can name the wrong open step. Bring it in line with Impact, Risk, Next Steps.
   - Implement Verify pop-up, Send Back (found fixing the above, 29 Nov): two handlers were both named handleSendBack, so the correction's Send Back (CQ's Reopen) ran the closer's Send Back instead. **Fixed 29 Nov:** renamed handleReopenCorrection.
   - Close section wording (29 Nov, NC-000197 as Lou Admin): "Nobody else on the approver list can close NC-000197: everyone with the Approver role worked on it" when the only approver is the owner (Test Chicago). Say why each approver is out (owner, worked on it). **Fixed 29 Nov:** the box now says "Not available:" with each approver and why ("Test Chicago, the owner"; "Test Dallas: has correction ACT-…"), from CqCloser (CqCloseFlow.State.leftOut).
+
+## Triage Impact screen (board 11, decided with Lou 29 Nov; not built yet)
+- Lot table: Lot, Part, Where Is It?, Quantity (5 digits, right-aligned), Containment, Containment Title. Nothing under the lot name; Remove only on a lot added in triage. Clicking a containment opens our popup filled in (Save Changes), never CQ's containment page.
+- Where Is It? (new custom field on the NC lot line): In Stock, In Production, At Receiving, Shipped, In Finished Goods, Unknown. Drives the containment suggestions in the popup. Filled from lot stock and shipment records if a customer ever keeps them.
+- + Add Lot and + Containment for All Lots as plain links, instructions on hover (no icon). Instruction line under the title at body size.
+- Other NCs on These Lots: a table under a separator (NC, Lot, Title, Stage, Owner, Reported), all NCs, open first. Possibly Related marks one to look at without saying it is the same problem (pale amber row, tick, Undo); kept on this NC for the Investigation and shown on the other NC. What We Know is gone from this step.
+- Review Steps rail: active solid blue, done green tick, not started empty grey. Three type sizes (20 / 14 / 13). No Back on the first step.
+- Open: the wording "Possibly Related"; can a containment be removed at Triage; "Next: Risk" button or the arrows.
+
+## Unit tracking (design note, Lou 29 Nov; not planned yet)
+CQ dispositions by lot and quantity; the NC, its lot lines and dispositions have no serial number field. Today nothing traces a disposition to individual units or to inventory. If we go further, in layers:
+1. Identify units: the reporter may enter the serials in hand; the containment assignee records the units actually held when the containment is done (the official list; it checks the triage estimate, and a gap is a finding). The triager only estimates the quantity.
+2. Decide per unit at Disposition, with reconciliation (held = decided + open; a unit is never decided twice, also across NCs). A part says whether it is serialized.
+3. Prove it happened: each decision carried out with evidence (who, when, scrap ticket, ERP transaction number, rework order, RMA).
+4. Inventory stays in the ERP: record the ERP reference by hand, or a per-customer integration later. Look at CQ's Material Transaction object (has a Serialized flag) before designing.
+Also for Disposition: warn when a lot is also held by another NC (releasing here does not release that hold), and show decisions already made on the lot by other NCs (scrapped, accepted as is, reworked, returned).
