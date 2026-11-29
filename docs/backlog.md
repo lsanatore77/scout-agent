@@ -364,7 +364,8 @@ QMS connectors). Early version, aimed at manufacturers. Later: compare its full 
 - Review Steps rail: active solid blue, done green tick, not started empty grey. Three type sizes (20 / 14 / 13). No Back on the first step.
 - Decided: "Possibly Related" kept; Remove kept (a Draft containment is deleted, a started one voided through CQ's own void action); "Next: Risk" is a button (shell: a named Next on a step with no Back takes the arrows' place). Green tick for finished steps in every workspace's rail.
 - Built as: Where_Is_It__c (picklist) on CQ's Impacted Product, offered from Lot Stock / Lot Shipment records when they know; Possibly_Related__c (Ids) on the NC, shown on the other NC too (a custom object could not be created through the Tooling API). Both written in system mode after an edit-access check, so no field permission is needed.
-- Not yet: Next named buttons on Risk and Next Steps (reviewed with those screens).
+- Risk: reviewed with Lou 29 Nov and left as is (arrows kept).
+- Field Action Review on Next Steps: a triager without Field Actions access got "sObject type 'Field_Action_Review__c' is not supported" on Not Needed (Test Chicago, 29 Nov). Fixed: the review record is read and written in system mode after the NC is saved as the user.
 
 ## Unit tracking (design note, Lou 29 Nov; not planned yet)
 CQ dispositions by lot and quantity; the NC, its lot lines and dispositions have no serial number field. Today nothing traces a disposition to individual units or to inventory. If we go further, in layers:

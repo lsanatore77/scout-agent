@@ -179,15 +179,18 @@ public with sharing class CqTriageController {
         update as user nc;
 
         // Send for Review opens a Field Action Review for this NC. Any other choice withdraws one that is still open.
+        // The review is the Field Actions module's own record: the triager may have no access to it (Test Chicago, 29 Nov:
+        // 'sObject type Field_Action_Review__c is not supported'), so it is read and written in system mode once the NC
+        // itself has been saved as the user above.
         List<Field_Action_Review__c> open = [SELECT Id FROM Field_Action_Review__c
-                                             WHERE Nonconformance__c = :recordId AND Status__c IN ('New', 'In Review') WITH USER_MODE];
+                                             WHERE Nonconformance__c = :recordId AND Status__c IN ('New', 'In Review') WITH SYSTEM_MODE];
         if (decision == 'Sent for Review') {
             if (open.isEmpty()) {
                 compliancequest__SQX_Nonconformance__c src = [
                     SELECT Name, compliancequest__NC_Title__c, compliancequest__SQX_Part__c, compliancequest__Lot_Number__c,
                            compliancequest__Defective_Quantity__c, Triage_Risk__c
-                    FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH USER_MODE];
-                insert as user new Field_Action_Review__c(
+                    FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH SYSTEM_MODE];
+                insert as system new Field_Action_Review__c(
                     Title__c = ('Review: ' + src.Name + (src.compliancequest__NC_Title__c == null ? '' : ' ' + src.compliancequest__NC_Title__c)).left(255),
                     Status__c = 'New', Nonconformance__c = recordId, Reason_for_Review__c = reason,
                     Requested_By__c = UserInfo.getUserId(), Requested_On__c = Datetime.now(), Due_Date__c = Date.today().addDays(5),
@@ -195,11 +198,11 @@ public with sharing class CqTriageController {
                     Quantity_Affected__c = src.compliancequest__Defective_Quantity__c, Risk_Level__c = src.Triage_Risk__c);
             } else {
                 open[0].Reason_for_Review__c = reason;
-                update as user open[0];
+                update as system open[0];
             }
         } else if (!open.isEmpty()) {
             for (Field_Action_Review__c r : open) { r.Status__c = 'Withdrawn'; r.Outcome_Rationale__c = 'Withdrawn from the nonconformance before a decision.'; }
-            update as user open;
+            update as system open;
         }
         return getGlance(recordId).fieldAction;
     }
