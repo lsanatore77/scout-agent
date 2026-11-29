@@ -156,6 +156,7 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
     // ---- what is shown
     // ---- read only for anyone but the investigator (or an administrator): Lou, 29 Nov, option A; board 8
     get readOnly() { return !!this.v && !this.v.canWork && !this.isDone; }
+    get canEdit() { return !this.readOnly; }   // a reader gets no Edit: it opens CQ's own edit page (Lou, 29 Nov)
     roBusy = false; roPicking = false; roPick; roNote; roError; roPeople = [];
     get roOpts() {
         const list = this.roPeople.filter((p) => p.id !== this.v.investigatorId).map((p) => ({ value: p.id, label: p.name + (p.me ? ' (you)' : ''), selected: p.id === this.roPick }));
