@@ -141,14 +141,6 @@ input.lotin { width: 100%; max-width: 240px; box-sizing: border-box; }
 .lotacts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
 .lotacts .cq-sub { flex: 1 1 240px; }
 .cq-msg.crit { margin-top: 8px; }
-/* CQ.AI's suggested lots */
-.sugcard { margin-top: 16px; padding: 12px 14px; }
-.sugtop { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
-.sugtbl { margin-top: 8px; background: var(--cq-bg); }
-.sugtbl .c-slot { width: 130px; }
-.sugtbl .c-sst { width: 110px; }
-.sugtbl .c-sact { width: 190px; }
-.sugacts { display: inline-flex; align-items: center; gap: 8px; }
 .factcard.cq-know { margin-top: 16px; }
 /* Triage at a Glance in a pop-up */
 .cq-modal.glancebox { width: min(980px, 100%); max-width: 980px; }
@@ -166,12 +158,12 @@ input.lotin { width: 100%; max-width: 240px; box-sizing: border-box; }
 .impact .cut { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .impact td.cut { display: table-cell; }
 .impact .nowrap { white-space: nowrap; }
-.cq-tbl.lots .c-lot { width: 150px; }
-.cq-tbl.lots .c-part { width: 110px; }
-.cq-tbl.lots .c-where { width: 160px; }
-.cq-tbl.lots .c-qty { width: 100px; }
-.cq-tbl.lots .c-cn { width: 120px; }
-.cq-tbl.lots .c-rm { width: 76px; }
+.cq-tbl.lots .c-lot { width: 180px; }
+.cq-tbl.lots .c-part { width: 130px; }
+.cq-tbl.lots .c-where { width: 200px; }
+.cq-tbl.lots .c-qty { width: 120px; }
+.cq-tbl.lots .c-cn { width: 190px; }
+.cq-tbl.lots .c-rm { width: 100px; }
 .impact input.qty { width: calc(5ch + 20px); text-align: right; }
 .impact select.where { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--cq-fs-para); padding: 3px 6px;
                        border: 1px solid var(--cq-line-field); border-radius: var(--cq-r-field); background: var(--cq-bg); color: var(--cq-ink); }
@@ -196,3 +188,6 @@ input.lotin { width: 100%; max-width: 240px; box-sizing: border-box; }
 /* the containment pop-up: Remove at the left of the footer */
 .cnfoot { display: flex; align-items: center; gap: 8px; }
 .cnfoot .cq-grow { flex: 1 1 auto; }
+/* Impact (Lou, 29 Nov): more space between the lot table's columns; + Add Containment on one line, left-aligned */
+.impact .cq-tbl.lots th, .impact .cq-tbl.lots td { padding-left: 20px; padding-right: 20px; }
+.impact .cq-tbl.lots td .smalllink { text-align: left; white-space: nowrap; }

@@ -113,24 +113,7 @@
                                     <template if:true={canAddAll}><button class="smalllink" onclick={handleAddAllCn} title="One containment that covers every lot on this NC, such as stopping all shipments of the part. Use + Add Containment in the table for a single lot.">+ Containment for All Lots</button></template>
                                 </div>
                             </template>
-                            <template if:true={hasSuggestions}>
-                                <div class="cq-ai-card sugcard">
-                                    <div class="sugtop"><c-cq-ai-why variant="label" text="CQ.AI Suggests Other Lots to Check" question="Why does CQ.AI suggest these lots?"></c-cq-ai-why><span class="cq-sub">Same part, from the lot records and complaints in CQ</span></div>
-                                    <div class="cq-tblwrap sugtbl"><table class="cq-tbl compact">
-                                        <thead><tr><th scope="col" class="c-slot">Lot</th><th scope="col">Why It May Have the Problem</th><th scope="col" class="c-sst">Status</th><th scope="col" class="c-sact"><span class="cq-sr">Actions</span></th></tr></thead>
-                                        <tbody>
-                                            <template for:each={suggestionRows} for:item="s">
-                                                <tr key={s.key}>
-                                                    <td class="cq-strong">{s.lot}</td>
-                                                    <td>{s.why}</td>
-                                                    <td>{s.statusText}</td>
-                                                    <td class="right"><div class="sugacts"><button class="smalllink" data-lot={s.lot} onclick={handleAddSuggested}>+ Add Lot</button><span class="cq-sub">&middot;</span><button class="smalllink" data-lot={s.lot} onclick={handleNotAffected}>Not Affected</button></div></td>
-                                                </tr>
-                                            </template>
-                                        </tbody>
-                                    </table></div>
-                                </div>
-                            </template>
+                            <!-- CQ.AI Suggests Other Lots to Check: dropped from Impact (Lou, 29 Nov) -->
                             <!-- Other NCs on These Lots (board 11): every other NC with one of these lots; Possibly Related marks one to look at -->
                             <div class="others">
                                 <div class="othead"><span class="cq-strong">Other NCs on These Lots</span><span class="cq-sub">{othersLine}</span></div>
