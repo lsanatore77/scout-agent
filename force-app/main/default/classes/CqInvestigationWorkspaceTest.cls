@@ -105,4 +105,27 @@ private class CqInvestigationWorkspaceTest {
         String s = CqInvestigationWorkspace.signedFor(nc.compliancequest__SQX_Investigation__c, 'Confirmed', JSON.serialize(oneAction()));
         System.assert(s.startsWith('conclusion Confirmed; root causes none recorded; 1 action'), s);
     }
+
+    @IsTest
+    static void openDispositionHoldsTheInvestigation() {
+        Id ncId = makeNc();
+        compliancequest__SQX_Nonconformance__c nc = [SELECT Name, compliancequest__SQX_Investigation__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ncId];
+        if (nc.compliancequest__SQX_Investigation__c == null) { return; } // CQ did not make one in this org's test context
+        System.assertEquals(0, CqInvestigationWorkspace.openDispositions(ncId).items.size());
+        try {
+            insert new compliancequest__SQX_Disposition__c(Name = 'Disposition for Lot INV-LOT-1', compliancequest__SQX_Nonconformance__c = ncId,
+                compliancequest__Lot_Number__c = 'INV-LOT-1', compliancequest__Disposition_Quantity__c = 5, compliancequest__Status__c = 'Draft',
+                compliancequest__Due_Date__c = Date.today().addDays(3), compliancequest__SQX_User__c = UserInfo.getUserId());
+        } catch (Exception e) { return; }   // CQ's own rules for making a disposition in this org's test context
+        CqInvestigationWorkspace.OpenList l = CqInvestigationWorkspace.openDispositions(nc.compliancequest__SQX_Investigation__c);
+        System.assertEquals(1, l.items.size());
+        System.assert(l.items[0].mine);
+        FakeEsig f = esig(true);
+        String msg;
+        try {
+            CqInvestigationWorkspace.completeInvestigation(ncId, 'Confirmed', 'Pin worn', JSON.serialize(oneAction()), null, 'right');
+        } catch (AuraHandledException e) { msg = e.getMessage(); }
+        System.assert(msg != null && msg.contains('cannot move to Implement yet'), msg);
+        System.assertEquals(0, f.signed, 'nothing signed while a disposition is open');
+    }
 }

@@ -17,11 +17,10 @@
  * policy asks (CqContainmentSignable keeps it in the NC's activity). The owner reminds and reassigns as for corrections.
  * CQ refuses to close an NC while a containment is open, so close() checks first and the view lists what is still open.
  *
- * Dispositions (Lou, 28 Nov): made in Triage, one per lot, assigned to the dispositioner Triage picks. Finished here too,
- * while the NC is still open (CQ completes a disposition only then): the dispositioner (CQ's Assignee, with CQ.AI NC
- * Disposition) records the decision and quantity and signs, through CQ's own Complete (Activity Code 'complete'), the
- * same as the Disposition workspace (signature on the NC, CQ's Completing Disposition policy). The NC owner reminds and
- * reassigns, but does not record someone else's decision. An open disposition also blocks close, as CQ's own rule does.
+ * Dispositions (Lou, 28 Nov): shown here read only. CQ completes a disposition only before Implement (its rule
+ * Allow_adding_to_NCs_open_or_draft on the lot record), so the Investigation workspace will not complete the investigation
+ * while one is open, and in Implement every disposition is normally done. One still open (an NC from before that check,
+ * or completed through CQ's own screens) is listed with CQ's Reopen Investigation, and holds the close.
  */
 public with sharing class CqImplementWorkspace {
     public static final String VERIFY = 'implementation_verify';
@@ -30,7 +29,6 @@ public with sharing class CqImplementWorkspace {
     static final Set<String> CN_DONE = new Set<String>{ 'Completed', 'Void' };
     static final Set<String> RESOLUTIONS = new Set<String>{ 'Effective', 'Ineffective' };
     static final String NOTIFY_TYPE = 'CQ_Task_Custom_Notification';
-    public static final String DISP_COMPLETE = 'complete';
     static final Set<String> DISP_OPEN = new Set<String>{ 'Draft', 'Open', 'In Approval' };
 
     public class Row {
@@ -76,9 +74,6 @@ public with sharing class CqImplementWorkspace {
         @AuraEnabled public List<Containment> containments = new List<Containment>();
         @AuraEnabled public List<Blocker> openBeforeClose = new List<Blocker>();
         @AuraEnabled public List<Disposition> dispositions = new List<Disposition>();
-        @AuraEnabled public Boolean mayDisposition = false;   // may complete their own dispositions (CQ.AI NC Disposition)
-        @AuraEnabled public Boolean dispApproval = false;     // Triage chose disposition approval: CQ's Disposition tab handles it
-        @AuraEnabled public List<String> dispTypes = CqDispositionWorkspace.DISPOSITION_TYPES;
     }
     public class Result { @AuraEnabled public String message; @AuraEnabled public Boolean signed = false; }
 
@@ -150,8 +145,6 @@ public with sharing class CqImplementWorkspace {
         }
         v.containments = containments(nc.Id, me);
         v.dispositions = dispositions(nc.Id, me);
-        v.mayDisposition = CqAccess.has(CqAccess.DISPOSITION);
-        v.dispApproval = dispApproval(nc.Id);
         v.openBeforeClose = blockers(v);
         v.canNotify = notifyTypeId() != null;
         return v;
@@ -189,7 +182,7 @@ public with sharing class CqImplementWorkspace {
      * The NC's dispositions, Void left out. Read in system mode with the fields the user may not read taken out
      * (CQ's assignee sets do not give every disposition field), so the page never fails over one field; sharing still applies.
      */
-    static List<Disposition> dispositions(Id ncId, Id me) {
+    public static List<Disposition> dispositions(Id ncId, Id me) {
         List<Disposition> out = new List<Disposition>();
         if (!Schema.SObjectType.compliancequest__SQX_Disposition__c.isAccessible()) { return out; }
         List<SObject> recs;
@@ -224,15 +217,6 @@ public with sharing class CqImplementWorkspace {
             out.add(d);
         }
         return out;
-    }
-
-    static Boolean dispApproval(Id ncId) {
-        try {
-            for (compliancequest__SQX_Nonconformance__c n : [SELECT compliancequest__Disposition_Approval__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ncId WITH USER_MODE]) {
-                return n.compliancequest__Disposition_Approval__c == true;
-            }
-        } catch (QueryException e) { /* not readable: treated as no approval; CQ still enforces its own */ }
-        return false;
     }
 
     /** What CQ wants finished before it closes the NC: open containments and dispositions, and any correction still open. */
@@ -290,78 +274,6 @@ public with sharing class CqImplementWorkspace {
             throw new AuraHandledException(c.Name + ' was not completed: CQ kept it ' + now + ', so nothing was saved and no signature was recorded. Complete it in CQ for now.');
         }
         res.message = c.Name + ' completed.';
-        return res;
-    }
-
-    /**
-     * The dispositioner completes their disposition: the decision, how many units, when, and why (Use As Is needs a reason),
-     * signed first when CQ's Completing Disposition policy asks (on the NC, as the Disposition workspace signs). Saved through
-     * CQ's own Complete; if CQ does not complete it, nothing stays. Fewer units than are left leaves a new draft for the rest.
-     */
-    @AuraEnabled
-    public static Result completeDisposition(Id dispositionId, String dispositionType, Decimal quantity, String completedOn,
-                                             String justification, String comment, String password) {
-        CqAccess.require(CqAccess.DISPOSITION);
-        compliancequest__SQX_Disposition__c d = disposition(dispositionId);
-        if (d.compliancequest__SQX_User__c != UserInfo.getUserId() && !CqAccess.isAdmin()) {
-            throw new AuraHandledException('Only ' + (d.compliancequest__SQX_User__r == null ? 'the dispositioner' : d.compliancequest__SQX_User__r.Name) + ' can complete ' + d.Name + '.');
-        }
-        String status = d.compliancequest__Status__c;
-        if (status == 'In Approval') { throw new AuraHandledException(d.Name + ' is waiting for approval. Finish it from CQ\'s Disposition tab once it is approved.'); }
-        if (!DISP_OPEN.contains(status)) { throw new AuraHandledException(d.Name + ' is ' + status + ', so it can no longer be changed here.'); }
-        compliancequest__SQX_Nonconformance__c nc = nc(d.compliancequest__SQX_Nonconformance__c);
-        if (nc.compliancequest__Status__c != 'Open') {
-            throw new AuraHandledException(nc.Name + ' is ' + nc.compliancequest__Status__c + '. CQ completes a disposition only while the NC is open: reopen implementation first.');
-        }
-        if (dispApproval(nc.Id)) { throw new AuraHandledException(nc.Name + ' needs disposition approval, which this page does not do yet. Use CQ\'s Disposition tab.'); }
-        if (String.isBlank(dispositionType) || !CqDispositionWorkspace.DISPOSITION_TYPES.contains(dispositionType)) { throw new AuraHandledException('Choose the decision: Scrap, Rework, Return To Vendor or Use As Is.'); }
-        Decimal left = d.compliancequest__Remaining_Disposition_Quantity__c != null ? d.compliancequest__Remaining_Disposition_Quantity__c : d.compliancequest__Disposition_Quantity__c;
-        if (quantity == null || quantity <= 0) { throw new AuraHandledException('Enter how many units.'); }
-        if (left != null && quantity > left) { throw new AuraHandledException(d.Name + ' has ' + num(left) + ' left to dispose, not ' + num(quantity) + '.'); }
-        if (dispositionType == CqDispositionWorkspace.USE_AS_IS && String.isBlank(justification)) { throw new AuraHandledException('Use As Is needs a justification.'); }
-        Date doneOn;
-        try { doneOn = String.isBlank(completedOn) ? Date.today() : Date.valueOf(completedOn); }
-        catch (Exception e) { throw new AuraHandledException('Enter the date it was completed.'); }
-        if (doneOn > Date.today()) { throw new AuraHandledException('The completion date cannot be in the future.'); }
-
-        Result res = new Result();
-        Savepoint sp = Database.setSavepoint();
-        String lot = d.compliancequest__Lot_Number__c == null ? '' : ' (lot ' + d.compliancequest__Lot_Number__c + ')';
-        CqNcSignable.signing = ('completing ' + d.Name + lot + ': ' + num(quantity) + ' ' + dispositionType).left(1000);
-        try {
-            res.signed = CqEsign.sign(nc.Id, CqDispositionWorkspace.SIGN_ACTION, comment, password, true);
-        } catch (AuraHandledException e) {
-            Database.rollback(sp);
-            throw e;
-        }
-        try {
-            compliancequest__SQX_Disposition__c up = new compliancequest__SQX_Disposition__c(Id = d.Id,
-                compliancequest__Disposition_Type__c = dispositionType, compliancequest__Actual_Quantity_Disposed__c = quantity,
-                compliancequest__Disposition_Justification__c = String.isBlank(justification) ? null : justification.trim().left(32768),
-                compliancequest__Completed_On__c = doneOn, compliancequest__Completed_By__c = UserInfo.getName().left(80),
-                compliancequest__Activity_Code__c = DISP_COMPLETE);
-            // fewer units than the draft was made for: the draft becomes this part, the rest gets a new draft below
-            if (d.compliancequest__Disposition_Quantity__c != quantity) { up.compliancequest__Disposition_Quantity__c = quantity; }
-            update as user up;
-        } catch (DmlException e) {
-            Database.rollback(sp);
-            throw new AuraHandledException(d.Name + ' was not completed: ' + e.getDmlMessage(0));
-        } catch (SecurityException e) {
-            Database.rollback(sp);
-            throw new AuraHandledException(d.Name + ' was not completed: ' + CqSave.DENIED);
-        }
-        String now = disposition(d.Id).compliancequest__Status__c;
-        if (now != 'Complete') {
-            Database.rollback(sp);
-            throw new AuraHandledException(d.Name + ' was not completed: CQ kept it ' + now + ', so nothing was saved and no signature was recorded. Complete it from CQ\'s Disposition tab for now.');
-        }
-        res.message = d.Name + ' completed: ' + num(quantity) + ' ' + dispositionType + '.';
-        if (left != null && quantity < left) {
-            try {
-                List<String> rest = CqTriageNext.createDraftDispositions(nc.Id, d.compliancequest__Due_Date__c == null ? Date.today().addDays(CqTriageNext.DISPOSITION_DAYS) : d.compliancequest__Due_Date__c, UserInfo.getUserId());
-                if (!rest.isEmpty()) { res.message += ' The ' + num(left - quantity) + ' left ' + (left - quantity == 1 ? 'is' : 'are') + ' in a new disposition.'; }
-            } catch (Exception e) { /* completed; a missing draft for the rest is not worth failing over */ }
-        }
         return res;
     }
 
@@ -433,7 +345,7 @@ public with sharing class CqImplementWorkspace {
         for (Disposition x : dispositions(nc.Id, UserInfo.getUserId())) { if (x.open) { open.add(x.name); } }
         if (!open.isEmpty()) {
             throw new AuraHandledException(nc.Name + ' cannot close yet: ' + String.join(open, ', ') + (open.size() == 1 ? ' is' : ' are')
-                + ' still open. CQ completes a disposition only while the NC is open, so reopen implementation to finish it.');
+                + ' still open. CQ completes a disposition only before Implement, so reopen the investigation to finish it.');
         }
         if (!RESOLUTIONS.contains(resolution)) { throw new AuraHandledException('Pick Effective or Ineffective.'); }
         if (String.isBlank(summary)) { throw new AuraHandledException('Write the closing summary.'); }

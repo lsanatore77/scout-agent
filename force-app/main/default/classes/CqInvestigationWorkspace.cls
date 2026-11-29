@@ -17,6 +17,11 @@
  * CQ starts its approval on the response instead.
  * Before any of that, the investigator signs on the NC when CQ's policy asks (Nonconformance, Submitting Investigation:
  * CqEsign, logged in NC Record Activity by CqNcSignable). With no policy there is nothing to sign.
+ *
+ * Dispositions first (Lou, 28 Nov): CQ completes a disposition only while the NC is in Disposition / Investigate (its rule
+ * Allow_adding_to_NCs_open_or_draft on the lot record refuses it from Implement on), and completing the investigation
+ * moves the NC to Implement. So completeInvestigation() refuses while any disposition on the NC is open, and
+ * openDispositions() gives the Conclusion step the list to show (who has each one), with Send Reminder for the NC owner.
  */
 public with sharing class CqInvestigationWorkspace {
     public static final String INITIATE = 'initiate';
@@ -251,10 +256,11 @@ public with sharing class CqInvestigationWorkspace {
         if (String.isBlank(conclusion)) { throw new AuraHandledException('Choose a conclusion.'); }
         if (String.isBlank(summary)) { throw new AuraHandledException('Write the investigation summary.'); }
         compliancequest__SQX_Investigation__c inv = [
-            SELECT Id, compliancequest__Status__c, compliancequest__SQX_Nonconformance__c,
+            SELECT Id, compliancequest__Status__c, compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Nonconformance__r.Name,
                    compliancequest__SQX_Nonconformance__r.compliancequest__Investigation_Approval__c
             FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH USER_MODE];
         if (inv.compliancequest__SQX_Nonconformance__c == null) { throw new AuraHandledException('This investigation is not on a nonconformance.'); }
+        refuseWhileDispositionsOpen(inv.compliancequest__SQX_Nonconformance__c, inv.compliancequest__SQX_Nonconformance__r.Name);
 
         Result res = new Result();
         res.needsApproval = inv.compliancequest__SQX_Nonconformance__r.compliancequest__Investigation_Approval__c == true;
@@ -300,6 +306,60 @@ public with sharing class CqInvestigationWorkspace {
             throw new AuraHandledException('The investigation was not submitted: ' + CqSave.DENIED);
         }
         return res;
+    }
+
+    /** An open disposition on the NC, as the Conclusion step lists it. */
+    public class OpenDisposition {
+        @AuraEnabled public Id id; @AuraEnabled public String name; @AuraEnabled public String lot; @AuraEnabled public Decimal qty;
+        @AuraEnabled public String status; @AuraEnabled public Date due; @AuraEnabled public Id assigneeId; @AuraEnabled public String assignee;
+        @AuraEnabled public Boolean mine = false;
+    }
+    public class OpenList {
+        @AuraEnabled public String ncName;
+        @AuraEnabled public List<OpenDisposition> items = new List<OpenDisposition>();
+        @AuraEnabled public Boolean canRemind = false;   // the NC owner with CQ.AI NC Implement, and CQ's notification type exists
+    }
+
+    /** The NC's dispositions that are still open: the investigation cannot be completed until they are done. */
+    @AuraEnabled
+    public static OpenList openDispositions(Id recordId) {
+        Id invId = investigationFor(recordId);
+        compliancequest__SQX_Investigation__c inv = [SELECT compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Nonconformance__r.Name,
+                compliancequest__SQX_Nonconformance__r.OwnerId FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH USER_MODE];
+        OpenList out = new OpenList();
+        Id ncId = inv.compliancequest__SQX_Nonconformance__c;
+        if (ncId == null) { return out; }
+        out.ncName = inv.compliancequest__SQX_Nonconformance__r.Name;
+        Id me = UserInfo.getUserId();
+        for (CqImplementWorkspace.Disposition d : CqImplementWorkspace.dispositions(ncId, me)) {
+            if (!d.open) { continue; }
+            OpenDisposition o = new OpenDisposition();
+            o.id = d.id; o.name = d.name; o.lot = d.lot; o.qty = d.left != null ? d.left : d.qty; o.status = d.status; o.due = d.due;
+            o.assigneeId = d.assigneeId; o.assignee = d.assignee; o.mine = d.mine;
+            out.items.add(o);
+        }
+        out.canRemind = (inv.compliancequest__SQX_Nonconformance__r.OwnerId == me || CqAccess.isAdmin()) && CqAccess.has(CqAccess.IMPLEMENT);
+        return out;
+    }
+
+    /** The NC owner nudges a dispositioner from the Conclusion step: the same reminder as on the Implement page. */
+    @AuraEnabled
+    public static String remindDisposition(Id dispositionId) {
+        return CqImplementWorkspace.sendReminder(dispositionId).message;
+    }
+
+    /** Refuses while a disposition on the NC is open: CQ could not complete it once the NC moves to Implement. */
+    static void refuseWhileDispositionsOpen(Id ncId, String ncName) {
+        List<String> open = new List<String>();
+        for (CqImplementWorkspace.Disposition d : CqImplementWorkspace.dispositions(ncId, UserInfo.getUserId())) {
+            if (d.open) { open.add((d.lot == null ? d.name : 'lot ' + d.lot) + (d.assignee == null ? '' : ' (' + d.assignee + ')')); }
+        }
+        if (open.isEmpty()) { return; }
+        String m = ncName + ' cannot move to Implement yet: the disposition' + (open.size() == 1 ? ' for ' : 's for ') + String.join(open, ', ')
+            + (open.size() == 1 ? ' is' : ' are') + ' still open. CQ completes a disposition only before Implement, so finish it first.';
+        AuraHandledException e = new AuraHandledException(m);
+        e.setMessage(m);
+        throw e;
     }
 
     /** What the investigator's signature covers, as recorded with it: the conclusion, the root causes and the actions. */

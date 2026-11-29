@@ -1,0 +1,12 @@
+@import 'c/cqStyles';
+
+/* The open dispositions box on the Investigation workspace's Conclusion step (Lou 28 Nov). Page-local while cqStyles is on hold. */
+:host { display: block; }
+.hold { display: flex; flex-direction: column; gap: 8px; }
+.hold .sm { font-size: var(--cq-fs-micro); }
+.hold .ok { color: var(--cq-pos-fg); }
+.tbl { background: var(--cq-bg); color: var(--cq-ink); margin: 0; }
+.lnk { display: block; }
+.sub { display: block; font-size: var(--cq-fs-micro); color: var(--cq-muted); }
+.sub.crit { color: var(--cq-crit-fg); font-weight: 600; }
+td.acts { white-space: nowrap; text-align: right; }

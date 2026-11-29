@@ -8,19 +8,18 @@ import reassignAction from '@salesforce/apex/CqImplementWorkspace.reassign';
 import remindAction from '@salesforce/apex/CqImplementWorkspace.sendReminder';
 import closeAction from '@salesforce/apex/CqImplementWorkspace.close';
 import containAction from '@salesforce/apex/CqImplementWorkspace.completeContainment';
-import dispAction from '@salesforce/apex/CqImplementWorkspace.completeDisposition';
 
 const OBJ = 'compliancequest__SQX_Action__c';
 const CN_OBJ = 'compliancequest__SQX_Containment__c';
 const REOPEN = 'compliancequest__SQX_Action__c.cqext__cqui_Reopen';   // CQ's own Reopen: Send Back
 const NC_OBJ = 'compliancequest__SQX_Nonconformance__c';
 const NC_REOPEN_IMPL = 'compliancequest__SQX_Nonconformance__c.cqext__cqui_Reopenimplementation';
+const NC_REOPEN_INV = 'compliancequest__SQX_Nonconformance__c.cqext__cqui_Reopeninvestigation';
 const NC_ESCALATE = 'compliancequest__SQX_Nonconformance__c.cqext__cqui_Escalatecapa';
 const ASK = 'Which corrections are late?,What was done on each correction?,What happens when all corrections are done?';
 const DAY = 86400000;
 const SEAT_ACTIONS = {
     containment: { action: 'containment_complete', label: 'Complete Containment', doing: 'Completing', signing: 'completing the containment' },
-    disposition: { action: 'completedisposition', label: 'Complete Disposition', doing: 'Completing', signing: 'completing the disposition' },
     complete: { action: 'implementation_complete', label: 'Complete Correction', doing: 'Completing', signing: 'completing the correction' },
     skip: { action: 'implementation_skip', label: 'Skip Correction', doing: 'Skipping', signing: 'skipping the correction' },
     verify: { action: 'implementation_verify', label: 'Verify Correction', doing: 'Verifying', signing: 'verifying the correction' }
@@ -49,9 +48,6 @@ export default class CqImplementWorkspace extends LightningElement {
     completedOn;
     skipReason = '';
     howChecked = '';
-    dispType;          // the dispositioner's decision: one of CQ's Disposition Types
-    dispQty;
-    dispWhy = '';
     reassignTo;
     files = [];
     busy = false;
@@ -131,7 +127,7 @@ export default class CqImplementWorkspace extends LightningElement {
     get corrCls() { return this.hasContainments || this.hasDispositions ? 'divided' : ''; }
     get dispCls() { return this.hasContainments ? 'divided' : ''; }
 
-    // ---- the disposition table: made in Triage (one per lot), the dispositioner finishes it here while the NC is open
+    // ---- the disposition table, read only: CQ completes a disposition only before Implement, so here they are normally all done
     get dRows() {
         const v = this.v;
         return (v.dispositions || []).map((d) => {
@@ -146,16 +142,13 @@ export default class CqImplementWorkspace extends LightningElement {
                 ...d, key: d.id, href: '/lightning/r/' + d.id + '/view', dueText: this.dateText(d.due), dueSub, dueSubCls: late ? 'sub crit' : 'sub',
                 statusText, statusCls, lotText: d.lot ? 'Lot ' + d.lot : d.name, qtyText: this.num(qty) || '—',
                 decision: d.type || (d.open ? 'Not decided yet' : '—'), decisionCls: d.type ? '' : 'cq-muted',
-                assigneeText: d.mine ? (d.assignee || '—') + ' (you)' : d.assignee || '—',
-                showComplete: d.open && d.status !== 'In Approval' && d.mine && v.mayDisposition && !v.dispApproval && !v.closed,
-                showRemind: d.open && !d.mine && v.isOwner && v.mayImplement && v.canNotify && !!d.assigneeId,
-                showReassign: d.open && v.isOwner && v.mayImplement,
-                noAccess: d.open && d.mine && !v.mayDisposition
+                dispositioner: d.assignee || '—'
             };
         });
     }
-    get dispNoAccess() { return this.dRows.some((d) => d.noAccess); }
-    get dispApprovalNote() { return this.v.dispApproval && this.dRows.some((d) => d.open); }
+    /** One still open (an NC from before the Conclusion check, or completed in CQ's own screens): only Reopen Investigation helps. */
+    get dispOpen() { return (this.v.dispositions || []).some((d) => d.open) && !this.v.closed; }
+    get canReopenInv() { return this.v.isOwner; }
 
     // ---- the containment table
     get cnRows() {
@@ -231,16 +224,11 @@ export default class CqImplementWorkspace extends LightningElement {
     openModal(id, kind) {
         this.modalId = id; this.modalKind = kind; this.modalError = undefined; this.error = undefined; this.note = undefined;
         this.whatWasDone = ''; this.skipReason = ''; this.howChecked = ''; this.reassignTo = undefined; this.files = [];
-        const d = (this.v.dispositions || []).find((x) => x.id === id);
-        this.dispType = d && d.type ? d.type : undefined;
-        this.dispQty = d ? (d.left !== null && d.left !== undefined ? d.left : d.qty) : undefined;
-        this.dispWhy = d && d.justification ? d.justification : '';
         this.completedOn = this.todayIso();
         this._seatActions = undefined;
     }
     closeModal() { this.modalId = undefined; this.modalKind = undefined; this.modalError = undefined; }
     handleOpenContain(event) { this.openModal(event.currentTarget.dataset.id, 'containment'); }
-    handleOpenDisp(event) { this.openModal(event.currentTarget.dataset.id, 'disposition'); }
     handleOpenComplete(event) { this.openModal(event.currentTarget.dataset.id, 'complete'); }
     handleOpenVerify(event) { this.openModal(event.currentTarget.dataset.id, 'verify'); }
     handleOpenReassign(event) { this.openModal(event.currentTarget.dataset.id, 'reassign'); }
@@ -249,52 +237,24 @@ export default class CqImplementWorkspace extends LightningElement {
     get showModal() { return !!this.modalKind; }
     get modalRow() { return (this.v.rows || []).find((r) => r.id === this.modalId); }
     get modalCn() { return (this.v.containments || []).find((k) => k.id === this.modalId); }
-    get modalDisp() { return (this.v.dispositions || []).find((d) => d.id === this.modalId); }
-    get modalItem() { return this.modalCn || this.modalDisp || this.modalRow || {}; }
+    get modalItem() { return this.modalCn || this.modalRow || {}; }
     get modalTitle() {
         const it = this.modalItem;
         const k = this.modalKind;
-        if (k === 'disposition') { return 'Complete ' + (it.name || 'Disposition'); }
         const verb = k === 'containment' ? 'Complete Containment' : k === 'complete' ? 'Complete Correction' : k === 'skip' ? 'Skip Correction'
             : k === 'verify' ? 'Verify Correction' : 'Reassign';
         return verb + ' ' + (it.name || '');
     }
     get modalSub() {
         const it = this.modalItem;
-        const lead = this.isDispModal ? [it.partLot || (it.lot ? 'Lot ' + it.lot : null), this.num(this.dispLeft) ? this.num(this.dispLeft) + ' units' : null] : [it.title];
-        return [...lead, this.v.ncName, it.due ? 'Due ' + this.dateText(it.due) : null].filter((x) => x).join(' · ');
+        return [it.title, this.v.ncName, it.due ? 'Due ' + this.dateText(it.due) : null].filter((x) => x).join(' · ');
     }
     get isContainModal() { return this.modalKind === 'containment'; }
-    get isDispModal() { return this.modalKind === 'disposition'; }
     get isWorkModal() { return this.modalKind === 'complete' || this.modalKind === 'skip'; }
     get isVerifyModal() { return this.modalKind === 'verify'; }
     get isReassignModal() { return this.modalKind === 'reassign'; }
     get hasSeat() { return !!SEAT_ACTIONS[this.modalKind]; }
-    get seatPolicyKey() { return this.isContainModal ? CN_OBJ : this.isDispModal ? NC_OBJ : OBJ; }
-    // a disposition is signed on the NC, under CQ's Completing Disposition policy, as the Disposition workspace signs
-    get seatRecordId() { return this.isDispModal ? this.recordId : this.modalId; }
-
-    // ---- complete a disposition: the decision, how many, when, and why
-    get dispLeft() { const d = this.modalDisp; return d ? (d.left !== null && d.left !== undefined ? d.left : d.qty) : null; }
-    get dispTypeOpts() {
-        return (this.v.dispTypes || []).map((t) => ({ key: t, label: t, cls: 'cq-chip', pressed: String(this.dispType === t) }));
-    }
-    handleDispType(event) { this.dispType = event.currentTarget.dataset.key; }
-    handleDispQty(event) { this.dispQty = event.target.value; }
-    handleDispWhy(event) { this.dispWhy = event.target.value; }
-    get dispQtyHint() { const l = this.dispLeft; return l === null || l === undefined ? '' : 'Of ' + this.num(l) + ' left. Fewer leaves a new disposition for the rest.'; }
-    get dispWhyReq() { return this.dispType === 'Use As Is'; }
-    get dispBlocker() {
-        if (!this.dispType) { return 'Choose the decision'; }
-        const q = Number(this.dispQty);
-        if (!this.dispQty || !(q > 0)) { return 'Enter how many units'; }
-        const l = this.dispLeft;
-        if (l !== null && l !== undefined && q > Number(l)) { return 'Only ' + this.num(l) + ' are left'; }
-        if (this.dispType === 'Use As Is' && !this.dispWhy.trim()) { return 'Use As Is needs a justification'; }
-        if (!this.completedOn) { return 'Enter the completion date'; }
-        if (this.completedOn > this.todayIso()) { return 'The completion date cannot be in the future'; }
-        return null;
-    }
+    get seatPolicyKey() { return this.isContainModal ? CN_OBJ : OBJ; }
     get seatName() { return this.isVerifyModal ? 'Verified By' : 'Completed By'; }
 
     // ---- complete or skip (a correction), complete (a containment)
@@ -331,7 +291,7 @@ export default class CqImplementWorkspace extends LightningElement {
     get modalDoneOn() { const r = this.modalItem; return r.completedOn ? this.dateText(r.completedOn) + (r.completedBy ? ' by ' + r.completedBy : '') : '—'; }
 
     // ---- the pop-up's signature (c-cq-sign-seat popup)
-    get modalBlocker() { return this.isVerifyModal ? this.verifyBlocker : this.isDispModal ? this.dispBlocker : this.workBlocker; }
+    get modalBlocker() { return this.isVerifyModal ? this.verifyBlocker : this.workBlocker; }
     get cantSign() { return this.busy || !!this.modalBlocker; }
     get seatActions() {
         const key = this.modalKind;
@@ -344,13 +304,11 @@ export default class CqImplementWorkspace extends LightningElement {
     }
     get signFor() {
         const it = this.modalItem;
-        if (this.isDispModal) { return it.name ? 'Signs for: ' + it.name + (this.dispType && this.dispQty ? ', ' + this.num(this.dispQty) + ' ' + this.dispType : '') : ''; }
         return it.name ? 'Signs for: ' + it.name + ', ' + (it.title || '') : '';
     }
     get seatMeaning() {
         const k = this.modalKind;
-        return k === 'disposition' ? 'confirm the units were dispositioned as recorded'
-            : k === 'containment' ? 'confirm the containment was done as described'
+        return k === 'containment' ? 'confirm the containment was done as described'
             : k === 'skip' ? 'confirm this correction is no longer needed, for the reason given'
             : k === 'verify' ? 'confirm the correction was done and works' : 'confirm the correction was done as described';
     }
@@ -363,10 +321,6 @@ export default class CqImplementWorkspace extends LightningElement {
         await this.run(async () => {
             if (k === 'containment') {
                 return (await containAction({ ...args, containmentId: it.id, whatWasContained: this.whatWasDone.trim(), completedOn: this.completedOn })).message;
-            }
-            if (k === 'disposition') {
-                return (await dispAction({ ...args, dispositionId: it.id, dispositionType: this.dispType, quantity: Number(this.dispQty),
-                    completedOn: this.completedOn, justification: this.dispWhy.trim() || null })).message;
             }
             if (k === 'verify') { return (await verifyAction({ ...args, actionId: it.id, verifiedComment: this.howChecked.trim() })).message; }
             if (k === 'skip') { await skipAction({ ...args, actionId: it.id, reason: this.skipReason.trim() }); return it.name + ' skipped.'; }
@@ -417,7 +371,7 @@ export default class CqImplementWorkspace extends LightningElement {
             return { ...b, key: b.id, href: '/lightning/r/' + b.id + '/view', canDo: !!(cn && cn.mine && this.v.mayComplete), statusText: b.status || 'Draft' };
         });
     }
-    // CQ completes a disposition only while the NC is open: in Verification the way back is Reopen Implementation
+    // CQ completes a disposition only before Implement: the way back is CQ's Reopen Investigation
     get hasDispBlocker() { return this.blockers.some((b) => b.kind === 'Disposition'); }
     get hasBlockers() { return this.blockers.length > 0; }
     get blockerHead() {
@@ -454,6 +408,7 @@ export default class CqImplementWorkspace extends LightningElement {
         window.open('/lightning/action/quick/' + action + '?objectApiName=' + NC_OBJ + '&context=RECORD_DETAIL&recordId=' + this.recordId + '&backgroundContext=' + back, '_blank');
     }
     handleReopenImpl() { this.quick(NC_REOPEN_IMPL); }
+    handleReopenInv() { this.quick(NC_REOPEN_INV); }
     handleEscalate() { this.quick(NC_ESCALATE); }
     get hasCapa() { return !!this.v.capaId; }
     get capaHref() { return '/lightning/r/' + this.v.capaId + '/view'; }
