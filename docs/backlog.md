@@ -323,3 +323,9 @@ QMS connectors). Early version, aimed at manufacturers. Later: compare its full 
   - Assignee in the headers: Triage (the person triaging, or the queue), Disposition (the open dispositions' assignees), Investigation (the investigation owner), Implement (open correction and containment assignees; the closer in Verification).
   - Investigation Conclusion: the open-dispositions box; Complete waits until the dispositions are done.
 - **Open (Lou):** in Implement, list every open assignee, or only the next one due?
+- **Found testing 29 Nov (Lou, as Test Chicago), to come back to:**
+  - Report a Nonconformance, Possible Duplicate is weak: "Balloon deflated on lot L26-0929" matched NC-000073 (marker band offset) on the lot alone. Proposed: duplicate only when the lot matches and the problem is similar; the same lot alone shows as "Same lot" information.
+  - Assigned to You also counts items on NCs the person owns (they are in My Records too) and containments on NCs still in Draft or Triage. Decide whether to hide either.
+  - A Draft disposition left on an NC past Disposition / Investigate (NC-000197, "Scrap") stays in Needs You and Assigned to You, though CQ no longer completes it.
+  - The owner of an NC in Verification who can close it gets no Ready to Close line in Needs You (only a named closer does).
+
