@@ -1,5 +1,5 @@
 <template>
-    <div class="kard">
+    <div class={kardCls} aria-disabled={off}>
         <div>
             <div class="cq-dcard-name">Field Action Review</div>
             <div class="cq-dcard-state">{statusText}<template if:true={hasReview}> &middot; <button class="cq-link" data-id={fa.reviewId} onclick={handleOpen}>{fa.reviewName}</button></template><template if:true={canDetail}> &middot; <button class="cq-link" onclick={handleDetails}>Details</button></template></div>

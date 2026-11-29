@@ -366,6 +366,7 @@ QMS connectors). Early version, aimed at manufacturers. Later: compare its full 
 - Built as: Where_Is_It__c (picklist) on CQ's Impacted Product, offered from Lot Stock / Lot Shipment records when they know; Possibly_Related__c (Ids) on the NC, shown on the other NC too (a custom object could not be created through the Tooling API). Both written in system mode after an edit-access check, so no field permission is needed.
 - Risk: reviewed with Lou 29 Nov and left as is (arrows kept).
 - Field Action Review on Next Steps: a triager without Field Actions access got "sObject type 'Field_Action_Review__c' is not supported" on Not Needed (Test Chicago, 29 Nov). Fixed: the review record is read and written in system mode after the NC is saved as the user.
+- Field Action Review card turned off for now (Lou, 29 Nov): greyed out, nothing clickable, for everyone. Turn it back on with Setup > Custom Settings > Field Action Settings > Field Action Review in Triage (org default). The server refuses a choice while it is off.
 
 ## Unit tracking (design note, Lou 29 Nov; not planned yet)
 CQ dispositions by lot and quantity; the NC, its lot lines and dispositions have no serial number field. Today nothing traces a disposition to individual units or to inventory. If we go further, in layers:

@@ -23,6 +23,12 @@ public with sharing class CqTriageController {
         // the Field Action Review that Send for Review created, and where it has got to
         @AuraEnabled public Id reviewId; @AuraEnabled public String reviewName; @AuraEnabled public String reviewStatus;
         @AuraEnabled public String reviewOutcome; @AuraEnabled public Id faId; @AuraEnabled public String faName;
+        /** Off (the default, Lou 29 Nov): the card is greyed out until Field Action Settings > Field Action Review in Triage is on. */
+        @AuraEnabled public Boolean enabled = false;
+    }
+    public static Boolean reviewOn() {
+        Field_Action_Settings__c s = Field_Action_Settings__c.getOrgDefaults();
+        return s != null && s.NC_Field_Action_Review_On__c == true;
     }
     public class Glance {
         @AuraEnabled public String name; @AuraEnabled public String title; @AuraEnabled public String description;
@@ -133,6 +139,7 @@ public with sharing class CqTriageController {
 
         // Field Action Review
         FieldAction fa = new FieldAction();
+        fa.enabled = reviewOn();
         fa.status = nc.Field_Action_Review__c; fa.reason = nc.Field_Action_Review_Reason__c;
         fa.setBy = nc.Field_Action_Review_By__r?.Name; fa.setOn = nc.Field_Action_Review_On__c;
         if (!lotComplaints.isEmpty()) {
@@ -171,6 +178,7 @@ public with sharing class CqTriageController {
     public static FieldAction setFieldAction(Id recordId, String decision, String reason) {
         if (decision != null && decision != 'Not Needed' && decision != 'Sent for Review') { throw new AuraHandledException('Unknown decision: ' + decision); }
         if (decision == 'Sent for Review' && String.isBlank(reason)) { throw new AuraHandledException('A reason is required to send for review.'); }
+        if (!reviewOn()) { throw new AuraHandledException('Field Action Review is turned off in triage.'); }
         compliancequest__SQX_Nonconformance__c nc = new compliancequest__SQX_Nonconformance__c(Id = recordId);
         nc.Field_Action_Review__c = decision;
         nc.Field_Action_Review_Reason__c = decision == 'Sent for Review' ? reason : null;

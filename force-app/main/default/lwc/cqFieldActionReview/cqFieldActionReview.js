@@ -8,6 +8,8 @@ import setFieldAction from '@salesforce/apex/CqTriageController.setFieldAction';
  * One card, built like the other Next Steps decisions: name and state, the suggestion, then the two choices as chips.
  * The card never grows: who set it and why sit behind Details. Send for Review asks for the reason in a popup, and
  * shows as chosen while that popup is open. Once the review has been decided the choice can no longer change.
+ * Turned off by default (Lou, 29 Nov): greyed out, nothing clickable, until Field Action Settings > Field Action Review in
+ * Triage is on.
  */
 export default class CqFieldActionReview extends NavigationMixin(LightningElement) {
     @api recordId;
@@ -32,7 +34,7 @@ export default class CqFieldActionReview extends NavigationMixin(LightningElemen
     // a review can exist without a decision on the NC (opened from the review side): show it, don't ask again
     get reviewOnly() { return !!this.fa && !this.status && !!this.fa.reviewId; }
     get isOpen() { return !!this.fa && !this.status && !this.reviewOnly && !this.asking; }
-    get statusText() { return this.asking ? 'Sending for review' : this.status || (this.reviewOnly ? 'Review opened' : 'Not set'); }
+    get statusText() { if (this.off) { return 'Turned off'; } return this.asking ? 'Sending for review' : this.status || (this.reviewOnly ? 'Review opened' : 'Not set'); }
     get cannotSend() { return this.busy || !this.reason.trim(); }
     get doneNote() {
         if (!this.isDone) { return ''; }
@@ -42,7 +44,7 @@ export default class CqFieldActionReview extends NavigationMixin(LightningElemen
             : 'Set to Not Needed' + who + '.';
     }
     // the Field Action Review created by Send for Review
-    get hasReview() { return ((this.isDone && this.isSent) || this.reviewOnly) && !this.asking && !!this.fa.reviewId; }
+    get hasReview() { return !this.off && ((this.isDone && this.isSent) || this.reviewOnly) && !this.asking && !!this.fa.reviewId; }
     get reviewLine() {
         const f = this.fa;
         return f.reviewStatus === 'Decided' ? 'Decided: ' + (f.reviewOutcome || '') : f.reviewStatus;
@@ -50,7 +52,10 @@ export default class CqFieldActionReview extends NavigationMixin(LightningElemen
     get hasFa() { return this.hasReview && !!this.fa.faId; }
     get decided() { return !!this.fa && (this.fa.reviewStatus === 'Decided' || (this.fa.reviewStatus === 'Withdrawn' && !!this.fa.reviewOutcome)); }
     /** The choice is fixed once the review is decided, or when a review was opened from the review side. */
-    get locked() { return this.busy || !this.fa || this.reviewOnly || (this.isSent && this.decided); }
+    get locked() { return this.busy || !this.fa || this.off || this.reviewOnly || (this.isSent && this.decided); }
+    /** Turned off (Lou, 29 Nov): the whole card is greyed and nothing on it can be clicked, until Field Action Settings turns it on. */
+    get off() { return !!this.fa && this.fa.enabled !== true; }
+    get kardCls() { return 'kard' + (this.off ? ' off' : ''); }
     get opts() {
         const sug = this.fa && this.fa.suggestion;
         return [['Not Needed', 'Not Needed', 'Not Needed'], ['Sent for Review', 'Send for Review', 'Send for Review']].map(([id, label, sugName]) => ({
@@ -61,7 +66,7 @@ export default class CqFieldActionReview extends NavigationMixin(LightningElemen
         }));
     }
     get rowError() { return !!this.error && !this.asking; }
-    get canDetail() { return this.isDone; }
+    get canDetail() { return this.isDone && !this.off; }
     get details() {
         const f = this.fa || {};
         const rows = [{ k: 'Decision', v: this.status }];

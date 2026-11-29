@@ -7,3 +7,5 @@
 .cq-msg.err { margin-top: 8px; }
 .cq-chip:disabled { opacity: 0.6; }
 .drowk { display: flex; gap: 12px; }
+/* turned off (Lou, 29 Nov): the whole card greyed, nothing on it can be clicked */
+.kard.off { opacity: .5; pointer-events: none; user-select: none; background: var(--cq-surface); }
