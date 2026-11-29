@@ -12,6 +12,9 @@ import updateContainment from '@salesforce/apex/CqTriageImpact.updateContainment
 import removeContainment from '@salesforce/apex/CqTriageImpact.removeContainment';
 import setWhere from '@salesforce/apex/CqTriageImpact.setWhere';
 import markRelated from '@salesforce/apex/CqTriageImpact.markRelated';
+import getUnits from '@salesforce/apex/CqNcUnits.getUnits';
+import saveUnits from '@salesforce/apex/CqNcUnits.saveUnits';
+import findSerial from '@salesforce/apex/CqNcUnits.findSerial';
 import getRisk from '@salesforce/apex/CqTriageRisk.getRisk';
 import notSameProblem from '@salesforce/apex/CqTriageRepeat.notSame';
 import restoreRepeat from '@salesforce/apex/CqTriageRepeat.restore';
@@ -83,6 +86,7 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     cn = null;          // the containment pop-up while it is open: { editId, lotId, lotName, place, title, desc, due, assignee, saving, error }
     relBusy = false;    // a Possibly Related mark being saved
     relError;
+    un = null;          // the units pop-up (board 15) while it is open: { impactedId, lot, data, picked, manual, filter, ask, notice, jump, loading, saving, error }
     added = [];         // containments added in this triage: { key, name, title, due }
     showGlance = false; // Triage at a Glance pop-up (in the page)
     rk;
@@ -269,6 +273,16 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
             const el = this.template.querySelector('.modal input.date');
             if (el) { el.focus(); this.dlgFocus = false; }
         }
+        // the units pop-up (board 15): the scan box is ready as it opens; the reason box when a serial is not in the ERP
+        if (this.un && this.un.data && this.un.focus) {
+            const el = this.template.querySelector('input.scanbox');
+            if (el) { el.focus(); this.un.focus = false; }
+        }
+        const ask = this.un && this.un.ask ? this.un.ask.serial : null;
+        if (ask && ask !== this._askFor) {
+            const el = this.template.querySelector('input.reasonbox');
+            if (el) { el.focus(); this._askFor = ask; }
+        } else if (!ask) { this._askFor = null; }
         const now = this.done ? 'Triage complete' : this.showGlance ? GLANCE : STEPS[this.step] || '';
         if (now !== this._toldStep) {
             this._toldStep = now;
@@ -370,7 +384,7 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     // ---- step rail (same pattern as the PHR workspace): a step ticks only when it has a valid answer
     get valid() {
         const v = [
-            !!this.imp && !this.pendingLot,
+            !!this.imp && !this.pendingLot && !this.unpickedLot,
             !!this.seen[1 + this.off],
             this.done
         ];
@@ -452,11 +466,19 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
             const cns = [...own, ...every];
             const place = l.whereIs || '';
             const places = [{ value: '', label: 'Choose…', selected: !place }].concat((this.imp.whereOptions || []).map((o) => ({ value: o, label: o, selected: o === place })));
+            const n = l.units || 0;
+            const fromErp = l.serialized && l.whereFrom === 'ERP';
             return { ...l, key, i, part: l.part || '—',
                 qtyText: l.qty == null ? '' : String(l.qty), cns, hasCn: cns.length > 0,
-                canAddCn: !l.pending && this.lotsEditable, needQty: l.pending, qtyOff: !this.lotsEditable || this.lotBusy,
+                canAddCn: !l.pending && this.lotsEditable, needQty: l.pending && !l.serialized, qtyOff: !this.lotsEditable || this.lotBusy,
+                plainQty: !l.serialized,
+                unitsText: n ? n + (n === 1 ? ' unit' : ' units') : (this.lotsEditable ? 'Pick Units' : 'No units'),
+                unitsOf: n && l.lotUnits ? 'of ' + l.lotUnits : '',
+                unitsTip: 'Scan, type or pick the serial numbers of the units with the problem',
+                unitsOff: !this.lotsEditable && !n,
+                whereErp: fromErp, whereText: fromErp ? l.whereIs : '', whereSplitTip: l.whereSplit || 'Where the ERP says the picked units are',
                 places, whereOff: l.pending || !this.lotsEditable || this.lotBusy,
-                whereTip: l.pending ? 'Save the quantity first' : 'Where the lot is now: it decides the containment CQ.AI suggests',
+                whereTip: l.pending ? (l.serialized ? 'Pick the units first' : 'Save the quantity first') : 'Where the lot is now: it decides the containment CQ.AI suggests',
                 showRemove: l.canRemove && this.lotsEditable };
         });
     }
@@ -472,7 +494,8 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     }
     get impactSub() {
         if (!this.imp) { return 'Not checked'; }
-        if (this.pendingLot) { return 'Lot ' + this.pendingLot.lot + ' needs a quantity'; }
+        if (this.pendingLot) { return 'Lot ' + this.pendingLot.lot + (this.pendingLot.serialized ? ' needs its units' : ' needs a quantity'); }
+        if (this.unpickedLot) { return 'Lot ' + this.unpickedLot.lot + ' needs its units'; }
         const n = this.storedLots.length, c = this.cnCount;
         if (!n) { return c ? c + (c === 1 ? ' containment' : ' containments') : 'No lot'; }
         return n + (n === 1 ? ' lot' : ' lots') + (c ? ' · ' + c + (c === 1 ? ' containment' : ' containments') : '');
@@ -522,6 +545,189 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
         if (ok) { this.newLot = null; }
     }
     handleNewLotKey(event) { if (event.key === 'Enter') { this.handleNewLotSave(); } else if (event.key === 'Escape') { this.newLot = null; } }
+    // ---- Units (board 15): a lot of a serialized part is scoped by serial number, picked from the ERP's units of the lot
+    /** A stored lot of a serialized part with no units picked yet: triage can't complete until it has them. */
+    get unpickedLot() { return this.imp ? (this.imp.lots || []).find((l) => l.serialized && !l.pending && !l.units) : null; }
+    /** The column says Units when every lot on the NC is scoped by serial number (board 15). */
+    get qtyHead() { const l = this.imp ? this.imp.lots || [] : []; return l.length && l.every((x) => x.serialized) ? 'Units' : 'Quantity'; }
+    get newLotSerialized() { return !!this.imp && this.imp.serialized; }
+    get cantPickNew() { return this.lotBusy || !this.newLot || !String(this.newLot.lot).trim(); }
+    handleNewLotPick() { if (!this.cantPickNew) { this.openUnits(null, String(this.newLot.lot).trim()); } }
+    handleUnitsOpen(event) { this.openUnits(event.currentTarget.dataset.id || null, event.currentTarget.dataset.lot); }
+    async openUnits(impactedId, lot) {
+        this.un = { impactedId, lot, data: null, picked: {}, manual: [], filter: 'all', ask: null, notice: '', jump: null, loading: true, saving: false, error: undefined, focus: true };
+        try {
+            const data = await getUnits({ recordId: this.recordId, impactedId, lot });
+            const picked = {};
+            (data.units || []).forEach((u) => { if (u.id && u.picked) { picked[u.id] = true; } });
+            const manual = (data.units || []).filter((u) => u.notInErp).map((u) => ({ serial: u.serial, reason: u.reason || '', decided: u.decided }));
+            this.un = { ...this.un, data, lot: data.lot, picked, manual, loading: false };
+        } catch (e) {
+            this.un = { ...this.un, loading: false, error: this.errText(e, 'Could not read the units.') };
+        }
+    }
+    get unOpen() { return !!this.un; }
+    get unTitle() { return 'Units on Lot ' + (this.un ? this.un.lot : ''); }
+    get unSub() {
+        const d = this.un && this.un.data;
+        if (!d) { return this.un && this.un.loading ? 'Reading the units…' : ''; }
+        const part = this.imp && this.imp.partName ? this.imp.partName + ' · ' : '';
+        const when = d.asOf ? ' · as of ' + new Date(d.asOf).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+        return part + d.total + (d.total === 1 ? ' unit' : ' units') + ' in the ERP' + when;
+    }
+    get unReady() { return !!(this.un && this.un.data); }
+    get unEditable() { return !!(this.un && this.un.data && this.un.data.editable) && this.lotsEditable; }
+    get unErpUnits() { return this.un && this.un.data ? (this.un.data.units || []).filter((u) => !!u.id) : []; }
+    get unCount() { return this.un ? Object.keys(this.un.picked).filter((k) => this.un.picked[k]).length + this.un.manual.length : 0; }
+    get unCountText() { const n = this.unCount; return n + (n === 1 ? ' unit' : ' units'); }
+    get unManualNote() { const m = this.un ? this.un.manual.length : 0; return m ? ' · ' + m + ' not in the ERP' : ''; }
+    get unSaveLabel() { if (this.un && this.un.saving) { return 'Saving…'; } const n = this.unCount; return 'Save ' + n + (n === 1 ? ' Unit' : ' Units'); }
+    get cantSaveUnits() { return !this.un || this.un.saving || this.un.loading || !this.unCount || !this.unEditable || !!this.un.ask; }
+    /** The filter chips: all, each place the ERP has units, picked, not in the ERP. */
+    get unFilters() {
+        if (!this.un || !this.un.data) { return []; }
+        const erp = this.unErpUnits;
+        const by = {};
+        erp.forEach((u) => { const k = u.status || 'Unknown'; by[k] = (by[k] || 0) + 1; });
+        const order = ['In Stock', 'In Production', 'At Receiving', 'In Finished Goods', 'Shipped', 'Returned', 'Scrapped', 'Unknown'];
+        const list = [{ id: 'all', label: 'All ' + erp.length }];
+        order.concat(Object.keys(by).filter((k) => !order.includes(k))).forEach((k) => { if (by[k]) { list.push({ id: 's:' + k, label: k + ' ' + by[k] }); } });
+        list.push({ id: 'picked', label: 'Picked ' + this.unCount });
+        if (this.un.manual.length) { list.push({ id: 'manual', label: 'Not in the ERP ' + this.un.manual.length }); }
+        return list.map((f) => ({ ...f, cls: 'fchip' + (this.un.filter === f.id ? ' on' : ''), pressed: String(this.un.filter === f.id) }));
+    }
+    handleUnFilter(event) { this.un = { ...this.un, filter: event.currentTarget.dataset.id }; }
+    /** The rows shown: units added that the ERP does not know first, then the ERP's units, filtered. */
+    get unRows() {
+        if (!this.un || !this.un.data) { return []; }
+        const f = this.un.filter;
+        const editable = this.unEditable;
+        const manual = (f === 'all' || f === 'picked' || f === 'manual') ? this.un.manual.map((m) => ({
+            key: 'm:' + m.serial, serial: m.serial, manual: true, checked: true, off: !editable || m.decided,
+            whereText: 'Not in the ERP', reasonText: m.reason ? '"' + m.reason + '"' : '', other: '', canEdit: editable && !m.decided,
+            rowCls: 'pk' + (this.un.jump === m.serial ? ' jump' : '')
+        })) : [];
+        if (f === 'manual') { return manual; }
+        const erp = this.unErpUnits.filter((u) => f === 'all' || (f === 'picked' ? !!this.un.picked[u.id] : f === 's:' + (u.status || 'Unknown')));
+        return manual.concat(erp.slice(0, 500).map((u) => {
+            const on = !!this.un.picked[u.id];
+            return { key: u.id, id: u.id, serial: u.serial, manual: false, checked: on, off: !editable || (on && u.decided),
+                whereText: (u.status || '—') + (u.place ? ' · ' + u.place : ''), reasonText: '', other: u.otherNc ? 'On ' + u.otherNc : '',
+                canEdit: false, rowCls: (on ? 'pk' : u.otherNc ? 'oth' : '') + (this.un.jump === u.serial ? ' jump' : '') };
+        }));
+    }
+    get unMoreText() {
+        if (!this.un || !this.un.data) { return ''; }
+        const shown = this.unErpUnits.length;
+        if (this.un.data.more) { return 'Showing the first ' + shown + ' of ' + this.un.data.total + ' units: scan or type a serial to find one not listed.'; }
+        return '';
+    }
+    get unNoRows() { return this.unReady && this.unRows.length === 0; }
+    get unAllChecked() { const r = this.unRows.filter((x) => !x.off); return r.length > 0 && r.every((x) => x.checked); }
+    handleUnToggle(event) {
+        const id = event.target.dataset.id;
+        const serial = event.target.dataset.serial;
+        if (!this.un || !this.unEditable) { return; }
+        if (!id) { this.un = { ...this.un, manual: this.un.manual.filter((m) => m.serial !== serial || m.decided) }; return; }
+        this.un = { ...this.un, picked: { ...this.un.picked, [id]: event.target.checked }, jump: null };
+    }
+    handleUnToggleAll(event) {
+        if (!this.un || !this.unEditable) { return; }
+        const on = event.target.checked;
+        const picked = { ...this.un.picked };
+        this.unRows.forEach((r) => { if (r.id && !r.off) { picked[r.id] = on; } });
+        this.un = { ...this.un, picked };
+    }
+    handleUnPickStock() {
+        if (!this.un || !this.unEditable) { return; }
+        const picked = { ...this.un.picked };
+        this.unErpUnits.forEach((u) => { if (u.status === 'In Stock') { picked[u.id] = true; } });
+        this.un = { ...this.un, picked };
+    }
+    handleUnClear() {
+        if (!this.un || !this.unEditable) { return; }
+        const picked = {};
+        this.unErpUnits.forEach((u) => { if (u.decided && this.un.picked[u.id]) { picked[u.id] = true; } });
+        this.un = { ...this.un, picked, manual: this.un.manual.filter((m) => m.decided) };
+    }
+    /** Scan or type (the same box): Enter ticks each serial; a pasted list ticks them all. One the ERP does not have asks to add it. */
+    async handleUnScanKey(event) {
+        if (event.key !== 'Enter') { return; }
+        event.preventDefault();
+        const box = event.target;
+        const raw = String(box.value || '');
+        const serials = raw.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
+        if (!serials.length || !this.un || !this.un.data || !this.unEditable) { return; }
+        box.value = '';
+        const byKey = {};
+        this.unErpUnits.forEach((u) => { byKey[u.serial.toUpperCase()] = u; });
+        const picked = { ...this.un.picked };
+        const unknown = [];
+        let jump = null;
+        serials.forEach((sn) => {
+            const u = byKey[sn.toUpperCase()];
+            if (u) { picked[u.id] = true; jump = u.serial; }
+            else if (!this.un.manual.some((m) => m.serial.toUpperCase() === sn.toUpperCase())) { unknown.push(sn); }
+        });
+        this.un = { ...this.un, picked, jump, notice: '', filter: jump ? 'all' : this.un.filter };
+        if (!unknown.length) { this.scrollToJump(); return; }
+        const first = unknown[0];
+        let elsewhere = null;
+        try { elsewhere = await findSerial({ serial: first }); } catch (e) { elsewhere = null; }
+        const rest = unknown.length > 1 ? ' Also not in this lot: ' + unknown.slice(1).join(', ') + '.' : '';
+        if (elsewhere && elsewhere.toUpperCase() !== String(this.un.lot).toUpperCase()) {
+            this.un = { ...this.un, notice: first + ' is in lot ' + elsewhere + ' in the ERP, not lot ' + this.un.lot + '.' + rest };
+            return;
+        }
+        this.un = { ...this.un, ask: { serial: first, reason: '', edit: false }, notice: rest.trim() };
+    }
+    scrollToJump() {
+        Promise.resolve().then(() => {
+            const row = this.template.querySelector('tr.jump');
+            if (row && row.scrollIntoView) { row.scrollIntoView({ block: 'nearest' }); }
+        });
+    }
+    get unAskText() { return this.un && this.un.ask ? this.un.ask.serial : ''; }
+    get unAskLot() { return this.un ? this.un.lot : ''; }
+    get unAskEdit() { return !!(this.un && this.un.ask && this.un.ask.edit); }
+    get unAskBtn() { return this.unAskEdit ? 'Save Reason' : 'Add Unit'; }
+    get cantAddManual() { return !this.un || !this.un.ask || !String(this.un.ask.reason).trim(); }
+    handleUnReason(event) { this.un = { ...this.un, ask: { ...this.un.ask, reason: event.target.value } }; }
+    handleUnAskKey(event) { if (event.key === 'Enter') { this.handleUnAdd(); } else if (event.key === 'Escape') { this.handleUnAskCancel(); } }
+    handleUnAdd() {
+        if (this.cantAddManual) { return; }
+        const a = this.un.ask;
+        const reason = String(a.reason).trim();
+        const manual = a.edit ? this.un.manual.map((m) => (m.serial === a.serial ? { ...m, reason } : m)) : [{ serial: a.serial, reason, decided: false }, ...this.un.manual];
+        this.un = { ...this.un, manual, ask: null, jump: a.serial };
+        this.scrollToJump();
+    }
+    handleUnAskCancel() { this.un = { ...this.un, ask: null }; }
+    handleUnEditReason(event) {
+        const serial = event.currentTarget.dataset.serial;
+        const m = this.un.manual.find((x) => x.serial === serial);
+        if (m) { this.un = { ...this.un, ask: { serial, reason: m.reason, edit: true } }; }
+    }
+    handleUnCancel() { if (this.un && !this.un.saving) { this.un = null; } }
+    handleUnKey(event) { if (event.key === 'Escape' && !(this.un && this.un.ask)) { this.handleUnCancel(); } }
+    async handleUnSave() {
+        if (this.cantSaveUnits) { return; }
+        const u = this.un;
+        this.un = { ...u, saving: true, error: undefined };
+        this.ensureStarted();
+        try {
+            await saveUnits({ recordId: this.recordId, impactedId: u.impactedId, lot: u.lot,
+                lotUnitIds: Object.keys(u.picked).filter((k) => u.picked[k]),
+                manualJson: JSON.stringify(u.manual.map((m) => ({ serial: m.serial, reason: m.reason }))) });
+            this.un = null;
+            if (this.newLot && !u.impactedId) { this.newLot = null; }
+            await this.loadImpact();
+            this.dispatchEvent(new CustomEvent('changed'));
+        } catch (e) {
+            this.un = { ...u, saving: false, error: this.errText(e, 'The units were not saved.') };
+        }
+    }
+
     async handleRemoveLot(event) {
         const id = event.currentTarget.dataset.id;
         await this.lotCall(() => removeLot({ recordId: this.recordId, impactedId: id }));
@@ -929,7 +1135,8 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     stepBlocker(c) {
         if (c === 0) {
             if (!this.imp) { return this.impError ? 'The lots could not be read' : 'Reading the lots'; }
-            if (this.pendingLot) { return 'Lot ' + this.pendingLot.lot + ': enter how many units have the problem'; }
+            if (this.pendingLot) { return 'Lot ' + this.pendingLot.lot + (this.pendingLot.serialized ? ': pick its units' : ': enter how many units have the problem'); }
+            if (this.unpickedLot) { return 'Lot ' + this.unpickedLot.lot + ': pick its units'; }
         }
         if (c === 1 && !this.rk) { return 'Working out the risk'; }
         if (c === 2) {

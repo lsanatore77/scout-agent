@@ -62,19 +62,25 @@
                         <template if:true={impReady}>
                             <template if:true={hasLots}>
                                 <div class="cq-tblwrap lotswrap"><table class="cq-tbl lots">
-                                    <thead><tr><th scope="col" class="c-lot">Lot</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-where">Where Is It?</th><th scope="col" class="c-qty">Quantity<span class="cq-req">*</span></th><th scope="col" class="c-cn">Containment</th><th scope="col">Containment Title</th><th scope="col" class="c-rm"><span class="cq-sr">Actions</span></th></tr></thead>
+                                    <thead><tr><th scope="col" class="c-lot">Lot</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-where">Where Is It?</th><th scope="col" class="c-qty">{qtyHead}<span class="cq-req">*</span></th><th scope="col" class="c-cn">Containment</th><th scope="col">Containment Title</th><th scope="col" class="c-rm"><span class="cq-sr">Actions</span></th></tr></thead>
                                     <tbody>
                                         <template for:each={lotRows} for:item="r">
                                             <tr key={r.key}>
                                                 <td class="mid cq-strong cut" title={r.lot}>{r.lot}</td>
                                                 <td class="mid cut" title={r.part}>{r.part}</td>
                                                 <td class="mid">
-                                                    <select class="where" data-id={r.id} onchange={handleWhere} disabled={r.whereOff} aria-label="Where is it?" title={r.whereTip}>
-                                                        <template for:each={r.places} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template>
-                                                    </select>
-                                                    <template if:true={r.whereFrom}><div class="cq-sub fromrec">From the lot records</div></template>
+                                                    <template if:true={r.whereErp}><span class="nowrap" title={r.whereSplitTip}>{r.whereText}</span> <span class="cq-sub nowrap">&middot; from the ERP</span></template>
+                                                    <template if:false={r.whereErp}>
+                                                        <select class="where" data-id={r.id} onchange={handleWhere} disabled={r.whereOff} aria-label="Where is it?" title={r.whereTip}>
+                                                            <template for:each={r.places} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template>
+                                                        </select>
+                                                        <template if:true={r.whereFrom}><div class="cq-sub fromrec">From the lot records</div></template>
+                                                    </template>
                                                 </td>
-                                                <td class="mid"><input class="qty" type="number" min="1" max="99999" step="1" value={r.qtyText} data-key={r.key} onchange={handleQty} disabled={r.qtyOff} aria-label="Quantity" /></td>
+                                                <td class="mid">
+                                                    <template if:true={r.plainQty}><input class="qty" type="number" min="1" max="99999" step="1" value={r.qtyText} data-key={r.key} onchange={handleQty} disabled={r.qtyOff} aria-label="Quantity" /></template>
+                                                    <template if:false={r.plainQty}><span class="nowrap"><button class="smalllink unitslink" data-id={r.id} data-lot={r.lot} onclick={handleUnitsOpen} disabled={r.unitsOff} title={r.unitsTip}>{r.unitsText}</button><template if:true={r.unitsOf}> <span class="cq-sub">{r.unitsOf}</span></template></span></template>
+                                                </td>
                                                 <td class="mid">
                                                     <template if:true={r.hasCn}><div class="cnlist"><template for:each={r.cns} for:item="c"><button key={c.key} class="smalllink cq-strong cnname" data-id={c.id} onclick={handleCnOpen}>{c.name}</button></template></div></template>
                                                     <template if:false={r.hasCn}>
@@ -89,8 +95,11 @@
                                         <template if:true={addingLot}>
                                             <tr class="newlot" onkeydown={handleNewLotKey}>
                                                 <td class="lotcell" colspan="3"><c-cq-nc-lot-picker record-id={recordId} data-f="lot" value={newLot.lot} oninput={handleNewLot}></c-cq-nc-lot-picker></td>
-                                                <td class="mid"><input class="qty" type="number" min="1" max="99999" step="1" data-f="qty" value={newLot.qty} oninput={handleNewLot} aria-label="Quantity" /></td>
-                                                <td class="mid" colspan="3"><div class="newacts"><button class="cq-btn-primary cq-btn-sm" onclick={handleNewLotSave} disabled={cantSaveLot}>Add Lot</button><button class="smalllink" onclick={handleNewLotCancel}>Cancel</button></div></td>
+                                                <td class="mid"><template if:false={newLotSerialized}><input class="qty" type="number" min="1" max="99999" step="1" data-f="qty" value={newLot.qty} oninput={handleNewLot} aria-label="Quantity" /></template></td>
+                                                <td class="mid" colspan="3"><div class="newacts">
+                                                    <template if:false={newLotSerialized}><button class="cq-btn-primary cq-btn-sm" onclick={handleNewLotSave} disabled={cantSaveLot}>Add Lot</button></template>
+                                                    <template if:true={newLotSerialized}><button class="cq-btn-primary cq-btn-sm" onclick={handleNewLotPick} disabled={cantPickNew}>Pick Units</button></template>
+                                                    <button class="smalllink" onclick={handleNewLotCancel}>Cancel</button></div></td>
                                             </tr>
                                         </template>
                                     </tbody>
@@ -101,8 +110,11 @@
                                 <template if:true={addingLot}>
                                     <div class="mrow" onkeydown={handleNewLotKey}>
                                         <div class="cq-field"><span class="cq-label">Lot<span class="cq-req">*</span></span><c-cq-nc-lot-picker record-id={recordId} data-f="lot" value={newLot.lot} oninput={handleNewLot} label="Lot" placeholder=""></c-cq-nc-lot-picker></div>
-                                        <label class="cq-field"><span class="cq-label">Quantity<span class="cq-req">*</span></span><input class="qty" type="number" min="1" max="99999" step="1" data-f="qty" value={newLot.qty} oninput={handleNewLot} /></label>
-                                        <div class="newacts"><button class="cq-btn-primary cq-btn-sm" onclick={handleNewLotSave} disabled={cantSaveLot}>Add Lot</button><button class="smalllink" onclick={handleNewLotCancel}>Cancel</button></div>
+                                        <template if:false={newLotSerialized}><label class="cq-field"><span class="cq-label">Quantity<span class="cq-req">*</span></span><input class="qty" type="number" min="1" max="99999" step="1" data-f="qty" value={newLot.qty} oninput={handleNewLot} /></label></template>
+                                        <div class="newacts">
+                                            <template if:false={newLotSerialized}><button class="cq-btn-primary cq-btn-sm" onclick={handleNewLotSave} disabled={cantSaveLot}>Add Lot</button></template>
+                                            <template if:true={newLotSerialized}><button class="cq-btn-primary cq-btn-sm" onclick={handleNewLotPick} disabled={cantPickNew}>Pick Units</button></template>
+                                            <button class="smalllink" onclick={handleNewLotCancel}>Cancel</button></div>
                                     </div>
                                 </template>
                             </template>
@@ -182,6 +194,74 @@
                                         <span class="cq-grow"></span>
                                         <button class="cq-btn-outline" onclick={handleCnCancel} disabled={cn.saving}>Cancel</button>
                                         <button class="cq-btn-primary" onclick={handleCnSave} disabled={cantCn}>{cnSaveLabel}</button>
+                                    </footer>
+                                </section>
+                            </div>
+                        </template>
+
+                        <!-- Units (board 15): scan, type or pick the serial numbers of the units with the problem, from the ERP's units of the lot -->
+                        <template if:true={unOpen}>
+                            <div class="cq-modal-back" onkeydown={handleUnKey}>
+                                <section class="cq-modal modal unitsbox" role="dialog" aria-modal="true" aria-labelledby="un-head">
+                                    <header class="cq-modal-head">
+                                        <h2 id="un-head" class="cq-modal-title">{unTitle}</h2>
+                                        <span class="cq-sub block">{unSub}</span>
+                                        <button class="cq-modal-x" aria-label="Close" onclick={handleUnCancel}>&times;</button>
+                                    </header>
+                                    <div class="cq-modal-body unbody">
+                                        <template if:true={un.loading}><div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div><span class="cq-sub">Reading the units&hellip;</span></div></template>
+                                        <template if:true={unReady}>
+                                            <template if:true={unEditable}>
+                                                <input class="scanbox" type="text" placeholder="Scan or type a serial number, or paste a list, then Enter" aria-label="Scan or type a serial number" onkeydown={handleUnScanKey} autocomplete="off" />
+                                            </template>
+                                            <template if:true={un.ask}>
+                                                <div class="askbox">
+                                                    <template if:false={unAskEdit}><span><strong>{unAskText}</strong> is not in the ERP for lot {unAskLot}. Add it anyway?</span></template>
+                                                    <template if:true={unAskEdit}><span>Why <strong>{unAskText}</strong> is on this NC though the ERP does not have it in lot {unAskLot}.</span></template>
+                                                    <div class="askrow">
+                                                        <label class="cq-field askreason"><span class="cq-label">Reason<span class="cq-req">*</span></span>
+                                                            <input class="reasonbox" type="text" value={un.ask.reason} oninput={handleUnReason} onkeydown={handleUnAskKey} placeholder="For example, the ERP is a day behind; the unit is in hand" />
+                                                        </label>
+                                                        <button class="cq-btn-primary" onclick={handleUnAdd} disabled={cantAddManual}>{unAskBtn}</button>
+                                                        <button class="smalllink" onclick={handleUnAskCancel}>Cancel</button>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                            <template if:true={un.notice}><div class="cq-msg crit unnotice" role="alert">{un.notice}</div></template>
+                                            <div class="fbar">
+                                                <div class="fchips">
+                                                    <template for:each={unFilters} for:item="f"><button key={f.id} class={f.cls} data-id={f.id} aria-pressed={f.pressed} onclick={handleUnFilter}>{f.label}</button></template>
+                                                </div>
+                                                <template if:true={unEditable}><span class="cq-sub fbtns"><button class="smalllink" onclick={handleUnPickStock}>Pick All In Stock</button> &middot; <button class="smalllink" onclick={handleUnClear}>Clear</button></span></template>
+                                            </div>
+                                            <div class="unwrap">
+                                                <table class="cq-tbl untbl">
+                                                    <thead><tr>
+                                                        <th scope="col" class="c-ucb"><input type="checkbox" class="cb" checked={unAllChecked} onchange={handleUnToggleAll} disabled={un.saving} aria-label="Pick every unit shown" /></th>
+                                                        <th scope="col" class="c-usn">Serial Number</th><th scope="col">Where</th><th scope="col" class="c-uoth"><span class="cq-sr">Notes</span></th>
+                                                    </tr></thead>
+                                                    <tbody>
+                                                        <template for:each={unRows} for:item="u">
+                                                            <tr key={u.key} class={u.rowCls} data-serial={u.serial}>
+                                                                <td><input type="checkbox" class="cb" checked={u.checked} disabled={u.off} data-id={u.id} data-serial={u.serial} onchange={handleUnToggle} aria-label={u.serial} /></td>
+                                                                <td class="usn">{u.serial}</td>
+                                                                <td><template if:true={u.manual}><span class="notin">Not in the ERP</span> <span class="cq-sub">&middot; {u.reasonText}</span></template><template if:false={u.manual}>{u.whereText}</template></td>
+                                                                <td class="right"><template if:true={u.other}><span class="othtag">{u.other}</span></template><template if:true={u.canEdit}><button class="smalllink" data-serial={u.serial} onclick={handleUnEditReason}>Edit Reason</button></template></td>
+                                                            </tr>
+                                                        </template>
+                                                    </tbody>
+                                                </table>
+                                                <template if:true={unNoRows}><div class="cq-sub unempty">No units here.</div></template>
+                                            </div>
+                                            <template if:true={unMoreText}><div class="cq-sub">{unMoreText}</div></template>
+                                        </template>
+                                        <template if:true={un.error}><div class="cq-msg crit" role="alert">{un.error}</div></template>
+                                    </div>
+                                    <footer class="cq-modal-foot cnfoot">
+                                        <span class="cq-sub"><strong class="uncount">{unCountText}</strong> picked{unManualNote}</span>
+                                        <span class="cq-grow"></span>
+                                        <button class="cq-btn-outline" onclick={handleUnCancel} disabled={un.saving}>Cancel</button>
+                                        <template if:true={unEditable}><button class="cq-btn-primary" onclick={handleUnSave} disabled={cantSaveUnits}>{unSaveLabel}</button></template>
                                     </footer>
                                 </section>
                             </div>

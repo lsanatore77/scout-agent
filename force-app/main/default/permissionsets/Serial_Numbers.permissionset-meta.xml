@@ -68,6 +68,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>NC_Unit__c.Not_In_ERP_Reason__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>NC_Unit__c.Disposition_Type__c</field>
         <readable>true</readable>
     </fieldPermissions>

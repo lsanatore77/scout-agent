@@ -23,6 +23,9 @@
  *  - Other NCs on These Lots: every other NC with one of these lots, open first, newest first. Possibly Related marks one to
  *    look at without saying it is the same problem; kept on this NC (Possibly_Related__c, Ids) and shown on the other NC's
  *    list too.
+ *
+ * Board 15 (Lou, 29 Nov): a lot of a serialized part (Serialized on the part) is scoped by serial number. Its quantity is the
+ * count of units picked from the ERP's units of the lot (CqNcUnits), and Where Is It? comes from where those units are.
  */
 public with sharing class CqTriageImpact {
     public static final Integer NEAR_DAYS = 10;
@@ -52,7 +55,12 @@ public with sharing class CqTriageImpact {
         @AuraEnabled public Decimal disposed = 0;
         @AuraEnabled public List<Ref> containments = new List<Ref>();
         @AuraEnabled public String whereIs;             // saved, or offered from the lot records
-        @AuraEnabled public String whereFrom;           // 'lot records' while it is only offered
+        @AuraEnabled public String whereFrom;           // 'lot records' while it is only offered; 'ERP' for picked units
+        @AuraEnabled public Id partId;
+        @AuraEnabled public Boolean serialized = false; // its part is serialized: units are picked, not a quantity typed (board 15)
+        @AuraEnabled public Integer units;              // serialized: the units picked on this NC
+        @AuraEnabled public Integer lotUnits;           // serialized: the lot's units in the ERP
+        @AuraEnabled public String whereSplit;          // serialized, units in several places: In Stock 8 · Shipped 2
     }
     public class Suggestion {
         @AuraEnabled public String lot; @AuraEnabled public String why; @AuraEnabled public String status;
@@ -68,6 +76,7 @@ public with sharing class CqTriageImpact {
         @AuraEnabled public Decimal defective;
         @AuraEnabled public List<OtherNc> others = new List<OtherNc>();
         @AuraEnabled public List<String> whereOptions = PLACES;
+        @AuraEnabled public Boolean serialized = false;              // the NC's part: a lot added here is scoped by serial number
     }
 
     @AuraEnabled
@@ -84,11 +93,12 @@ public with sharing class CqTriageImpact {
         Boolean reportedStored = false;
         for (compliancequest__SQX_NC_Impacted_Product__c ip : ((List<compliancequest__SQX_NC_Impacted_Product__c>) CqRead.rows([
                 SELECT Id, compliancequest__Lot_Number__c, compliancequest__Lot_Quantity__c, compliancequest__Total_Quantity_Disposed__c,
-                       compliancequest__SQX_Impacted_Part__r.Name, compliancequest__SQX_Impacted_Part__r.compliancequest__Part_Number__c
+                       compliancequest__SQX_Impacted_Part__c, compliancequest__SQX_Impacted_Part__r.Name, compliancequest__SQX_Impacted_Part__r.compliancequest__Part_Number__c
                 FROM compliancequest__SQX_NC_Impacted_Product__c WHERE compliancequest__SQX_Nonconformance__c = :recordId
                 WITH SYSTEM_MODE ORDER BY CreatedDate, Name], List<compliancequest__SQX_NC_Impacted_Product__c>.class))) {
             Lot l = new Lot();
             l.id = ip.Id; l.lot = ip.compliancequest__Lot_Number__c; l.qty = ip.compliancequest__Lot_Quantity__c;
+            l.partId = ip.compliancequest__SQX_Impacted_Part__c == null ? x.partId : ip.compliancequest__SQX_Impacted_Part__c;
             l.part = ip.compliancequest__SQX_Impacted_Part__r == null ? x.partName : partLabel(ip.compliancequest__SQX_Impacted_Part__r);
             l.disposed = ip.compliancequest__Total_Quantity_Disposed__c == null ? 0 : ip.compliancequest__Total_Quantity_Disposed__c;
             l.reported = x.reportedLot != null && CqNcLots.same(l.lot, x.reportedLot) && !reportedStored;
@@ -99,7 +109,7 @@ public with sharing class CqTriageImpact {
         }
         if (x.reportedLot != null && !reportedStored) {
             Lot p = new Lot();
-            p.lot = x.reportedLot; p.part = x.partName; p.reported = true; p.pending = true;
+            p.lot = x.reportedLot; p.part = x.partName; p.reported = true; p.pending = true; p.partId = x.partId;
             p.qty = nc.compliancequest__Defective_Quantity__c != null && nc.compliancequest__Defective_Quantity__c > 0 ? nc.compliancequest__Defective_Quantity__c : null;
             x.lots.add(p);   // put first below
         }
@@ -121,6 +131,7 @@ public with sharing class CqTriageImpact {
         }
         if (x.partId != null) { x.suggestions = suggest(x, words(nc.compliancequest__NC_Title__c + ' ' + nc.compliancequest__Description__c, nc.compliancequest__SQX_Part__r)); }
         whereIs(x, byId.keySet());
+        CqNcUnits.annotate(x);
         x.others = others(recordId, x.lots);
         return x;
     }
@@ -297,7 +308,7 @@ public with sharing class CqTriageImpact {
     }
 
     /** Changes on this step need edit access to the NC (an administrator always has it), and the NC before Implement. */
-    static void requireEdit(compliancequest__SQX_Nonconformance__c nc) {
+    public static void requireEdit(compliancequest__SQX_Nonconformance__c nc) {
         if (CqNcLots.LOCKED.contains(nc.compliancequest__Record_Stage__c)) { throw new AuraHandledException('Lots can\'t change once the NC is in Implement.'); }
         if (CqAccess.isAdmin()) { return; }
         Id me = UserInfo.getUserId(); Id rid = nc.Id;
@@ -352,8 +363,11 @@ public with sharing class CqTriageImpact {
         if (ip.compliancequest__Total_Quantity_Disposed__c != null && ip.compliancequest__Total_Quantity_Disposed__c > 0) {
             throw new AuraHandledException('Lot ' + ip.compliancequest__Lot_Number__c + ' has a disposition, so it stays.');
         }
+        // its serial numbers go with it (board 15): our own records
+        List<NC_Unit__c> units = [SELECT Id FROM NC_Unit__c WHERE Impacted_Lot__c = :impactedId WITH SYSTEM_MODE];
         try {
             delete as user ip;
+            if (!units.isEmpty()) { delete as system units; }
         } catch (DmlException e) {
             throw new AuraHandledException('CQ did not remove the lot: ' + e.getDmlMessage(0));
         } catch (SecurityException e) {
