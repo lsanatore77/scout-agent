@@ -128,4 +128,13 @@ private class CqInvestigationWorkspaceTest {
         System.assert(msg != null && msg.contains('cannot move to Implement yet'), msg);
         System.assertEquals(0, f.signed, 'nothing signed while a disposition is open');
     }
+
+    @IsTest
+    static void aReopenedInvestigationIsNotSubmitted() {
+        Datetime t = Datetime.now();
+        System.assert(CqInvestigationWorkspace.reopenedSince('Open', t, 'Completed', t.addMinutes(-40)), 'reopened after the response completed');
+        System.assert(!CqInvestigationWorkspace.reopenedSince('Open', t.addMinutes(-1), 'Completed', t), 'response newer: still waiting on CQ');
+        System.assert(!CqInvestigationWorkspace.reopenedSince('Completed', t, 'Completed', t.addMinutes(-40)));
+        System.assert(!CqInvestigationWorkspace.reopenedSince('Open', t, 'In Approval', t.addMinutes(-40)));
+    }
 }

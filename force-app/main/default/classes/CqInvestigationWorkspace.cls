@@ -87,7 +87,7 @@ public with sharing class CqInvestigationWorkspace {
         compliancequest__SQX_Investigation__c inv = [
             SELECT Id, Name, compliancequest__Status__c, toLabel(compliancequest__Record_Stage__c), compliancequest__Conclusion__c,
                    compliancequest__Investigation_Summary__c, compliancequest__Completed_By__c, compliancequest__Completed_On__c,
-                   compliancequest__SQX_Nonconformance__c
+                   compliancequest__SQX_Nonconformance__c, LastModifiedDate
             FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH USER_MODE];
         View v = new View();
         v.investigationId = inv.Id; v.investigationName = inv.Name;
@@ -143,12 +143,14 @@ public with sharing class CqInvestigationWorkspace {
 
             // an investigation response that CQ has not finished yet: submitted and waiting (approval or CQ's background step)
             for (compliancequest__SQX_Response_Inclusion__c x : [
-                    SELECT compliancequest__SQX_Response__r.Name, compliancequest__SQX_Response__r.compliancequest__Status__c
+                    SELECT compliancequest__SQX_Response__r.Name, compliancequest__SQX_Response__r.compliancequest__Status__c,
+                           compliancequest__SQX_Response__r.LastModifiedDate
                     FROM compliancequest__SQX_Response_Inclusion__c
                     WHERE compliancequest__SQX_Investigation__c = :invId AND compliancequest__Type__c = 'Investigation'
                     WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 1]) {
-                v.responseName = x.compliancequest__SQX_Response__r.Name;
                 String rs = x.compliancequest__SQX_Response__r.compliancequest__Status__c;
+                if (reopenedSince(inv.compliancequest__Status__c, inv.LastModifiedDate, rs, x.compliancequest__SQX_Response__r.LastModifiedDate)) { continue; }
+                v.responseName = x.compliancequest__SQX_Response__r.Name;
                 if (rs == 'In Approval') { v.inApproval = true; }
                 v.submitted = rs == 'In Approval' || rs == 'Completed';
             }
@@ -386,14 +388,26 @@ public with sharing class CqInvestigationWorkspace {
     }
 
     static void refuseIfDone(Id invId) {
-        compliancequest__SQX_Investigation__c inv = [SELECT compliancequest__Status__c FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH USER_MODE];
+        compliancequest__SQX_Investigation__c inv = [SELECT compliancequest__Status__c, LastModifiedDate FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH USER_MODE];
         if (inv.compliancequest__Status__c == 'Completed' || inv.compliancequest__Status__c == 'In Approval' || inv.compliancequest__Status__c == 'Void') {
             throw new AuraHandledException('This investigation is ' + inv.compliancequest__Status__c + ', so it can no longer be changed here.');
         }
-        Integer waiting = [SELECT COUNT() FROM compliancequest__SQX_Response_Inclusion__c
-            WHERE compliancequest__SQX_Investigation__c = :invId AND compliancequest__Type__c = 'Investigation'
-              AND compliancequest__SQX_Response__r.compliancequest__Status__c IN ('In Approval', 'Completed') WITH USER_MODE];
-        if (waiting > 0) { throw new AuraHandledException('This investigation has already been submitted.'); }
+        for (compliancequest__SQX_Response_Inclusion__c x : [SELECT compliancequest__SQX_Response__r.compliancequest__Status__c, compliancequest__SQX_Response__r.LastModifiedDate
+                FROM compliancequest__SQX_Response_Inclusion__c
+                WHERE compliancequest__SQX_Investigation__c = :invId AND compliancequest__Type__c = 'Investigation'
+                  AND compliancequest__SQX_Response__r.compliancequest__Status__c IN ('In Approval', 'Completed') WITH USER_MODE]) {
+            if (!reopenedSince(inv.compliancequest__Status__c, inv.LastModifiedDate, x.compliancequest__SQX_Response__r.compliancequest__Status__c, x.compliancequest__SQX_Response__r.LastModifiedDate)) {
+                throw new AuraHandledException('This investigation has already been submitted.');
+            }
+        }
+    }
+
+    /** CQ's Reopen Investigation leaves the old completed response in place and sets the investigation back to Open.
+     *  A completed response older than the investigation's last change on an open investigation is from before a reopen. */
+    @TestVisible
+    static Boolean reopenedSince(String invStatus, Datetime invModified, String responseStatus, Datetime responseModified) {
+        if (responseStatus != 'Completed' || invStatus == 'Completed') { return false; }
+        return invModified != null && responseModified != null && invModified > responseModified;
     }
 
     static String str(Object o) { return o == null ? null : String.valueOf(o); }
