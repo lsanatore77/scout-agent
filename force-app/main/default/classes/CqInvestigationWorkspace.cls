@@ -74,8 +74,10 @@ public with sharing class CqInvestigationWorkspace {
     public static Id investigationFor(Id recordId) {
         if (recordId == null) { throw new AuraHandledException('No record.'); }
         if (recordId.getSObjectType() == compliancequest__SQX_Nonconformance__c.SObjectType) {
-            compliancequest__SQX_Nonconformance__c nc = [SELECT compliancequest__SQX_Investigation__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH USER_MODE];
-            if (nc.compliancequest__SQX_Investigation__c == null) { throw new AuraHandledException('This nonconformance has no investigation yet.'); }
+            compliancequest__SQX_Nonconformance__c nc = (compliancequest__SQX_Nonconformance__c) CqRead.first([
+                SELECT compliancequest__SQX_Investigation__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH SYSTEM_MODE],
+                List<compliancequest__SQX_Nonconformance__c>.class);
+            if (nc == null || nc.compliancequest__SQX_Investigation__c == null) { throw new AuraHandledException('This nonconformance has no investigation yet.'); }
             return nc.compliancequest__SQX_Investigation__c;
         }
         return recordId;
@@ -84,11 +86,12 @@ public with sharing class CqInvestigationWorkspace {
     @AuraEnabled
     public static View getView(Id recordId) {
         Id invId = investigationFor(recordId);
-        compliancequest__SQX_Investigation__c inv = [
+        compliancequest__SQX_Investigation__c inv = (compliancequest__SQX_Investigation__c) CqRead.first([
             SELECT Id, Name, compliancequest__Status__c, toLabel(compliancequest__Record_Stage__c), compliancequest__Conclusion__c,
                    compliancequest__Investigation_Summary__c, compliancequest__Completed_By__c, compliancequest__Completed_On__c,
                    compliancequest__SQX_Nonconformance__c, LastModifiedDate
-            FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH USER_MODE];
+            FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH SYSTEM_MODE], List<compliancequest__SQX_Investigation__c>.class);
+        if (inv == null) { throw new AuraHandledException('This investigation could not be found, or it is not shared with you.'); }
         View v = new View();
         v.investigationId = inv.Id; v.investigationName = inv.Name;
         v.status = inv.compliancequest__Status__c; v.stage = inv.compliancequest__Record_Stage__c;
@@ -105,18 +108,19 @@ public with sharing class CqInvestigationWorkspace {
 
         Id ncId = inv.compliancequest__SQX_Nonconformance__c;
         if (ncId != null) {
-            compliancequest__SQX_Nonconformance__c nc = [
+            compliancequest__SQX_Nonconformance__c nc = (compliancequest__SQX_Nonconformance__c) CqRead.first([
                 SELECT Id, Name, compliancequest__NC_Title__c, compliancequest__Description__c, compliancequest__SQX_Part__c,
                        compliancequest__SQX_Part__r.compliancequest__Part_Number__c, compliancequest__Lot_Number__c,
                        toLabel(compliancequest__Record_Stage__c), Owner.Name, compliancequest__Defective_Quantity__c,
                        compliancequest__Due_Date_Investigation__c, compliancequest__Investigation_Approval__c,
                        compliancequest__Disposition_Required__c, compliancequest__Is_Disposition_Complete__c,
                        compliancequest__SQX_CAPA__c, compliancequest__SQX_CAPA__r.Name
-                FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ncId WITH USER_MODE];
+                FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ncId WITH SYSTEM_MODE], List<compliancequest__SQX_Nonconformance__c>.class);
+            if (nc == null) { throw new AuraHandledException('The nonconformance for this investigation is not shared with you.'); }
             v.ncId = nc.Id; v.ncName = nc.Name; v.title = nc.compliancequest__NC_Title__c; v.description = nc.compliancequest__Description__c;
             v.partId = nc.compliancequest__SQX_Part__c; v.lot = nc.compliancequest__Lot_Number__c;
             v.partNumber = nc.compliancequest__SQX_Part__r == null ? null : nc.compliancequest__SQX_Part__r.compliancequest__Part_Number__c;
-            v.ncStage = nc.compliancequest__Record_Stage__c; v.owner = nc.Owner.Name;
+            v.ncStage = nc.compliancequest__Record_Stage__c; v.owner = nc.Owner == null ? null : nc.Owner.Name;
             String[] tr = CqDispositionWorkspace.triage(ncId); v.risk = tr[0]; v.path = tr[1];
             v.defective = nc.compliancequest__Defective_Quantity__c; v.due = nc.compliancequest__Due_Date_Investigation__c;
             v.needsApproval = nc.compliancequest__Investigation_Approval__c == true;
@@ -127,9 +131,10 @@ public with sharing class CqInvestigationWorkspace {
             // what was done with the units, from the completed dispositions: "Scrap 4 · Rework 1"
             Map<String, Decimal> byType = new Map<String, Decimal>();
             Integer dispositions = 0;
-            for (compliancequest__SQX_Disposition__c d : [
+            for (compliancequest__SQX_Disposition__c d : (List<compliancequest__SQX_Disposition__c>) CqRead.rows([
                     SELECT compliancequest__Disposition_Type__c, compliancequest__Actual_Quantity_Disposed__c, compliancequest__Disposition_Quantity__c, compliancequest__Status__c
-                    FROM compliancequest__SQX_Disposition__c WHERE compliancequest__SQX_Nonconformance__c = :ncId WITH USER_MODE ORDER BY CreatedDate]) {
+                    FROM compliancequest__SQX_Disposition__c WHERE compliancequest__SQX_Nonconformance__c = :ncId WITH SYSTEM_MODE ORDER BY CreatedDate],
+                    List<compliancequest__SQX_Disposition__c>.class)) {
                 dispositions++;
                 if (d.compliancequest__Status__c != 'Complete') { continue; }
                 if (d.compliancequest__Disposition_Type__c == null) { continue; }
@@ -143,39 +148,43 @@ public with sharing class CqInvestigationWorkspace {
             v.dispositionText = parts.isEmpty() ? null : String.join(parts, ' · ');
 
             // an investigation response that CQ has not finished yet: submitted and waiting (approval or CQ's background step)
-            for (compliancequest__SQX_Response_Inclusion__c x : [
+            for (compliancequest__SQX_Response_Inclusion__c x : (List<compliancequest__SQX_Response_Inclusion__c>) CqRead.rows([
                     SELECT compliancequest__SQX_Response__r.Name, compliancequest__SQX_Response__r.compliancequest__Status__c,
                            compliancequest__SQX_Response__r.LastModifiedDate
                     FROM compliancequest__SQX_Response_Inclusion__c
                     WHERE compliancequest__SQX_Investigation__c = :invId AND compliancequest__Type__c = 'Investigation'
-                    WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 1]) {
+                    WITH SYSTEM_MODE ORDER BY CreatedDate DESC LIMIT 1], List<compliancequest__SQX_Response_Inclusion__c>.class)) {
+                if (x.compliancequest__SQX_Response__r == null) { continue; }
                 String rs = x.compliancequest__SQX_Response__r.compliancequest__Status__c;
                 if (reopenedSince(inv.compliancequest__Status__c, inv.LastModifiedDate, rs, x.compliancequest__SQX_Response__r.LastModifiedDate)) { continue; }
                 v.responseName = x.compliancequest__SQX_Response__r.Name;
                 if (rs == 'In Approval') { v.inApproval = true; }
                 v.submitted = rs == 'In Approval' || rs == 'Completed';
             }
-            v.openActions = [SELECT COUNT() FROM compliancequest__SQX_Action__c WHERE compliancequest__SQX_Nonconformance__c = :ncId AND compliancequest__Status__c = 'Open' WITH USER_MODE];
+            v.openActions = [SELECT COUNT() FROM compliancequest__SQX_Action__c WHERE compliancequest__SQX_Nonconformance__c = :ncId AND compliancequest__Status__c = 'Open' WITH SYSTEM_MODE];
         }
 
-        for (compliancequest__SQX_Root_Cause__c r : [
+        for (compliancequest__SQX_Root_Cause__c r : (List<compliancequest__SQX_Root_Cause__c>) CqRead.rows([
                 SELECT Id, toLabel(compliancequest__Category__c), compliancequest__SQX_Root_Cause_Code__r.Name, compliancequest__Description__c, compliancequest__Verified__c
-                FROM compliancequest__SQX_Root_Cause__c WHERE compliancequest__SQX_Investigation__c = :invId WITH USER_MODE ORDER BY CreatedDate]) {
+                FROM compliancequest__SQX_Root_Cause__c WHERE compliancequest__SQX_Investigation__c = :invId WITH SYSTEM_MODE ORDER BY CreatedDate],
+                List<compliancequest__SQX_Root_Cause__c>.class)) {
             Cause c = new Cause();
             c.id = r.Id; c.category = r.compliancequest__Category__c; c.description = r.compliancequest__Description__c;
             c.code = r.compliancequest__SQX_Root_Cause_Code__r == null ? null : r.compliancequest__SQX_Root_Cause_Code__r.Name;
             c.verified = r.compliancequest__Verified__c == true;
             v.causes.add(c);
         }
-        for (compliancequest__SQX_Action_Plan__c a : [
+        for (compliancequest__SQX_Action_Plan__c a : (List<compliancequest__SQX_Action_Plan__c>) CqRead.rows([
                 SELECT Id, compliancequest__Title__c, compliancequest__Plan_Type__c, compliancequest__Description__c, compliancequest__Due_Date__c,
                        compliancequest__SQX_User__c, compliancequest__SQX_User__r.Name
-                FROM compliancequest__SQX_Action_Plan__c WHERE compliancequest__SQX_Investigation__c = :invId WITH USER_MODE ORDER BY CreatedDate]) {
+                FROM compliancequest__SQX_Action_Plan__c WHERE compliancequest__SQX_Investigation__c = :invId WITH SYSTEM_MODE ORDER BY CreatedDate],
+                List<compliancequest__SQX_Action_Plan__c>.class)) {
             v.plans.add(plan(a));
         }
-        for (compliancequest__SQX_Investigation_Tool__c t : [
+        for (compliancequest__SQX_Investigation_Tool__c t : (List<compliancequest__SQX_Investigation_Tool__c>) CqRead.rows([
                 SELECT Id, Name, RecordType.Name, compliancequest__Status__c
-                FROM compliancequest__SQX_Investigation_Tool__c WHERE compliancequest__SQX_Investigation__c = :invId WITH USER_MODE ORDER BY CreatedDate]) {
+                FROM compliancequest__SQX_Investigation_Tool__c WHERE compliancequest__SQX_Investigation__c = :invId WITH SYSTEM_MODE ORDER BY CreatedDate],
+                List<compliancequest__SQX_Investigation_Tool__c>.class)) {
             Tool x = new Tool();
             x.id = t.Id; x.name = t.Name; x.type = t.RecordType == null ? null : t.RecordType.Name; x.status = t.compliancequest__Status__c;
             v.tools.add(x);
@@ -254,10 +263,11 @@ public with sharing class CqInvestigationWorkspace {
             throw new AuraHandledException('The actions were not saved: ' + CqSave.DENIED);
         }
         List<Plan> out = new List<Plan>();
-        for (compliancequest__SQX_Action_Plan__c a : [
+        for (compliancequest__SQX_Action_Plan__c a : (List<compliancequest__SQX_Action_Plan__c>) CqRead.rows([
                 SELECT Id, compliancequest__Title__c, compliancequest__Plan_Type__c, compliancequest__Description__c, compliancequest__Due_Date__c,
                        compliancequest__SQX_User__c, compliancequest__SQX_User__r.Name
-                FROM compliancequest__SQX_Action_Plan__c WHERE compliancequest__SQX_Investigation__c = :invId WITH USER_MODE ORDER BY CreatedDate]) {
+                FROM compliancequest__SQX_Action_Plan__c WHERE compliancequest__SQX_Investigation__c = :invId WITH SYSTEM_MODE ORDER BY CreatedDate],
+                List<compliancequest__SQX_Action_Plan__c>.class)) {
             out.add(plan(a));
         }
         return out;
@@ -345,11 +355,13 @@ public with sharing class CqInvestigationWorkspace {
     @AuraEnabled
     public static OpenList openDispositions(Id recordId) {
         Id invId = investigationFor(recordId);
-        compliancequest__SQX_Investigation__c inv = [SELECT compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Nonconformance__r.Name,
-                compliancequest__SQX_Nonconformance__r.OwnerId FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH USER_MODE];
+        compliancequest__SQX_Investigation__c inv = (compliancequest__SQX_Investigation__c) CqRead.first([
+                SELECT compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Nonconformance__r.Name,
+                compliancequest__SQX_Nonconformance__r.OwnerId FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH SYSTEM_MODE],
+                List<compliancequest__SQX_Investigation__c>.class);
         OpenList out = new OpenList();
-        Id ncId = inv.compliancequest__SQX_Nonconformance__c;
-        if (ncId == null) { return out; }
+        Id ncId = inv == null ? null : inv.compliancequest__SQX_Nonconformance__c;
+        if (ncId == null || inv.compliancequest__SQX_Nonconformance__r == null) { return out; }
         out.ncName = inv.compliancequest__SQX_Nonconformance__r.Name;
         Id me = UserInfo.getUserId();
         for (CqImplementWorkspace.Disposition d : CqImplementWorkspace.dispositions(ncId, me)) {

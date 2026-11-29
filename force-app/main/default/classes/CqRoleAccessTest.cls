@@ -49,11 +49,18 @@ private class CqRoleAccessTest {
     static void analystOpensInvestigation() {
         User u = CqRoleUsers.make(CqRoleUsers.ANALYST);
         Id ncId = makeNc(u.Id);
-        if (!hasInvestigation(ncId)) { return; }   // CQ did not make one in this org's test context
+        // CQ does not always make the investigation in a test, so make one when it is missing (the test then never skips)
+        Id target = ncId;
+        if (!hasInvestigation(ncId)) {
+            compliancequest__SQX_Investigation__c inv = new compliancequest__SQX_Investigation__c(compliancequest__SQX_Nonconformance__c = ncId);
+            insert inv;
+            target = inv.Id;
+        }
         System.runAs(u) {
-            CqInvestigationWorkspace.View v = CqInvestigationWorkspace.getView(ncId);
+            CqInvestigationWorkspace.View v = CqInvestigationWorkspace.getView(target);
             System.assertNotEquals(null, v.investigationId, 'an Analyst can open the Investigation workspace');
-            CqInvestigationWorkspace.openDispositions(ncId);
+            System.assertEquals(ncId, v.ncId, 'and sees its nonconformance');
+            CqInvestigationWorkspace.openDispositions(target);
         }
     }
 
