@@ -95,7 +95,7 @@ public with sharing class CqImplementWorkspace {
             && CqGuard.check(CqGuard.CLOSE, nc.Name, nc.compliancequest__Record_Stage__c, nc.OwnerId, null).allowed;
         v.mayImplement = CqAccess.has(CqAccess.IMPLEMENT);
         v.mayComplete = CqAccess.has(CqAccess.COMPLETE);
-        Boolean mayVerify = CqAccess.has(CqAccess.VERIFY);
+        Boolean mayVerify = CqGuard.check(CqGuard.VERIFY, nc.Name, nc.compliancequest__Record_Stage__c, nc.OwnerId, new Set<Id>()).allowed;
         for (compliancequest__SQX_Nonconformance__c s : [SELECT toLabel(compliancequest__Record_Stage__c) FROM compliancequest__SQX_Nonconformance__c WHERE Id = :nc.Id WITH USER_MODE]) {
             v.stage = s.compliancequest__Record_Stage__c;
         }
@@ -131,8 +131,8 @@ public with sharing class CqImplementWorkspace {
             r.verifier = a.compliancequest__SQX_Verification_User__r == null ? null : a.compliancequest__SQX_Verification_User__r.Name;
             r.verifiedOn = a.compliancequest__Verified_Date__c; r.verifiedBy = a.compliancequest__Verified_By__c; r.verifiedComment = a.compliancequest__Verified_Comments__c;
             r.toVerify = r.needsVerification && r.status == 'Complete' && r.verifiedOn == null;
-            // the named verifier verifies; with nobody named, the NC owner does
-            r.canVerify = mayVerify && r.toVerify && (r.verifierId != null ? r.verifierId == me : v.isOwner);
+            // the named verifier verifies; with nobody named, any Analyst does (CqGuard: role and stage, checked once above)
+            r.canVerify = r.toVerify && mayVerify && (r.verifierId == null || r.verifierId == me || CqAccess.isAdmin());
             v.rows.add(r);
             byId.put(a.Id, r);
         }
@@ -294,15 +294,12 @@ public with sharing class CqImplementWorkspace {
     /** Verify a done correction: the verifier confirms it was done and worked, signing first when CQ's policy asks. */
     @AuraEnabled
     public static Result verify(Id actionId, String verifiedComment, String comment, String password) {
-        CqAccess.require(CqAccess.VERIFY);
         compliancequest__SQX_Action__c a = action(actionId);
-        compliancequest__SQX_Nonconformance__c nc = nc(a.compliancequest__SQX_Nonconformance__c);
         Boolean waiting = a.compliancequest__Verification_Required__c == 'Yes' && a.compliancequest__Status__c == 'Complete' && a.compliancequest__Verified_Date__c == null;
         if (!waiting) { throw new AuraHandledException(a.Name + ' is not waiting for verification.'); }
-        Boolean mineToVerify = a.compliancequest__SQX_Verification_User__c != null ? a.compliancequest__SQX_Verification_User__c == UserInfo.getUserId() : isOwner(nc);
-        if (!mineToVerify) {
-            throw new AuraHandledException('Only ' + (a.compliancequest__SQX_Verification_User__r == null ? 'the NC owner' : a.compliancequest__SQX_Verification_User__r.Name) + ' can verify ' + a.Name + '.');
-        }
+        // the Analyst role, Implement or Verification, and the named verifier when there is one (CqGuard)
+        CqGuard.require(CqGuard.VERIFY, a.compliancequest__SQX_Nonconformance__c,
+            a.compliancequest__SQX_Verification_User__c == null ? new Set<Id>() : new Set<Id>{ a.compliancequest__SQX_Verification_User__c });
         if (String.isBlank(verifiedComment)) { throw new AuraHandledException('Say how you checked it.'); }
         Result res = new Result();
         Savepoint sp = Database.setSavepoint();
@@ -434,7 +431,6 @@ public with sharing class CqImplementWorkspace {
     /** An open correction or containment, as the owner's reminder and reassign see it. */
     class Item { Id id; String name; String title; Id assigneeId; String assignee; Date due; }
     static Item ownersOpen(Id recordId) {
-        CqAccess.require(CqAccess.IMPLEMENT);
         Item it = new Item();
         Id ncId; String status; Boolean open;
         if (recordId != null && recordId.getSObjectType() == compliancequest__SQX_Containment__c.SObjectType) {
@@ -454,7 +450,7 @@ public with sharing class CqImplementWorkspace {
             it.assignee = a.compliancequest__SQX_User__r == null ? null : a.compliancequest__SQX_User__r.Name; it.due = a.compliancequest__Due_Date__c;
             ncId = a.compliancequest__SQX_Nonconformance__c; status = a.compliancequest__Status__c; open = status == 'Open';
         }
-        if (!isOwner(nc(ncId))) { throw new AuraHandledException('Only the NC owner can do this.'); }
+        CqGuard.require(CqGuard.REMIND_REASSIGN, ncId, null);   // the Analyst role and the NC owner
         if (!open) { throw new AuraHandledException(it.name + ' is ' + status + ', so it can no longer be changed here.'); }
         return it;
     }

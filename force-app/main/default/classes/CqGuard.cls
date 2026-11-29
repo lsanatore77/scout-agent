@@ -63,8 +63,9 @@ public with sharing class CqGuard {
             new List<String>{ DISP_INV, IMPLEMENT_STAGE, VERIFICATION }, OWNER),
         COMPLETE_CORRECTION => new Rule(COMPLETE_CORRECTION, 'complete this correction', 'Contributor', new List<String>{ CqAccess.COMPLETE },
             new List<String>{ IMPLEMENT_STAGE }, NAMED),
-        VERIFY => new Rule(VERIFY, 'verify corrections', 'Analyst', new List<String>{ CqAccess.VERIFY },
-            new List<String>{ IMPLEMENT_STAGE, VERIFICATION }, ANYONE),
+        // the verifier named on the correction, if any; otherwise any Analyst (verify moved from the owner to Analyst, 28 Nov)
+        VERIFY => new Rule(VERIFY, 'verify this correction', 'Analyst', new List<String>{ CqAccess.VERIFY },
+            new List<String>{ IMPLEMENT_STAGE, VERIFICATION }, NAMED),
         CLOSE => new Rule(CLOSE, 'close this NC', 'Approver', new List<String>{ CqAccess.CLOSE },
             new List<String>{ VERIFICATION }, ANYONE)
     };

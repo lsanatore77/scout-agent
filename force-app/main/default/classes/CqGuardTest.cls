@@ -47,6 +47,20 @@ private class CqGuardTest {
     }
 
     @IsTest
+    static void verifyByAnalystOrNamed() {
+        User a = CqRoleUsers.make(CqRoleUsers.ANALYST);
+        User b = CqRoleUsers.make(CqRoleUsers.ANALYST);
+        User c = CqRoleUsers.make(CqRoleUsers.CONTRIBUTOR);
+        System.runAs(a) {
+            System.assert(CqGuard.check(CqGuard.VERIFY, 'NC-1', CqGuard.IMPLEMENT_STAGE, null, new Set<Id>()).allowed, 'nobody named: any Analyst verifies');
+            System.assert(!CqGuard.check(CqGuard.VERIFY, 'NC-1', CqGuard.IMPLEMENT_STAGE, null, new Set<Id>{ b.Id }).allowed, 'someone else is named');
+        }
+        System.runAs(c) {
+            System.assert(!CqGuard.check(CqGuard.VERIFY, 'NC-1', CqGuard.IMPLEMENT_STAGE, null, new Set<Id>{ c.Id }).allowed, 'a Contributor cannot verify');
+        }
+    }
+
+    @IsTest
     static void ownerOnlyAndAdmin() {
         User analyst = CqRoleUsers.make(CqRoleUsers.ANALYST);
         Id admin = UserInfo.getUserId();
