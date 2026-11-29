@@ -331,6 +331,7 @@ public with sharing class CqTriageImpact {
                     WHERE Id = :impactedId WITH USER_MODE];
                 if (ip.compliancequest__SQX_Nonconformance__c != recordId) { throw new AuraHandledException('That lot is not on this NC.'); }
                 update as user new compliancequest__SQX_NC_Impacted_Product__c(Id = impactedId, compliancequest__Lot_Quantity__c = quantity);
+                syncDefective(recordId);
                 return impactedId;
             }
             if (String.isBlank(lot)) { throw new AuraHandledException('Enter the lot number.'); }
@@ -343,6 +344,7 @@ public with sharing class CqTriageImpact {
                 compliancequest__SQX_Impacted_Part__c = nc.compliancequest__SQX_Part__c, compliancequest__Lot_Number__c = name,
                 compliancequest__Lot_Quantity__c = quantity);
             insert as user ip;
+            syncDefective(recordId);
             return ip.Id;
         } catch (DmlException e) {
             throw new AuraHandledException('CQ did not accept the lot: ' + e.getDmlMessage(0));
@@ -368,11 +370,25 @@ public with sharing class CqTriageImpact {
         try {
             delete as user ip;
             if (!units.isEmpty()) { delete as system units; }
+            syncDefective(recordId);
         } catch (DmlException e) {
             throw new AuraHandledException('CQ did not remove the lot: ' + e.getDmlMessage(0));
         } catch (SecurityException e) {
             throw new AuraHandledException('CQ did not remove the lot: ' + CqSave.DENIED);
         }
+    }
+
+    /**
+     * The NC's Defective Quantity is the total across its lots (Lou, 29 Nov: Impact and the rest of triage, such as CQ.AI's
+     * disposition suggestion, must agree). Kept in step whenever a lot or its units change; best effort, so a lot is never
+     * refused because the NC could not be updated. No lots left: the reported number stays.
+     */
+    static void syncDefective(Id recordId) {
+        List<AggregateResult> rs = [SELECT SUM(compliancequest__Lot_Quantity__c) q FROM compliancequest__SQX_NC_Impacted_Product__c
+            WHERE compliancequest__SQX_Nonconformance__c = :recordId WITH SYSTEM_MODE];
+        Decimal q = rs.isEmpty() ? null : (Decimal) rs[0].get('q');
+        if (q == null || q <= 0) { return; }
+        Database.update(new compliancequest__SQX_Nonconformance__c(Id = recordId, compliancequest__Defective_Quantity__c = q), false, AccessLevel.USER_MODE);
     }
 
     /** Adds a containment for one lot (impactedId) or for every lot (null), straight away. Returns its number. */

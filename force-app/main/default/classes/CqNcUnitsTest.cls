@@ -45,6 +45,7 @@ private class CqNcUnitsTest {
         System.assertEquals(lotId, x.lots[0].id);
         System.assertEquals(4, x.lots[0].units);
         System.assertEquals(4, x.lots[0].qty, 'the quantity is the count');
+        System.assertEquals(4, [SELECT compliancequest__Defective_Quantity__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :n.Id].compliancequest__Defective_Quantity__c, 'the NC agrees with its lots');
         System.assertEquals('Mixed', x.lots[0].whereIs);
         System.assertEquals('In Stock 2 · Shipped 1', x.lots[0].whereSplit);
         System.assertEquals('ERP', x.lots[0].whereFrom);
