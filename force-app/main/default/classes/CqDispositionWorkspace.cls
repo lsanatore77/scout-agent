@@ -86,6 +86,11 @@ public with sharing class CqDispositionWorkspace {
         @AuraEnabled public Boolean ncComplete = false;
     }
 
+    /** Rows as this user may read them: queried in system mode (sharing still applies), unreadable fields removed and left null. */
+    static List<SObject> readable(List<SObject> rows, System.Type listType) {
+        return (List<SObject>) JSON.deserialize(JSON.serialize(Security.stripInaccessible(AccessType.READABLE, rows).getRecords()), listType);
+    }
+
     /** The NC's triage risk and path, or nulls for someone who may not read them (a dispositioner needs no triage access). */
     public static String[] triage(Id ncId) {
         String[] out = new String[]{ null, null };
@@ -99,7 +104,7 @@ public with sharing class CqDispositionWorkspace {
 
     @AuraEnabled
     public static View getView(Id recordId) {
-        compliancequest__SQX_Nonconformance__c nc = [
+        compliancequest__SQX_Nonconformance__c nc = ((List<compliancequest__SQX_Nonconformance__c>) readable([
             SELECT Name, compliancequest__NC_Title__c, compliancequest__Description__c, compliancequest__SQX_Part__c,
                    compliancequest__SQX_Part__r.Name, compliancequest__SQX_Part__r.compliancequest__Part_Number__c, compliancequest__Lot_Number__c,
                    toLabel(compliancequest__Record_Stage__c), compliancequest__Status__c, Owner.Name,
@@ -108,7 +113,7 @@ public with sharing class CqDispositionWorkspace {
                    compliancequest__SQX_Investigation__r.compliancequest__Status__c, compliancequest__Due_Date_Investigation__c,
                    compliancequest__Defect_Code__c, compliancequest__Defect_Category__c, toLabel(compliancequest__Defect_Severity__c),
                    compliancequest__Defective_Quantity__c, compliancequest__Type__c, compliancequest__SQX_Supplier__c, compliancequest__SQX_Supplier__r.Name
-            FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH USER_MODE];
+            FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH SYSTEM_MODE], List<compliancequest__SQX_Nonconformance__c>.class))[0];
         View v = new View();
         v.name = nc.Name; v.title = nc.compliancequest__NC_Title__c; v.description = nc.compliancequest__Description__c;
         v.partId = nc.compliancequest__SQX_Part__c; v.lot = nc.compliancequest__Lot_Number__c;
@@ -124,10 +129,10 @@ public with sharing class CqDispositionWorkspace {
         whatsWrong(v, nc, recordId);
 
         Map<Id, Lot> byImpacted = new Map<Id, Lot>();
-        for (compliancequest__SQX_NC_Impacted_Product__c ip : [
+        for (compliancequest__SQX_NC_Impacted_Product__c ip : (List<compliancequest__SQX_NC_Impacted_Product__c>) readable([
                 SELECT Id, compliancequest__SQX_Impacted_Part__c, compliancequest__SQX_Impacted_Part__r.Name, compliancequest__SQX_Impacted_Part__r.compliancequest__Part_Number__c, compliancequest__Lot_Number__c,
                        compliancequest__Lot_Quantity__c, compliancequest__Total_Quantity_Disposed__c, compliancequest__Quantity_Left_To_Dispose__c
-                FROM compliancequest__SQX_NC_Impacted_Product__c WHERE compliancequest__SQX_Nonconformance__c = :recordId WITH USER_MODE ORDER BY Name]) {
+                FROM compliancequest__SQX_NC_Impacted_Product__c WHERE compliancequest__SQX_Nonconformance__c = :recordId WITH SYSTEM_MODE ORDER BY Name], List<compliancequest__SQX_NC_Impacted_Product__c>.class)) {
             Lot l = new Lot();
             l.impactedId = ip.Id; l.partId = ip.compliancequest__SQX_Impacted_Part__c; l.lot = ip.compliancequest__Lot_Number__c;
             l.partName = ip.compliancequest__SQX_Impacted_Part__r == null ? null : ip.compliancequest__SQX_Impacted_Part__r.Name;
@@ -137,11 +142,11 @@ public with sharing class CqDispositionWorkspace {
             byImpacted.put(ip.Id, l);
             v.lots.add(l);
         }
-        for (compliancequest__SQX_Disposition__c d : [
+        for (compliancequest__SQX_Disposition__c d : (List<compliancequest__SQX_Disposition__c>) readable([
                 SELECT Id, Name, compliancequest__SQX_NC_Impacted_Product__c, compliancequest__Disposition_Type__c,
                        compliancequest__Disposition_Quantity__c, compliancequest__Actual_Quantity_Disposed__c, compliancequest__Status__c,
                        compliancequest__Completed_On__c
-                FROM compliancequest__SQX_Disposition__c WHERE compliancequest__SQX_Nonconformance__c = :recordId WITH USER_MODE ORDER BY CreatedDate]) {
+                FROM compliancequest__SQX_Disposition__c WHERE compliancequest__SQX_Nonconformance__c = :recordId WITH SYSTEM_MODE ORDER BY CreatedDate], List<compliancequest__SQX_Disposition__c>.class)) {
             Lot l = byImpacted.get(d.compliancequest__SQX_NC_Impacted_Product__c);
             if (l == null) { continue; }
             l.records.add(rec(d));
@@ -172,10 +177,10 @@ public with sharing class CqDispositionWorkspace {
     static void whatsWrong(View v, compliancequest__SQX_Nonconformance__c nc, Id recordId) {
         v.failureCode = nc.compliancequest__Defect_Code__c; v.failureCategory = nc.compliancequest__Defect_Category__c;
         v.severity = nc.compliancequest__Defect_Severity__c; v.defective = nc.compliancequest__Defective_Quantity__c;
-        for (compliancequest__SQX_NC_Defect__c d : [
+        for (compliancequest__SQX_NC_Defect__c d : (List<compliancequest__SQX_NC_Defect__c>) readable([
                 SELECT compliancequest__Defect_Code__c, compliancequest__Defect_Category__c, toLabel(compliancequest__Severity__c),
                        compliancequest__Specification__c, compliancequest__Actual__c
-                FROM compliancequest__SQX_NC_Defect__c WHERE compliancequest__SQX_Nonconformance__c = :recordId WITH USER_MODE ORDER BY CreatedDate LIMIT 1]) {
+                FROM compliancequest__SQX_NC_Defect__c WHERE compliancequest__SQX_Nonconformance__c = :recordId WITH SYSTEM_MODE ORDER BY CreatedDate LIMIT 1], List<compliancequest__SQX_NC_Defect__c>.class)) {
             if (String.isBlank(v.failureCode)) { v.failureCode = d.compliancequest__Defect_Code__c; v.failureCategory = d.compliancequest__Defect_Category__c; }
             if (String.isBlank(v.severity)) { v.severity = d.compliancequest__Severity__c; }
             v.spec = d.compliancequest__Specification__c; v.actual = d.compliancequest__Actual__c;
@@ -188,9 +193,9 @@ public with sharing class CqDispositionWorkspace {
             v.investigationStatus = nc.compliancequest__SQX_Investigation__r.compliancequest__Status__c;
             v.investigationOpen = v.investigationStatus != 'Completed' && v.investigationStatus != 'Closed' && v.investigationStatus != 'Void';
             v.investigationDue = nc.compliancequest__Due_Date_Investigation__c;
-            for (compliancequest__SQX_Root_Cause__c r : [
+            for (compliancequest__SQX_Root_Cause__c r : (List<compliancequest__SQX_Root_Cause__c>) readable([
                     SELECT toLabel(compliancequest__Category__c), compliancequest__SQX_Root_Cause_Code__r.Name, compliancequest__Description__c
-                    FROM compliancequest__SQX_Root_Cause__c WHERE compliancequest__SQX_Investigation__c = :v.investigationId WITH USER_MODE ORDER BY CreatedDate LIMIT 1]) {
+                    FROM compliancequest__SQX_Root_Cause__c WHERE compliancequest__SQX_Investigation__c = :v.investigationId WITH SYSTEM_MODE ORDER BY CreatedDate LIMIT 1], List<compliancequest__SQX_Root_Cause__c>.class)) {
                 v.causeKnown = true;
                 v.causeCategory = r.compliancequest__Category__c;
                 String code = r.compliancequest__SQX_Root_Cause_Code__r == null ? null : r.compliancequest__SQX_Root_Cause_Code__r.Name;
@@ -224,21 +229,21 @@ public with sharing class CqDispositionWorkspace {
 
     /** Completed dispositions on this part from other NCs, with each NC's failure code, and whether a Rework was followed by the same defect again. */
     static void pastDispositions(View v, Id recordId) {
-        List<compliancequest__SQX_Disposition__c> ds = [
+        List<compliancequest__SQX_Disposition__c> ds = (List<compliancequest__SQX_Disposition__c>) readable([
             SELECT compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Nonconformance__r.Name, compliancequest__Disposition_Type__c,
                    compliancequest__Actual_Quantity_Disposed__c, compliancequest__Disposition_Quantity__c, compliancequest__Lot_Number__c,
                    compliancequest__Completed_On__c, compliancequest__SQX_Nonconformance__r.compliancequest__Defect_Code__c
             FROM compliancequest__SQX_Disposition__c
             WHERE compliancequest__SQX_Part__c = :v.partId AND compliancequest__SQX_Nonconformance__c != :recordId
               AND compliancequest__Status__c = 'Complete' AND compliancequest__Disposition_Type__c != null
-            WITH USER_MODE ORDER BY compliancequest__Completed_On__c DESC NULLS LAST, CreatedDate DESC LIMIT :EVIDENCE];
+            WITH SYSTEM_MODE ORDER BY compliancequest__Completed_On__c DESC NULLS LAST, CreatedDate DESC LIMIT :EVIDENCE], List<compliancequest__SQX_Disposition__c>.class);
         Set<Id> ncIds = new Set<Id>();
         for (compliancequest__SQX_Disposition__c d : ds) { ncIds.add(d.compliancequest__SQX_Nonconformance__c); }
         // an NC's failure code may only be on its Defect / Failure list
         Map<Id, String> listCode = new Map<Id, String>();
-        for (compliancequest__SQX_NC_Defect__c d : [
+        for (compliancequest__SQX_NC_Defect__c d : (List<compliancequest__SQX_NC_Defect__c>) readable([
                 SELECT compliancequest__SQX_Nonconformance__c, compliancequest__Defect_Code__c FROM compliancequest__SQX_NC_Defect__c
-                WHERE compliancequest__SQX_Nonconformance__c IN :ncIds AND compliancequest__Defect_Code__c != null WITH USER_MODE ORDER BY CreatedDate]) {
+                WHERE compliancequest__SQX_Nonconformance__c IN :ncIds AND compliancequest__Defect_Code__c != null WITH SYSTEM_MODE ORDER BY CreatedDate], List<compliancequest__SQX_NC_Defect__c>.class)) {
             if (!listCode.containsKey(d.compliancequest__SQX_Nonconformance__c)) { listCode.put(d.compliancequest__SQX_Nonconformance__c, d.compliancequest__Defect_Code__c); }
         }
         for (compliancequest__SQX_Disposition__c d : ds) {
@@ -259,9 +264,9 @@ public with sharing class CqDispositionWorkspace {
         }
         if (firstRework.isEmpty()) { return; }
         Map<String, Datetime> lastReported = new Map<String, Datetime>();
-        for (compliancequest__SQX_Nonconformance__c n : [
+        for (compliancequest__SQX_Nonconformance__c n : (List<compliancequest__SQX_Nonconformance__c>) readable([
                 SELECT compliancequest__Defect_Code__c, CreatedDate FROM compliancequest__SQX_Nonconformance__c
-                WHERE compliancequest__SQX_Part__c = :v.partId AND compliancequest__Defect_Code__c IN :firstRework.keySet() WITH USER_MODE]) {
+                WHERE compliancequest__SQX_Part__c = :v.partId AND compliancequest__Defect_Code__c IN :firstRework.keySet() WITH SYSTEM_MODE], List<compliancequest__SQX_Nonconformance__c>.class)) {
             Datetime was = lastReported.get(n.compliancequest__Defect_Code__c);
             if (was == null || n.CreatedDate > was) { lastReported.put(n.compliancequest__Defect_Code__c, n.CreatedDate); }
         }
@@ -497,17 +502,17 @@ public with sharing class CqDispositionWorkspace {
         }
 
         Result res = new Result();
-        for (compliancequest__SQX_Disposition__c d : [
+        for (compliancequest__SQX_Disposition__c d : (List<compliancequest__SQX_Disposition__c>) readable([
                 SELECT Id, Name, compliancequest__Disposition_Type__c, compliancequest__Disposition_Quantity__c, compliancequest__Actual_Quantity_Disposed__c,
                        compliancequest__Status__c, compliancequest__Completed_On__c
-                FROM compliancequest__SQX_Disposition__c WHERE Id IN :doneIds WITH USER_MODE ORDER BY Name]) {
+                FROM compliancequest__SQX_Disposition__c WHERE Id IN :doneIds WITH SYSTEM_MODE ORDER BY Name], List<compliancequest__SQX_Disposition__c>.class)) {
             res.done.add(rec(d));
         }
         // whatever is still left on a lot gets a new draft, so the next person picks it up
         try {
             res.remainders = CqTriageNext.createDraftDispositions(recordId, v.dispDue == null ? Date.today().addDays(CqTriageNext.DISPOSITION_DAYS) : v.dispDue);
         } catch (DmlException e) { /* the dispositions are complete; a missing draft for the rest is not worth failing over */ } catch (SecurityException e) { /* as above */ }
-        res.ncComplete = [SELECT compliancequest__Is_Disposition_Complete__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH USER_MODE].compliancequest__Is_Disposition_Complete__c == true;
+        res.ncComplete = ((List<compliancequest__SQX_Nonconformance__c>) readable([SELECT compliancequest__Is_Disposition_Complete__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH SYSTEM_MODE], List<compliancequest__SQX_Nonconformance__c>.class))[0].compliancequest__Is_Disposition_Complete__c == true;
         return res;
     }
 
