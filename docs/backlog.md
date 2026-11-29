@@ -297,3 +297,7 @@ QMS connectors). Early version, aimed at manufacturers. Later: compare its full 
   To revert Dallas: remove the two role groups and CQ NC Owner; re-add CQAI_Can_Disposition, CQAI_NC_Complete_Corrections, CQAI_NC_Verify.
   To revert Chicago: remove Contributor, CQ Task Assignee, CQ NC Approver.
   Known gaps: Close is owner-only in CqImplementWorkspace (an Approver who is not the owner can't close); Verify is still a separate set (in Analyst).
+- **Roles caveat (28 Nov):** roles are enforced in our workspaces (custom permission + Apex class access per stage), not in CQ's
+  standard pages: every working role also gets a broad CQ group (NC Owner etc.), so through CQ's own pages a Coordinator could
+  still investigate or close. Options later: keep users in our workspaces (current direction), or slimmer copies of CQ's groups
+  (must be redone on CQ upgrades).
