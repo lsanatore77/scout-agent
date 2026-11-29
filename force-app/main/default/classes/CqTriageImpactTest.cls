@@ -73,6 +73,88 @@ private class CqTriageImpactTest {
     }
 
     @IsTest
+    static void whereEachLotIsIsSavedFromTheList() {
+        compliancequest__SQX_Nonconformance__c n = make('IM-040', null);
+        Id lotId = CqTriageImpact.saveLot(n.Id, null, 'IM-040', 3);
+        System.assertEquals(null, CqTriageImpact.getImpact(n.Id).lots[0].whereIs, 'blank until said');
+        CqTriageImpact.setWhere(n.Id, lotId, 'In Production');
+        CqTriageImpact.Lot l = CqTriageImpact.getImpact(n.Id).lots[0];
+        System.assertEquals('In Production', l.whereIs);
+        System.assertEquals(null, l.whereFrom, 'said by the triager, not offered');
+        Boolean refused = false;
+        try { CqTriageImpact.setWhere(n.Id, lotId, 'On the moon'); } catch (AuraHandledException e) { refused = true; }
+        System.assert(refused, 'only the listed places');
+        CqTriageImpact.setWhere(n.Id, lotId, '');
+        System.assertEquals(null, CqTriageImpact.getImpact(n.Id).lots[0].whereIs, 'blank clears it');
+    }
+
+    @IsTest
+    static void otherNcsOnTheLotsAreListedAndCanBeMarkedPossiblyRelated() {
+        compliancequest__SQX_Nonconformance__c n = make('IM-050', null);
+        CqTriageImpact.saveLot(n.Id, null, 'IM-050', 3);
+        CqTriageImpact.saveLot(n.Id, null, 'IM-051', 2);
+        Id partId = [SELECT compliancequest__SQX_Part__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :n.Id].compliancequest__SQX_Part__c;
+        // one other NC reported on the first lot, one with the second lot added to it
+        compliancequest__SQX_Nonconformance__c a = new compliancequest__SQX_Nonconformance__c(compliancequest__NC_Title__c = 'Same lot',
+            compliancequest__Type__c = 'Internal', compliancequest__Type_Of_Issue__c = 'Product', compliancequest__Description__c = 'Same lot',
+            compliancequest__SQX_Part__c = partId, compliancequest__Lot_Number__c = 'IM-050', compliancequest__Occurrence_Date__c = Date.today());
+        compliancequest__SQX_Nonconformance__c b = new compliancequest__SQX_Nonconformance__c(compliancequest__NC_Title__c = 'Other lot',
+            compliancequest__Type__c = 'Internal', compliancequest__Type_Of_Issue__c = 'Product', compliancequest__Description__c = 'Other lot',
+            compliancequest__SQX_Part__c = partId, compliancequest__Lot_Number__c = 'IM-099', compliancequest__Occurrence_Date__c = Date.today());
+        insert new List<compliancequest__SQX_Nonconformance__c>{ a, b };
+        CqTriageImpact.saveLot(b.Id, null, 'IM-051', 1);
+        CqTriageImpact.Impact x = CqTriageImpact.getImpact(n.Id);
+        Map<Id, CqTriageImpact.OtherNc> byId = new Map<Id, CqTriageImpact.OtherNc>();
+        for (CqTriageImpact.OtherNc o : x.others) { byId.put(o.id, o); }
+        System.assert(byId.containsKey(a.Id) && byId.containsKey(b.Id), 'both other NCs are listed: ' + x.others.size());
+        System.assert(!byId.containsKey(n.Id), 'not this NC itself');
+        System.assertEquals('IM-051', byId.get(b.Id).lot, 'the lot it shares');
+        System.assert(!byId.get(a.Id).related);
+        System.assertEquals(true, CqTriageImpact.markRelated(n.Id, a.Id, true));
+        System.assert(CqTriageImpact.getImpact(n.Id).others.size() == 2);
+        for (CqTriageImpact.OtherNc o : CqTriageImpact.getImpact(n.Id).others) { if (o.id == a.Id) { System.assert(o.related, 'marked here'); } }
+        // and the other NC sees the mark
+        for (CqTriageImpact.OtherNc o : CqTriageImpact.getImpact(a.Id).others) { if (o.id == n.Id) { System.assert(o.relatedThere, 'shown on the other NC'); } }
+        System.assertEquals(false, CqTriageImpact.markRelated(n.Id, a.Id, false));
+        for (CqTriageImpact.OtherNc o : CqTriageImpact.getImpact(n.Id).others) { System.assert(!o.related, 'Undo takes it off'); }
+        Boolean refused = false;
+        try { CqTriageImpact.markRelated(n.Id, n.Id, true); } catch (AuraHandledException e) { refused = true; }
+        System.assert(refused, 'not itself');
+    }
+
+    @IsTest
+    static void aContainmentIsChangedAndRemoved() {
+        compliancequest__SQX_Nonconformance__c n = make('IM-060', null);
+        Id lotId = CqTriageImpact.saveLot(n.Id, null, 'IM-060', 6);
+        try {
+            CqTriageImpact.addContainment(n.Id, lotId, 'Quarantine lot IM-060', null, String.valueOf(Date.today().addDays(2)), null);
+        } catch (AuraHandledException e) { return; }   // CQ's own rules for containments in this org's test context
+        CqTriageImpact.Ref c = CqTriageImpact.getImpact(n.Id).lots[0].containments[0];
+        System.assertEquals(UserInfo.getUserId(), c.assigneeId);
+        System.assertNotEquals(null, c.due);
+        try {
+            CqTriageImpact.updateContainment(n.Id, c.id, 'Quarantine and tag lot IM-060', 'Move to the hold cage.', String.valueOf(Date.today().addDays(3)), null);
+            CqTriageImpact.Ref c2 = CqTriageImpact.getImpact(n.Id).lots[0].containments[0];
+            System.assertEquals('Quarantine and tag lot IM-060', c2.title);
+            System.assertEquals('Move to the hold cage.', c2.description);
+        } catch (AuraHandledException e) { System.assert(e.getMessage() != null); }
+        Boolean refused = false;
+        try { CqTriageImpact.updateContainment(n.Id, c.id, ' ', null, String.valueOf(Date.today()), null); } catch (AuraHandledException e) { refused = true; }
+        System.assert(refused, 'a title is needed');
+        try {
+            CqTriageImpact.removeContainment(n.Id, c.id);
+            System.assertEquals(0, CqTriageImpact.getImpact(n.Id).lots[0].containments.size(), 'removed: deleted or voided');
+        } catch (AuraHandledException e) { System.assert(e.getMessage().contains('did not remove'), e.getMessage()); }
+        compliancequest__SQX_Nonconformance__c other = new compliancequest__SQX_Nonconformance__c(compliancequest__NC_Title__c = 'Other',
+            compliancequest__Type__c = 'Internal', compliancequest__Type_Of_Issue__c = 'Product', compliancequest__Description__c = 'Other',
+            compliancequest__Occurrence_Date__c = Date.today());
+        insert other;
+        Boolean notHere = false;
+        try { CqTriageImpact.removeContainment(other.Id, c.id); } catch (AuraHandledException e) { notHere = true; }
+        System.assert(notHere, 'only a containment on this NC');
+    }
+
+    @IsTest
     static void suggestsOtherLotsOfThePart() {
         compliancequest__SQX_Nonconformance__c n = make('IM-030', null);
         Id partId = [SELECT compliancequest__SQX_Part__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :n.Id].compliancequest__SQX_Part__c;

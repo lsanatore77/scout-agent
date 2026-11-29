@@ -8,6 +8,10 @@ import getImpact from '@salesforce/apex/CqTriageImpact.getImpact';
 import saveLot from '@salesforce/apex/CqTriageImpact.saveLot';
 import removeLot from '@salesforce/apex/CqTriageImpact.removeLot';
 import addContainment from '@salesforce/apex/CqTriageImpact.addContainment';
+import updateContainment from '@salesforce/apex/CqTriageImpact.updateContainment';
+import removeContainment from '@salesforce/apex/CqTriageImpact.removeContainment';
+import setWhere from '@salesforce/apex/CqTriageImpact.setWhere';
+import markRelated from '@salesforce/apex/CqTriageImpact.markRelated';
 import getRisk from '@salesforce/apex/CqTriageRisk.getRisk';
 import notSameProblem from '@salesforce/apex/CqTriageRepeat.notSame';
 import restoreRepeat from '@salesforce/apex/CqTriageRepeat.restore';
@@ -76,7 +80,9 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     lotError;
     newLot = null;      // the + Add Lot row while it is open: { lot, qty }
     notAffected = {};   // suggested lots set aside as Not Affected (this triage only)
-    cn = null;          // the Add Containment pop-up while it is open: { lotId, lotName, title, desc, due, assignee, saving, error }
+    cn = null;          // the containment pop-up while it is open: { editId, lotId, lotName, place, title, desc, due, assignee, saving, error }
+    relBusy = false;    // a Possibly Related mark being saved
+    relError;
     added = [];         // containments added in this triage: { key, name, title, due }
     showGlance = false; // Triage at a Glance pop-up (in the page)
     rk;
@@ -441,12 +447,16 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
         const all = this.imp.allLots || [];
         return (this.imp.lots || []).map((l, i) => {
             const key = l.id || 'pending';
-            const own = (l.containments || []).map((c) => ({ key: key + c.id, id: c.id, name: c.name, url: '/' + c.id, title: c.title }));
-            const every = all.map((c) => ({ key: key + c.id, id: c.id, name: c.name, url: '/' + c.id, title: c.title + ' (all lots)' }));
+            const own = (l.containments || []).map((c) => ({ key: key + c.id, id: c.id, name: c.name, titleText: c.title, titleTip: c.title }));
+            const every = all.map((c) => ({ key: key + c.id, id: c.id, name: c.name, titleText: c.title + ' (all lots)', titleTip: c.title + ' (all lots)' }));
             const cns = [...own, ...every];
-            return { ...l, key, i, sub: [l.reported ? 'Reported' : '', l.part].filter(Boolean).join(' · '),
+            const place = l.whereIs || '';
+            const places = [{ value: '', label: 'Choose…', selected: !place }].concat((this.imp.whereOptions || []).map((o) => ({ value: o, label: o, selected: o === place })));
+            return { ...l, key, i, part: l.part || '—',
                 qtyText: l.qty == null ? '' : String(l.qty), cns, hasCn: cns.length > 0,
                 canAddCn: !l.pending && this.lotsEditable, needQty: l.pending, qtyOff: !this.lotsEditable || this.lotBusy,
+                places, whereOff: l.pending || !this.lotsEditable || this.lotBusy,
+                whereTip: l.pending ? 'Save the quantity first' : 'Where the lot is now: it decides the containment CQ.AI suggests',
                 showRemove: l.canRemove && this.lotsEditable };
         });
     }
@@ -516,6 +526,44 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
         const id = event.currentTarget.dataset.id;
         await this.lotCall(() => removeLot({ recordId: this.recordId, impactedId: id }));
     }
+    /** Where Is It? (board 11): saved on the lot straight away. */
+    async handleWhere(event) {
+        const id = event.target.dataset.id;
+        const value = event.target.value;
+        if (!id) { return; }
+        await this.lotCall(() => setWhere({ recordId: this.recordId, impactedId: id, value }));
+    }
+    // Other NCs on These Lots (board 11): every other NC with one of these lots; Possibly Related marks one to look at
+    get otherRows() {
+        const list = (this.imp && this.imp.others) || [];
+        return list.map((o) => ({ ...o, url: '/' + o.id, lot: o.lot || '—', title: o.title || '—', owner: o.owner || '—',
+            when: this.dateText(o.reported), canMark: this.lotsEditable,
+            thereTip: o.name + ' marked this NC Possibly Related',
+            rowCls: o.related || o.relatedThere ? 'rel' : '' }));
+    }
+    get hasOthers() { return this.otherRows.length > 0; }
+    get othersLine() {
+        const list = (this.imp && this.imp.others) || [];
+        if (!list.length) { return ''; }
+        const open = list.filter((o) => o.open).length;
+        const rel = list.filter((o) => o.related || o.relatedThere).length;
+        return list.length + ' found · ' + open + ' open' + (rel ? ' · ' + rel + ' possibly related' : '');
+    }
+    dateText(d) { return d ? new Date(String(d).length === 10 ? d + 'T00:00:00' : d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '—'; }
+    async handleRelated(event) {
+        const id = event.currentTarget.dataset.id;
+        const on = event.currentTarget.dataset.on === 'true';
+        if (this.relBusy || !id) { return; }
+        this.relBusy = true; this.relError = undefined;
+        this.ensureStarted();
+        try {
+            await markRelated({ recordId: this.recordId, otherId: id, marked: on });
+            this.imp = { ...this.imp, others: (this.imp.others || []).map((o) => (o.id === id ? { ...o, related: on } : o)) };
+        } catch (e) {
+            this.relError = this.errText(e, 'The mark was not saved.');
+        }
+        this.relBusy = false;
+    }
     // CQ.AI's suggested lots: other lots of the part worth checking; Add Lot or Not Affected
     get suggestionRows() {
         if (!this.imp || !this.lotsEditable) { return []; }
@@ -526,17 +574,67 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     get allLotCns() { return this.imp ? (this.imp.allLots || []).map((c) => ({ ...c, key: c.id, url: '/' + c.id })) : []; }
     get canAddAll() { return this.lotsEditable; }
     // Add Containment: a pop-up for one lot (or all lots); created in CQ straight away, linked to the lot
+    /** What CQ.AI suggests depends on where the lot is (board 11): in stock, in production, at receiving, shipped... */
     get cnSuggestions() {
         const lot = this.cn && this.cn.lotName;
-        const defs = [lot ? 'Hold lot ' + lot : 'Hold all lots of this part on hand', lot ? '100% inspect what is left of lot ' + lot : '100% inspect remaining stock of this part', 'Stop the process until the cause is known'];
+        const the = lot ? 'lot ' + lot : 'every lot of this part';
+        const by = {
+            'In Stock': ['Quarantine ' + the + ' in the warehouse', 'Block ' + the + ' in the ERP', 'Tag and segregate ' + the],
+            'In Production': ['Stop the line running ' + the, 'Hold the work order for ' + the, '100% inspect ' + the + ' before it moves on'],
+            'At Receiving': ['Hold ' + the + ' at receiving', 'Reject ' + the + ' and tell the supplier', '100% inspect ' + the + ' at receiving'],
+            'Shipped': ['Stop further shipments of ' + the, 'Identify the customers who received ' + the, 'Quarantine what is left of ' + the],
+            'In Finished Goods': ['Hold the finished goods made with ' + the, 'Identify the finished goods lots that used ' + the, 'Stop shipments of those finished goods'],
+            'Unknown': ['Locate ' + the, 'Hold ' + the + ' wherever it is found', 'Check shipments of ' + the]
+        };
+        const defs = by[this.cn && this.cn.place] || [lot ? 'Hold lot ' + lot : 'Hold all lots of this part on hand', lot ? '100% inspect what is left of lot ' + lot : '100% inspect remaining stock of this part', 'Stop the process until the cause is known'];
         return defs.map((t, i) => ({ key: 'c' + i, text: t, pressed: this.cn && this.cn.title === t ? 'true' : 'false', cls: 'cq-chip' + (i === 0 ? ' ai' : '') }));
     }
+    get cnSuggestLabel() { return this.cn && this.cn.place ? 'CQ.AI Suggests for a Lot ' + this.cn.place : 'CQ.AI Suggests'; }
+    placeOf(lotId) {
+        const l = this.imp && (this.imp.lots || []).find((x) => x.id === lotId);
+        if (l) { return l.whereIs || null; }
+        // all lots: the place when every lot shares one
+        const set = new Set((this.imp ? this.imp.lots || [] : []).map((x) => x.whereIs || ''));
+        return set.size === 1 ? [...set][0] || null : null;
+    }
     openCn(lotId, lotName) {
-        this.cn = { lotId: lotId || null, lotName: lotName || null, title: '', desc: '', due: this.inDays(1), assignee: userId, saving: false, error: undefined };
+        this.cn = { editId: null, lotId: lotId || null, lotName: lotName || null, place: this.placeOf(lotId || null), title: '', desc: '', due: this.inDays(1), assignee: userId, saving: false, error: undefined };
     }
     handleAddCn(event) { this.openCn(event.currentTarget.dataset.id, event.currentTarget.dataset.lot); }
     handleAddAllCn() { this.openCn(null, null); }
-    get cnTitle() { return this.cn && this.cn.lotName ? 'Add Containment for Lot ' + this.cn.lotName : 'Add Containment for All Lots'; }
+    /** Clicking a containment opens it in this pop-up to change or remove (never CQ's own containment page). */
+    handleCnOpen(event) {
+        const id = event.currentTarget.dataset.id;
+        if (!this.imp) { return; }
+        let ref; let lot;
+        (this.imp.lots || []).forEach((l) => { (l.containments || []).forEach((c) => { if (c.id === id) { ref = c; lot = l; } }); });
+        if (!ref) { ref = (this.imp.allLots || []).find((c) => c.id === id); }
+        if (!ref) { return; }
+        this.cn = { editId: ref.id, name: ref.name, status: ref.status, lotId: lot ? lot.id : null, lotName: lot ? lot.lot : null,
+            place: this.placeOf(lot ? lot.id : null), title: ref.title || '', desc: ref.description || '', due: ref.due || this.inDays(1),
+            assignee: ref.assigneeId || userId, saving: false, error: undefined, readOnly: !this.lotsEditable };
+    }
+    get cnCanRemove() { return !!this.cn && !!this.cn.editId && this.lotsEditable && this.cn.status !== 'Completed'; }
+    get cnRemoveLabel() { return this.cn && this.cn.removing ? 'Removing…' : 'Remove'; }
+    async handleCnRemove() {
+        const c = this.cn;
+        if (!c || !c.editId || c.saving) { return; }
+        this.cn = { ...c, saving: true, removing: true, error: undefined };
+        try {
+            await removeContainment({ recordId: this.recordId, containmentId: c.editId });
+            this.added = this.added.filter((a) => a.name !== c.name);
+            this.cn = null;
+            this.persist();
+            await this.loadImpact();
+            this.dispatchEvent(new CustomEvent('changed'));
+        } catch (e) {
+            this.cn = { ...c, saving: false, removing: false, error: this.errText(e, 'Could not remove the containment.') };
+        }
+    }
+    get cnTitle() {
+        if (this.cn && this.cn.editId) { return 'Containment ' + this.cn.name; }
+        return this.cn && this.cn.lotName ? 'Add Containment for Lot ' + this.cn.lotName : 'Add Containment for All Lots';
+    }
     get cnSub() { return (this.g.name || '') + (this.cn && this.cn.lotName ? ' · Lot ' + this.cn.lotName : ' · Every lot on this NC') + (this.imp && this.imp.partName ? ' · ' + this.imp.partName : ''); }
     handleCnPick(event) { this.cn = { ...this.cn, title: event.currentTarget.dataset.t }; }
     handleCnInput(event) { this.cn = { ...this.cn, [event.target.dataset.f]: event.target.value }; }
@@ -544,12 +642,26 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     handleCnCancel() { if (this.cn && !this.cn.saving) { this.cn = null; } }
     handleCnKey(event) { if (event.key === 'Escape') { this.handleCnCancel(); } }
     get cantCn() { return !this.cn || this.cn.saving || !String(this.cn.title).trim() || !this.cn.due; }
-    get cnSaveLabel() { return this.cn && this.cn.saving ? 'Adding…' : 'Add Containment'; }
+    get cnSaveLabel() {
+        if (this.cn && this.cn.editId) { return this.cn.saving && !this.cn.removing ? 'Saving…' : 'Save Changes'; }
+        return this.cn && this.cn.saving ? 'Adding…' : 'Add Containment';
+    }
     async handleCnSave() {
         if (this.cantCn) { return; }
         const c = this.cn;
         this.cn = { ...c, saving: true, error: undefined };
         this.ensureStarted();
+        if (c.editId) {
+            try {
+                await updateContainment({ recordId: this.recordId, containmentId: c.editId, title: String(c.title).trim(), description: c.desc, dueDate: c.due, assigneeId: c.assignee });
+                this.cn = null;
+                await this.loadImpact();
+                this.dispatchEvent(new CustomEvent('changed'));
+            } catch (e) {
+                this.cn = { ...c, saving: false, error: this.errText(e, 'Could not save the containment.') };
+            }
+            return;
+        }
         try {
             const name = await addContainment({ recordId: this.recordId, impactedId: c.lotId, title: String(c.title).trim(), description: c.desc, dueDate: c.due, assigneeId: c.assignee });
             this.added = [...this.added, { key: name, name, title: String(c.title).trim(), due: c.due, lot: c.lotName }];
@@ -566,21 +678,6 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
         const d = this.added.map((a) => a.due).filter(Boolean).sort();
         return d.length ? d[0] : null;
     }
-    // What We Know: from the glance and the lots
-    get factLines() {
-        const same = this.fact('risk', 'Same lot');
-        const comp = this.fact('risk', 'Complaints');
-        const lots = this.storedLots.map((l) => l.lot + ' (' + l.qty + ')');
-        const lines = [
-            { t: lots.length ? 'Lots on this NC: ' + lots.join(', ') + '.' : this.g.lot ? 'Lot ' + this.g.lot + ' is reported; its quantity is not recorded yet.' : 'No lot recorded.', warn: !lots.length },
-            { t: this.contained ? this.cnCount + (this.cnCount === 1 ? ' containment' : ' containments') + ' on this NC.' : 'No containment is recorded on this NC yet.', warn: !this.contained },
-            same && { t: same.v + '.', warn: same.warn },
-            comp && { t: 'Complaints: ' + comp.v + '.', warn: comp.warn },
-            { t: 'Hold status and shipments come from the lot records (Lot Stock and Lot Shipments) when they are kept.', muted: true }
-        ].filter(Boolean);
-        return lines.map((l, i) => ({ key: 'f' + i, text: l.t, cls: 'fline' + (l.warn ? ' bad' : l.muted ? ' muted' : '') }));
-    }
-
     // ---- step 2: risk heat map
     get heatRows() {
         const r = this.rk || {};
@@ -866,7 +963,8 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     }
     get cantNext() { return !!this.blocker || this.saving; }
     get cantBack() { return this.step === 0 || this.saving; }
-    get nextLabel() { return this.saving ? 'Saving…' : this.step === this.last ? 'Complete Triage' : 'Next'; }
+    /** Impact names the next step (board 11, Lou 29 Nov: Next: Risk); the other steps keep the arrows for now. */
+    get nextLabel() { return this.saving ? 'Saving…' : this.step === this.last ? 'Complete Triage' : this.step === 0 ? 'Next: Risk' : 'Next'; }
     /**
      * In the workspace, the first step past the glance is the start of triage: a Draft NC moves to Triage through
      * CQ's own Submit (the server leaves any other stage alone). Looking at the glance changes nothing.
@@ -901,7 +999,7 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     buildSummary() {
         return [
             { k: 'Lots', v: this.storedLots.length ? this.storedLots.map((l) => l.lot + ' (' + l.qty + ')').join(', ') : 'None' },
-            { k: 'Containment', v: this.contained ? this.lotRows.reduce((a, r) => a.concat(r.cns.filter((c) => !a.some((x) => x.id === c.id))), []).map((c) => c.name + ' ' + c.title).join('; ') : 'None' },
+            { k: 'Containment', v: this.contained ? this.lotRows.reduce((a, r) => a.concat(r.cns.filter((c) => !a.some((x) => x.id === c.id))), []).map((c) => c.name + ' ' + c.titleText).join('; ') : 'None' },
             { k: 'Risk', v: this.risk + ' · score ' + this.score + ' (' + this.sevLabel + ' severity x ' + this.likLabel + ' likelihood)'
                 + (this.escaped ? ' · High because of complaints on the lot' : '')
                 + (this.riskChanged ? ' · changed from CQ.AI ' + this.suggestedRisk : ' · as CQ.AI suggested') },

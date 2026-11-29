@@ -156,3 +156,43 @@ input.lotin { width: 100%; max-width: 240px; box-sizing: border-box; }
 .glancein .glancebody { padding: 0; }
 .cq-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .glancehide { display: none; }
+/* Impact, board 11 (Lou, 29 Nov): an instruction under the title; three type sizes (step title, 14 for what you read or
+   click, 13 for headings and grey text); Lot, Part, Where Is It?, Quantity, Containment and its title side by side;
+   plain links under the table; Other NCs on These Lots under a line. Page-local while cqStyles is on hold. */
+.impact .instr { margin: -6px 0 14px; font-size: var(--cq-fs-para); color: var(--cq-ink); max-width: 80ch; }
+.impact .cq-tbl th { font-size: var(--cq-fs-label); }
+.impact .cq-tbl td, .impact .smalllink, .impact .cq-infobox { font-size: var(--cq-fs-para); }
+.impact .cq-tbl td .cq-sub, .impact .cq-sub { font-size: var(--cq-fs-meta); }
+.impact .cut { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.impact td.cut { display: table-cell; }
+.impact .nowrap { white-space: nowrap; }
+.cq-tbl.lots .c-lot { width: 150px; }
+.cq-tbl.lots .c-part { width: 110px; }
+.cq-tbl.lots .c-where { width: 160px; }
+.cq-tbl.lots .c-qty { width: 100px; }
+.cq-tbl.lots .c-cn { width: 120px; }
+.cq-tbl.lots .c-rm { width: 76px; }
+.impact input.qty { width: calc(5ch + 20px); text-align: right; }
+.impact select.where { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--cq-fs-para); padding: 3px 6px;
+                       border: 1px solid var(--cq-line-field); border-radius: var(--cq-r-field); background: var(--cq-bg); color: var(--cq-ink); }
+.impact .fromrec { margin-top: 2px; }
+.cnlist { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cnlist .cnname { text-align: left; }
+.impact .lotacts { gap: 24px; margin-top: 10px; }
+.others { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--cq-line); }
+.othead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+.othead .cq-strong { font-size: var(--cq-fs-para); }
+.cq-tbl.othtbl { table-layout: fixed; }
+.othtbl .c-onc { width: 110px; }
+.othtbl .c-olot { width: 130px; }
+.othtbl .c-ostage { width: 170px; }
+.othtbl .c-oown { width: 120px; }
+.othtbl .c-orep { width: 84px; }
+.othtbl .c-orel { width: 200px; }
+/* a row marked Possibly Related: pale amber, the only amber on the table */
+.othtbl tr.rel > td { background: #fdf8f0; }
+.relmark { color: var(--cq-warn-fg); font-weight: 600; }
+.othtbl .undo { margin-left: 8px; font-size: var(--cq-fs-meta); }
+/* the containment pop-up: Remove at the left of the footer */
+.cnfoot { display: flex; align-items: center; gap: 8px; }
+.cnfoot .cq-grow { flex: 1 1 auto; }

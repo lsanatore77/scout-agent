@@ -58,7 +58,7 @@ export default class CqWsShell extends LightningElement {
     detailsOpen = false;
     get showDetailsLink() { return !!this.recordId && !this.hideDetails; }
     get detailsOnly() { return !this.showFoot && this.showDetailsLink; }
-    get detailsLabel() { return this.detailsOpen ? 'Hide Details \u25B4' : 'More Details \u25BE'; }
+    get detailsLabel() { return this.detailsOpen ? 'Hide Details ▴' : 'More Details ▾'; }
     get detailsExpanded() { return String(this.detailsOpen); }
     handleDetails() { this.detailsOpen = !this.detailsOpen; }
 
@@ -122,6 +122,8 @@ export default class CqWsShell extends LightningElement {
     get stepRows() {
         return (this.steps || []).map((s, i) => ({
             ...s, i, n: s.mark !== undefined ? s.mark : i + 1,
+            // a finished step shows a green tick; the current one its number in blue; one not reached its number in grey (Lou, 29 Nov)
+            markText: s.done && !s.active ? '✓' : (s.mark !== undefined ? s.mark : i + 1),
             current: s.active ? 'step' : null,
             subCls: 'ssub' + (s.alert ? ' alert' : ''),
             cls: 'step' + (s.active ? ' active' : '') + (s.done ? ' done' : '') + (s.later ? ' later' : '')
@@ -133,7 +135,11 @@ export default class CqWsShell extends LightningElement {
      *  that row instead, and the forward arrow is greyed. */
     hasFootSlot = false;
     handleFootChange(event) { this.hasFootSlot = event.target.assignedElements().length > 0; }
-    get footActsCls() { return 'footacts' + (this.blocker || this.hasFootSlot || this.nextIsAction ? '' : ' none'); }
+    get footActsCls() { return 'footacts' + (this.blocker || this.hasFootSlot || this.nextInRow ? '' : ' none'); }
+    /** A named Next on a step with nothing to go back to (the first step: Next: Risk) takes the arrows' place on the footer line. */
+    get nextInNav() { return this.nextIsAction && this.backDisabled && this.nextLabel !== 'Saving…'; }
+    get nextInRow() { return this.nextIsAction && !this.nextInNav; }
+    get navArrowsCls() { return 'navarrows' + (this.nextInNav ? ' none' : ''); }
     get nextIsAction() { const l = this.nextLabel || 'Next'; return l !== 'Next' && l !== 'Saving…'; }
     get nextArrowOff() { return this.nextDisabled || this.nextIsAction; }
     get nextTitle() { return this.nextIsAction ? 'Next' : this.nextLabel || 'Next'; }

@@ -6,10 +6,10 @@
 .cq-hl { border-radius: var(--cq-r-card) var(--cq-r-card) 0 0; }
 .cq-hl-k { font-weight: 400; }
 .cq-rail .step { border-radius: var(--cq-r-card); }
-/* Step markers, every workspace (Lou, 28 Nov): numbers only, no checkmark. Current = filled blue; finished = blue outline
-   and digit; not reached = grey. Green is for outcomes, not progress. Shell-local while cqStyles is on hold: backlog. */
+/* Step markers, every workspace (Lou, 29 Nov, board 11): current = filled blue with its number; finished = green with a
+   tick; not reached = an empty grey circle with its number. Shell-local while cqStyles is on hold: backlog. */
 .cq-rail .mark { width: 20px; height: 20px; border-radius: 50%; margin-top: 0; font-size: var(--cq-fs-micro); font-variant-numeric: tabular-nums; }
-.cq-rail .step.done .mark { background: var(--cq-bg); border-color: var(--cq-link); color: var(--cq-link); font-size: var(--cq-fs-micro); }
+.cq-rail .step.done .mark { background: var(--cq-pos-solid); border-color: var(--cq-pos-solid); color: #fff; font-size: var(--cq-fs-sm); }
 .cq-rail .step.active .mark { background: var(--cq-link); border-color: var(--cq-link); color: #fff; }
 /* 'Picked up where you left off.' sits on the step title's line, at the right, so it takes no line of its own */
 .cq-ws-main { position: relative; }
@@ -61,3 +61,6 @@
 .arrow:focus-visible { outline: 2px solid var(--cq-link); outline-offset: 2px; }
 .arrow:disabled { color: var(--cq-line-field); background: none; cursor: default; }
 .arrow svg { width: 22px; height: 22px; }
+/* a named Next on the first step sits where the arrows would be */
+.navbtn { margin-left: auto; }
+.navarrows.none { display: none; }
