@@ -498,7 +498,10 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
         if (this.unpickedLot) { return 'Lot ' + this.unpickedLot.lot + ' needs its units'; }
         const n = this.storedLots.length, c = this.cnCount;
         if (!n) { return c ? c + (c === 1 ? ' containment' : ' containments') : 'No lot'; }
-        return n + (n === 1 ? ' lot' : ' lots') + (c ? ' · ' + c + (c === 1 ? ' containment' : ' containments') : '');
+        // serialized lots: how many units are picked (board 15)
+        const u = this.storedLots.filter((l) => l.serialized).reduce((t, l) => t + (l.units || 0), 0);
+        const units = u ? ' · ' + u + (u === 1 ? ' unit' : ' units') : '';
+        return n + (n === 1 ? ' lot' : ' lots') + units + (c ? ' · ' + c + (c === 1 ? ' containment' : ' containments') : '');
     }
     get contained() { return this.cnCount > 0; }
     /** Saves a quantity: the reported lot's first one (it is stored then), or a change to a stored lot's. */

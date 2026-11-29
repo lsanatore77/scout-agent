@@ -69,7 +69,7 @@
                                                 <td class="mid cq-strong cut" title={r.lot}>{r.lot}</td>
                                                 <td class="mid cut" title={r.part}>{r.part}</td>
                                                 <td class="mid">
-                                                    <template if:true={r.whereErp}><span class="nowrap" title={r.whereSplitTip}>{r.whereText}</span> <span class="cq-sub nowrap">&middot; from the ERP</span></template>
+                                                    <template if:true={r.whereErp}><span class="nowrap" title={r.whereSplitTip}>{r.whereText}</span><span class="cq-sub nowrap">&nbsp;&middot; from the ERP</span></template>
                                                     <template if:false={r.whereErp}>
                                                         <select class="where" data-id={r.id} onchange={handleWhere} disabled={r.whereOff} aria-label="Where is it?" title={r.whereTip}>
                                                             <template for:each={r.places} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template>
@@ -79,7 +79,7 @@
                                                 </td>
                                                 <td class="mid">
                                                     <template if:true={r.plainQty}><input class="qty" type="number" min="1" max="99999" step="1" value={r.qtyText} data-key={r.key} onchange={handleQty} disabled={r.qtyOff} aria-label="Quantity" /></template>
-                                                    <template if:false={r.plainQty}><span class="nowrap"><button class="smalllink unitslink" data-id={r.id} data-lot={r.lot} onclick={handleUnitsOpen} disabled={r.unitsOff} title={r.unitsTip}>{r.unitsText}</button><template if:true={r.unitsOf}> <span class="cq-sub">{r.unitsOf}</span></template></span></template>
+                                                    <template if:false={r.plainQty}><span class="nowrap"><button class="smalllink unitslink" data-id={r.id} data-lot={r.lot} onclick={handleUnitsOpen} disabled={r.unitsOff} title={r.unitsTip}>{r.unitsText}</button><template if:true={r.unitsOf}><span class="cq-sub">&nbsp;{r.unitsOf}</span></template></span></template>
                                                 </td>
                                                 <td class="mid">
                                                     <template if:true={r.hasCn}><div class="cnlist"><template for:each={r.cns} for:item="c"><button key={c.key} class="smalllink cq-strong cnname" data-id={c.id} onclick={handleCnOpen}>{c.name}</button></template></div></template>
