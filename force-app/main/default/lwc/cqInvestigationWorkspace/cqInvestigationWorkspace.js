@@ -78,9 +78,12 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
     _seatActions;          // the seat's action, kept so the seat is not handed a new list on every render
     result;                // what Complete Investigation did
     waiting = false;       // CQ finishes the submission a few seconds later
+    opening = false;       // complete: about to open the NC's Implement workspace
+    connected = false;
     keySeq = 0;
 
-    connectedCallback() { this.load(true); this.loadHistory(); }
+    connectedCallback() { this.connected = true; this.load(true); this.loadHistory(); }
+    disconnectedCallback() { this.connected = false; }
 
     async load(first) {
         try {
@@ -1084,13 +1087,27 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
         if (this.v.ncId) { ids.push({ recordId: this.v.ncId }); }
         try { await notifyRecordUpdateAvailable(ids); } catch (e) { /* the page refreshes on its own later */ }
         this.dispatchEvent(new CustomEvent('changed'));
+        if (this.v.isComplete && this.v.ncId) { this.openImplement(); }
+    }
+
+    /**
+     * Complete (no approval): CQ has moved the NC to Implement. Say so for a moment, then open the NC so its Implement
+     * workspace shows, without a refresh by hand (Lou, 28 Nov: automatic). On the NC's own page this reloads it.
+     */
+    async openImplement() {
+        this.opening = true;
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        await new Promise((resolve) => { setTimeout(resolve, 2000); });
+        if (!this.connected) { return; }   // the page already switched by itself
+        const url = '/lightning/r/' + this.v.ncId + '/view';
+        if (this.recordId === this.v.ncId) { window.location.reload(); } else { window.location.assign(url); }
     }
 
     // ---- done
     get doneHeading() {
         if (this.waiting) { return this.result && this.result.needsApproval ? 'Submitting for Approval…' : 'Completing the Investigation…'; }
         if (this.v.inApproval) { return 'Investigation Submitted for Approval'; }
-        if (this.v.isComplete) { return 'Investigation Complete'; }
+        if (this.v.isComplete) { return this.opening ? 'Investigation Complete. Opening Implement…' : 'Investigation Complete'; }
         return 'Investigation Submitted';
     }
     get doneOk() { return !this.waiting && (this.v.isComplete || this.v.inApproval); }
