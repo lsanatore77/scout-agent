@@ -76,4 +76,19 @@ private class CqInvestigationHistoryTest {
         System.assert(CqInvestigationHistory.isRecurrence(it, Date.today()));
         try { CqInvestigationHistory.markNotRelevant(null, null, null, null); System.assert(false); } catch (Exception e) { System.assert(true); }
     }
+
+    @IsTest
+    static void highestMatchFirst() {
+        // NCs, then inspections, as the PHR model hands them over: the 68s must come before the 50s
+        List<PhrQmsPanelController.Row> rows = new List<PhrQmsPanelController.Row>();
+        for (Integer s : new List<Integer>{ 50, 50, 68, 68, 60, null }) {
+            PhrQmsPanelController.Row r = new PhrQmsPanelController.Row();
+            r.relevance = s; r.name = 'R' + rows.size();
+            rows.add(r);
+        }
+        List<PhrQmsPanelController.Row> out = CqInvestigationHistory.byScore(rows);
+        List<String> names = new List<String>();
+        for (PhrQmsPanelController.Row r : out) { names.add(r.name); }
+        System.assertEquals('R2,R3,R4,R0,R1,R5', String.join(names, ','), 'highest first; equal scores keep their order; no score last');
+    }
 }

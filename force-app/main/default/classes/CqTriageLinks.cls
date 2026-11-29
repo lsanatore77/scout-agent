@@ -50,7 +50,8 @@ public with sharing class CqTriageLinks {
             linked.add(x.compliancequest__SQX_Investigation__c);
         }
 
-        List<Inv> strong = new List<Inv>(); List<Inv> rest = new List<Inv>();
+        // strongest first (Lou, 28 Nov): already linked or same lot, then ones with findings written up, then the rest; newest first in each
+        List<Inv> top = new List<Inv>(); List<Inv> strong = new List<Inv>(); List<Inv> rest = new List<Inv>();
         if (nc.compliancequest__SQX_Part__c != null || !linked.isEmpty()) {
             for (compliancequest__SQX_Investigation__c i : [
                     SELECT Id, Name, compliancequest__Status__c, compliancequest__Investigation_Summary__c,
@@ -62,10 +63,11 @@ public with sharing class CqTriageLinks {
                     WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 25]) {
                 Inv v = toInv(i, nc.compliancequest__Lot_Number__c);
                 v.linked = linked.contains(i.Id);
-                if (v.suggested || v.linked) { strong.add(v); } else { rest.add(v); }
+                if (v.linked || v.why == 'Same part and same lot') { top.add(v); }
+                else if (v.suggested) { strong.add(v); } else { rest.add(v); }
             }
         }
-        r.items.addAll(strong); r.items.addAll(rest);
+        r.items.addAll(top); r.items.addAll(strong); r.items.addAll(rest);
         return r;
     }
 
