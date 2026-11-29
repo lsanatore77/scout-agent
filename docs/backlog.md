@@ -280,3 +280,6 @@ QMS connectors). Early version, aimed at manufacturers. Later: compare its full 
   Assignee, not the dispositioner. Proposed: read-only view for non-assignees with Send Reminder / Reassign; admins pass. Discuss and mock up first.
 - **Ask CQ.AI on an NC for someone without triage field access** (CqQualityAgentContext.build reads Triage_* WITH USER_MODE): likely the same
   "No such column 'Triage_Risk__c'" error for a dispositioner without CQAI_Can_Disposition's new field read. Use CqDispositionWorkspace.triage().
+- **Reopened investigation, Actions step (28 Nov):** CQ marks action plans Approved when the investigation is first completed
+  and refuses changes to them. saveActions now leaves unchanged approved plans alone and explains when one is edited or removed.
+  Not done: showing approved plans read-only in the Actions step, and checking what CQ does with approved plans on the second completion.

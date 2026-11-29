@@ -199,7 +199,15 @@ public with sharing class CqInvestigationWorkspace {
         List<Object> raw = String.isBlank(payload) ? new List<Object>() : (List<Object>) JSON.deserializeUntyped(payload);
         Set<String> types = new Set<String>();
         for (Schema.PicklistEntry p : compliancequest__SQX_Action_Plan__c.compliancequest__Plan_Type__c.getDescribe().getPicklistValues()) { types.add(p.getValue()); }
+        // CQ approves the plans when the investigation is first completed (they became actions) and refuses changes to them after a reopen
+        Map<Id, compliancequest__SQX_Action_Plan__c> approved = new Map<Id, compliancequest__SQX_Action_Plan__c>();
+        for (compliancequest__SQX_Action_Plan__c a : [
+                SELECT Id, Name, compliancequest__Title__c, compliancequest__Plan_Type__c, compliancequest__Description__c, compliancequest__Due_Date__c, compliancequest__SQX_User__c
+                FROM compliancequest__SQX_Action_Plan__c WHERE compliancequest__SQX_Investigation__c = :invId AND compliancequest__Approved__c = true WITH SYSTEM_MODE]) {
+            approved.put(a.Id, a);
+        }
         List<compliancequest__SQX_Action_Plan__c> keep = new List<compliancequest__SQX_Action_Plan__c>();
+        Set<Id> kept = new Set<Id>();
         Integer n = 0;
         for (Object o : raw) {
             Map<String, Object> m = (Map<String, Object>) o;
@@ -221,11 +229,20 @@ public with sharing class CqInvestigationWorkspace {
             String userId = str(m.get('userId'));
             a.compliancequest__SQX_User__c = String.isBlank(userId) ? UserInfo.getUserId() : (Id) userId;
             String id = str(m.get('id'));
-            if (String.isBlank(id)) { a.compliancequest__SQX_Investigation__c = invId; } else { a.Id = (Id) id; }
+            if (String.isBlank(id)) { a.compliancequest__SQX_Investigation__c = invId; } else { a.Id = (Id) id; kept.add(a.Id); }
+            compliancequest__SQX_Action_Plan__c was = a.Id == null ? null : approved.get(a.Id);
+            if (was != null) {
+                if (was.compliancequest__Title__c != a.compliancequest__Title__c || was.compliancequest__Plan_Type__c != a.compliancequest__Plan_Type__c
+                        || was.compliancequest__Due_Date__c != a.compliancequest__Due_Date__c || was.compliancequest__SQX_User__c != a.compliancequest__SQX_User__c) {
+                    throw new AuraHandledException(label + approvedText(was));
+                }
+                continue;   // unchanged: CQ keeps it as it is
+            }
             keep.add(a);
         }
-        Set<Id> kept = new Set<Id>();
-        for (compliancequest__SQX_Action_Plan__c a : keep) { if (a.Id != null) { kept.add(a.Id); } }
+        for (compliancequest__SQX_Action_Plan__c a : approved.values()) {
+            if (!kept.contains(a.Id)) { throw new AuraHandledException(approvedText(a)); }
+        }
         List<compliancequest__SQX_Action_Plan__c> gone = [
             SELECT Id FROM compliancequest__SQX_Action_Plan__c WHERE compliancequest__SQX_Investigation__c = :invId AND Id NOT IN :kept WITH USER_MODE];
         try {
@@ -409,6 +426,12 @@ public with sharing class CqInvestigationWorkspace {
     static Boolean reopenedSince(String invStatus, Datetime invModified, String responseStatus, Datetime responseModified) {
         if (responseStatus != 'Completed' || invStatus == 'Completed') { return false; }
         return invModified != null && responseModified != null && invModified > responseModified;
+    }
+
+    /** Why an approved plan cannot be changed or removed here. */
+    static String approvedText(compliancequest__SQX_Action_Plan__c a) {
+        return a.Name + ' (' + a.compliancequest__Title__c + ') became an action when the investigation was first completed, so CQ keeps it as it is. '
+            + 'Change or cancel that action in Implement instead.';
     }
 
     static String str(Object o) { return o == null ? null : String.valueOf(o); }
