@@ -283,3 +283,9 @@ QMS connectors). Early version, aimed at manufacturers. Later: compare its full 
 - **Reopened investigation, Actions step (28 Nov):** CQ marks action plans Approved when the investigation is first completed
   and refuses changes to them. saveActions now leaves unchanged approved plans alone and explains when one is edited or removed.
   Not done: showing approved plans read-only in the Actions step, and checking what CQ does with approved plans on the second completion.
+- **Found on NC-000198 (28 Nov): CQ's Reopen Investigation skips the NC's open corrections** (ACT-000089/090 set Skipped at the
+  reopen, 00:53:49Z). On the second completion the plans were already Approved, so CQ made no new actions; the NC went straight
+  through and was closed Effective with 0 corrections done. To decide with Lou: warn before reopening, carry the corrections
+  over, or recreate them on the second completion.
+- **NC record page (org only, CQEA_NC_Record_Page1, not in the repo):** the Implement workspace now also shows on stage Closed
+  (was Implement or Verification only), so a closed NC shows its read-only summary instead of a blank page.
