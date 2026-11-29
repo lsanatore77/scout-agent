@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Shipped_On__c</fullName>
+    <description>When the unit was shipped.</description>
+    <inlineHelpText>The date the unit left the site.</inlineHelpText>
+    <label>Shipped On</label>
+    <required>false</required>
+    <type>Date</type>
+</CustomField>

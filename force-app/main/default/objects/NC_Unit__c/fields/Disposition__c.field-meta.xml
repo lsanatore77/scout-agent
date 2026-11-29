@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Disposition__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The CQ disposition that decided this unit.</description>
+    <inlineHelpText>Set when the unit is dispositioned.</inlineHelpText>
+    <label>Disposition</label>
+    <referenceTo>compliancequest__SQX_Disposition__c</referenceTo>
+    <relationshipLabel>NC Units</relationshipLabel>
+    <relationshipName>NC_Units</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

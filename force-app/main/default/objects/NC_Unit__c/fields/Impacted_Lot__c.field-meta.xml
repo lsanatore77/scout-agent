@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Impacted_Lot__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The NC's impacted part and lot line the unit belongs to.</description>
+    <inlineHelpText>The lot line on the NC this unit counts toward.</inlineHelpText>
+    <label>Impacted Lot</label>
+    <referenceTo>compliancequest__SQX_NC_Impacted_Product__c</referenceTo>
+    <relationshipLabel>NC Units</relationshipLabel>
+    <relationshipName>NC_Units</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

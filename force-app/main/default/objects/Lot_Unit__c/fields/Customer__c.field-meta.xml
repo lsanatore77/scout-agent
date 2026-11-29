@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Customer__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The customer the unit was shipped to.</description>
+    <inlineHelpText>Who the unit was shipped to.</inlineHelpText>
+    <label>Customer</label>
+    <referenceTo>Account</referenceTo>
+    <relationshipLabel>Lot Units</relationshipLabel>
+    <relationshipName>Lot_Units</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>
