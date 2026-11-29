@@ -53,7 +53,7 @@
                                 </template>
                             </section>
                         </div>
-                    <template if:true={is0}>
+                    <template if:true={isImpact}>
                         <h3 class="cq-step-title">Impact</h3>
                         <p class="cq-step-intro">Which lots have the problem, how many units of each, and what is stopping each one spreading. Disposition works from this list later.</p>
                         <template if:true={impLoading}><div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div><span class="cq-sub">Reading the lots&hellip;</span></div></template>
@@ -170,41 +170,7 @@
                         </template>
                     </template>
 
-                    <template if:true={is1}>
-                        <h3 class="cq-step-title">Data Check</h3>
-                        <p class="cq-step-intro">What was reported, and is it enough to send on? Photos and a description may be all you get.</p>
-                        <div class="cq-tblwrap" style="margin-top: 0">
-                            <table class="cq-tbl">
-                                <thead><tr><th class="center">Status</th><th>Data</th><th>Recorded</th></tr></thead>
-                                <tbody>
-                                    <template for:each={dataRows} for:item="r">
-                                        <tr key={r.key}>
-                                            <td class="center"><template if:true={r.ok}><span class="ic" style="width: 24px; margin: 0 auto">&#10003;</span></template><template if:false={r.ok}><span class="warn"><span class="ic" style="width: 24px; margin: 0 auto">!</span></span></template></td>
-                                            <td class="cq-nowrap" style="color: #5b6470">{r.k}</td>
-                                            <td class="wide cq-strong">{r.v}</td>
-                                        </tr>
-                                    </template>
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="cq-opts">
-                            <template for:each={dataOpts} for:item="o">
-                                <button key={o.id} class={o.cls} data-id={o.id} onclick={handleData} aria-pressed={o.pressed}>{o.label}</button>
-                            </template>
-                        </div>
-                        <template if:true={dataAsk}>
-                            <div class="cq-card-title cq-mt16">What Do You Need? *</div>
-                            <div class="cq-chips">
-                                <template for:each={askChips} for:item="c">
-                                    <button key={c.label} class={c.cls} data-id={c.label} onclick={handleAsk} aria-pressed={c.pressed}>{c.label}</button>
-                                </template>
-                            </div>
-                            <div class="cq-field asknote"><textarea rows="2" placeholder="Anything else" data-f="askNote" value={askNote} oninput={handleInput}></textarea></div>
-                            <p class="cq-note">The request is recorded on the nonconformance. Sending it to the reporter is not built yet.</p>
-                        </template>
-                    </template>
-
-                    <template if:true={is2}>
+                    <template if:true={isRisk}>
                         <h3 class="cq-step-title">Confirm the Risk</h3>
                         <template if:false={riskReady}><p class="cq-step-intro">Working out the risk&hellip;</p></template>
                         <template if:true={riskReady}>
@@ -268,7 +234,7 @@
                         </template>
                     </template>
 
-                    <template if:true={is3}>
+                    <template if:true={isNext}>
                         <h3 class="cq-step-title">Next Steps</h3>
                         <p class="cq-step-intro">CQ.AI suggests; you decide. Complete Triage moves the NC to Disposition / Investigate.</p>
                         <div class="cards">
@@ -345,11 +311,13 @@
                                             </label>
                                         </template>
                                         <template if:true={dlgIsDisp}>
-                                            <div class="cq-field">
-                                                <lightning-record-picker label="Dispositioner" required object-api-name="User" filter={dlgUserFilter} value={dlg.user} onchange={handleDlgUser} placeholder="Search people"></lightning-record-picker>
-                                                <span class="cq-hint">Starts as you. Every disposition made on this NC is assigned to this person.</span>
-                                                <template if:true={dlg.userWarn}><span class="cq-blocker">{dlg.userWarn}</span></template>
-                                            </div>
+                                            <label class="cq-field"><span class="cq-label">Dispositioner<span class="cq-req">*</span></span>
+                                                <select onchange={handleDlgDispositioner}>
+                                                    <template for:each={dispositionerOpts} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template>
+                                                </select>
+                                                <template if:true={noDispositioners}><span class="cq-blocker">No one can complete dispositions yet (CQ.AI NC Disposition), so nobody can be the dispositioner. Ask your administrator.</span></template>
+                                                <template if:false={noDispositioners}><span class="cq-hint">People who can complete dispositions. Every disposition made on this NC is assigned to this person.</span></template>
+                                            </label>
                                         </template>
                                         <template if:false={dlgIsDisp}>
                                             <label class="cq-field"><span class="cq-label">Investigator<span class="cq-req">*</span></span>

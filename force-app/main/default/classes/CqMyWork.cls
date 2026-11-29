@@ -3,7 +3,8 @@
  *
  * assigned(): the open dispositions, corrections, containments and investigations named to the person, soonest due first.
  * Test Dallas (28 Nov) had a disposition waiting on NC-000199 but Quality Home said "0 open": it counted owned NCs only.
- * An investigation on an NC the person owns is left out, since My NCs already lists that NC.
+ * Work on an NC the person owns is left out, since My Records already lists that NC (Lou, 29 Nov: all kinds, not only
+ * investigations), and so are containments on an NC still in Draft or Triage, which are finished from Implement on.
  *
  * reported(): the NCs the person reported, open first, then closed, newest first in each. What the Quality Home
  * Reported arrow opens (it opened Salesforce's standard Nonconformance list).
@@ -16,6 +17,7 @@
 public with sharing class CqMyWork {
     public static final Set<String> ITEM_DONE = new Set<String>{ 'Complete', 'Completed', 'Closed', 'Void' };
     public static final Integer MAX_ROWS = 200;
+    static final Set<String> EARLY = new Set<String>{ 'Draft', 'Triage' };   // NC stages where a containment is not worked yet
 
     public class Item {
         @AuraEnabled public Id id; @AuraEnabled public String name; @AuraEnabled public String kind;   // Disposition, Correction, Containment, Investigation
@@ -80,38 +82,45 @@ public with sharing class CqMyWork {
         List<Item> out = new List<Item>();
         for (compliancequest__SQX_Disposition__c d : (List<compliancequest__SQX_Disposition__c>) CqRead.rows([
                 SELECT Id, Name, compliancequest__Lot_Number__c, compliancequest__Status__c, compliancequest__Due_Date__c,
-                       compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Nonconformance__r.Name, compliancequest__SQX_Nonconformance__r.compliancequest__NC_Title__c
+                       compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Nonconformance__r.Name, compliancequest__SQX_Nonconformance__r.compliancequest__NC_Title__c,
+                       compliancequest__SQX_Nonconformance__r.OwnerId, compliancequest__SQX_Nonconformance__r.compliancequest__Record_Stage__c
                 FROM compliancequest__SQX_Disposition__c WHERE compliancequest__SQX_User__c = :me AND compliancequest__Status__c NOT IN :ITEM_DONE
                 WITH SYSTEM_MODE ORDER BY compliancequest__Due_Date__c NULLS LAST LIMIT 200], List<compliancequest__SQX_Disposition__c>.class)) {
+            if (mine(d.compliancequest__SQX_Nonconformance__r, me)) { continue; }
             out.add(item(d.Id, d.Name, 'Disposition', d.compliancequest__Lot_Number__c == null ? null : 'Lot ' + d.compliancequest__Lot_Number__c,
                 d.compliancequest__SQX_Nonconformance__c, d.compliancequest__SQX_Nonconformance__r, d.compliancequest__Due_Date__c, d.compliancequest__Status__c));
         }
         for (compliancequest__SQX_Action__c a : (List<compliancequest__SQX_Action__c>) CqRead.rows([
                 SELECT Id, Name, compliancequest__Title__c, compliancequest__Status__c, compliancequest__Due_Date__c,
-                       compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Nonconformance__r.Name, compliancequest__SQX_Nonconformance__r.compliancequest__NC_Title__c
+                       compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Nonconformance__r.Name, compliancequest__SQX_Nonconformance__r.compliancequest__NC_Title__c,
+                       compliancequest__SQX_Nonconformance__r.OwnerId, compliancequest__SQX_Nonconformance__r.compliancequest__Record_Stage__c
                 FROM compliancequest__SQX_Action__c WHERE compliancequest__SQX_User__c = :me AND compliancequest__SQX_Nonconformance__c != null
                 AND compliancequest__Status__c NOT IN :ITEM_DONE AND compliancequest__Status__c != null
                 WITH SYSTEM_MODE ORDER BY compliancequest__Due_Date__c NULLS LAST LIMIT 200], List<compliancequest__SQX_Action__c>.class)) {
+            if (mine(a.compliancequest__SQX_Nonconformance__r, me)) { continue; }
             out.add(item(a.Id, a.Name, 'Correction', a.compliancequest__Title__c,
                 a.compliancequest__SQX_Nonconformance__c, a.compliancequest__SQX_Nonconformance__r, a.compliancequest__Due_Date__c, a.compliancequest__Status__c));
         }
         for (compliancequest__SQX_Containment__c k : (List<compliancequest__SQX_Containment__c>) CqRead.rows([
                 SELECT Id, Name, compliancequest__Title__c, compliancequest__Status__c, compliancequest__Due_Date__c,
-                       compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Nonconformance__r.Name, compliancequest__SQX_Nonconformance__r.compliancequest__NC_Title__c
+                       compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Nonconformance__r.Name, compliancequest__SQX_Nonconformance__r.compliancequest__NC_Title__c,
+                       compliancequest__SQX_Nonconformance__r.OwnerId, compliancequest__SQX_Nonconformance__r.compliancequest__Record_Stage__c
                 FROM compliancequest__SQX_Containment__c WHERE compliancequest__SQX_User__c = :me AND compliancequest__SQX_Nonconformance__c != null
                 AND compliancequest__Status__c NOT IN :ITEM_DONE
                 WITH SYSTEM_MODE ORDER BY compliancequest__Due_Date__c NULLS LAST LIMIT 200], List<compliancequest__SQX_Containment__c>.class)) {
+            if (mine(k.compliancequest__SQX_Nonconformance__r, me) || EARLY.contains(k.compliancequest__SQX_Nonconformance__r?.compliancequest__Record_Stage__c)) { continue; }
             out.add(item(k.Id, k.Name, 'Containment', k.compliancequest__Title__c,
                 k.compliancequest__SQX_Nonconformance__c, k.compliancequest__SQX_Nonconformance__r, k.compliancequest__Due_Date__c, k.compliancequest__Status__c));
         }
         for (compliancequest__SQX_Investigation__c i : (List<compliancequest__SQX_Investigation__c>) CqRead.rows([
                 SELECT Id, Name, compliancequest__Status__c, compliancequest__SQX_Nonconformance__c,
                        compliancequest__SQX_Nonconformance__r.Name, compliancequest__SQX_Nonconformance__r.compliancequest__NC_Title__c,
-                       compliancequest__SQX_Nonconformance__r.OwnerId, compliancequest__SQX_Nonconformance__r.compliancequest__Due_Date_Investigation__c
+                       compliancequest__SQX_Nonconformance__r.OwnerId, compliancequest__SQX_Nonconformance__r.compliancequest__Due_Date_Investigation__c,
+                       compliancequest__SQX_Nonconformance__r.compliancequest__Record_Stage__c
                 FROM compliancequest__SQX_Investigation__c WHERE OwnerId = :me AND compliancequest__SQX_Nonconformance__c != null
                 AND compliancequest__Status__c NOT IN :ITEM_DONE
                 WITH SYSTEM_MODE ORDER BY CreatedDate LIMIT 200], List<compliancequest__SQX_Investigation__c>.class)) {
-            if (i.compliancequest__SQX_Nonconformance__r?.OwnerId == me) { continue; }   // My NCs lists it already
+            if (mine(i.compliancequest__SQX_Nonconformance__r, me)) { continue; }
             out.add(item(i.Id, i.Name, 'Investigation', null, i.compliancequest__SQX_Nonconformance__c, i.compliancequest__SQX_Nonconformance__r,
                 i.compliancequest__SQX_Nonconformance__r?.compliancequest__Due_Date_Investigation__c, i.compliancequest__Status__c));
         }
@@ -162,6 +171,9 @@ public with sharing class CqMyWork {
     }
 
     // ------------------------------------------------------------ helpers
+
+    /** The person owns the NC: My Records lists it already. */
+    static Boolean mine(compliancequest__SQX_Nonconformance__c nc, Id me) { return nc != null && nc.OwnerId == me; }
 
     static Item item(Id id, String name, String kind, String title, Id ncId, compliancequest__SQX_Nonconformance__c nc, Date due, String status) {
         Item i = new Item();

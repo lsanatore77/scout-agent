@@ -127,6 +127,22 @@ private class CqTriageNextTest {
     }
 
     @IsTest
+    static void dispositionersCanCompleteDispositions() {
+        User analyst = CqRoleUsers.make(CqRoleUsers.ANALYST);
+        User plain = CqRoleUsers.make(CqRoleUsers.CONTRIBUTOR);
+        Test.startTest();
+        List<CqTriageNext.Investigator> list1 = CqTriageNext.dispositioners();
+        Test.stopTest();
+        Set<Id> ids = new Set<Id>();
+        for (CqTriageNext.Investigator i : list1) { ids.add(i.id); }
+        System.assert(ids.contains(analyst.Id), 'an analyst is offered');
+        System.assert(!ids.contains(plain.Id), 'a contributor is not offered');
+        System.assertEquals(null, CqTriageNext.dispositionerProblem(analyst.Id));
+        String why = CqTriageNext.dispositionerProblem(plain.Id);
+        System.assert(why != null && why.contains('dispositions'), why);
+    }
+
+    @IsTest
     static void investigatorsAreAnalysts() {
         User analyst = CqRoleUsers.make(CqRoleUsers.ANALYST);
         User plain = CqRoleUsers.make(CqRoleUsers.CONTRIBUTOR);

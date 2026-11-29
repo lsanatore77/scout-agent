@@ -153,10 +153,9 @@ public with sharing class CqTriageNext {
         if (inv && String.isBlank(c.investigationDue)) { throw new AuraHandledException('Set the investigation due date.'); }
         if ((dispAppr || invAppr) && c.matrixId == null) { throw new AuraHandledException('Choose an approval matrix.'); }
         Id dispositioner = disp && c.dispositionerId != null ? c.dispositionerId : UserInfo.getUserId();
-        if (dispositioner != UserInfo.getUserId()) {
-            if (dispositioner.getSObjectType() != User.SObjectType) { throw new AuraHandledException('Pick the dispositioner.'); }
-            List<User> u = Database.query('SELECT Id FROM User WHERE Id = :dispositioner AND IsActive = true LIMIT 1');   // dynamic: IsActive does not compile here
-            if (u.isEmpty()) { throw new AuraHandledException('The dispositioner is not an active user. Pick someone else.'); }
+        if (disp) {
+            String why = dispositionerProblem(dispositioner);   // the Analyst role (CQ.AI NC Disposition) or an administrator (Lou, 29 Nov)
+            if (why != null) { AuraHandledException ex = new AuraHandledException(why); ex.setMessage(why); throw ex; }
         }
         Id investigator = inv && c.investigatorId != null ? c.investigatorId : UserInfo.getUserId();
         if (inv) {
@@ -341,8 +340,18 @@ public with sharing class CqTriageNext {
      * Analyst role (CQ.AI Can Investigate), by name. An administrator completing triage is listed too. No counts.
      */
     @AuraEnabled
-    public static List<Investigator> investigators() {
-        Set<Id> ids = CqCloser.holders(INVESTIGATE_PERM);
+    public static List<Investigator> investigators() { return people(INVESTIGATE_PERM); }
+
+    /**
+     * The Dispositioner picker, the same kind of list (Lou, 29 Nov: both pickers list who can do the job): active users who
+     * can complete dispositions (CQ.AI NC Disposition), by name, and an administrator completing triage.
+     * Later: also the right job function and current training (backlog).
+     */
+    @AuraEnabled
+    public static List<Investigator> dispositioners() { return people(CqAccess.DISPOSITION); }
+
+    static List<Investigator> people(String perm) {
+        Set<Id> ids = CqCloser.holders(perm);
         Id me = UserInfo.getUserId();
         if (CqAccess.isAdmin()) { ids.add(me); }
         Map<String, Investigator> byKey = new Map<String, Investigator>();
@@ -361,13 +370,20 @@ public with sharing class CqTriageNext {
 
     /** Null when the person can be the investigator; otherwise why not. Administrators (ModifyAllData) always can. */
     public static String investigatorProblem(Id userId) {
-        if (userId == null || userId.getSObjectType() != User.SObjectType) { return 'Pick the investigator.'; }
+        return holderProblem(userId, INVESTIGATE_PERM, 'investigator', 'investigations');
+    }
+    /** Null when the person can be the dispositioner; otherwise why not. Administrators (ModifyAllData) always can. */
+    public static String dispositionerProblem(Id userId) {
+        return holderProblem(userId, CqAccess.DISPOSITION, 'dispositioner', 'dispositions');
+    }
+    static String holderProblem(Id userId, String perm, String who, String what) {
+        if (userId == null || userId.getSObjectType() != User.SObjectType) { return 'Pick the ' + who + '.'; }
         List<SObject> u = Database.query('SELECT Id, Name, Profile.PermissionsModifyAllData FROM User WHERE Id = :userId AND IsActive = true LIMIT 1');
-        if (u.isEmpty()) { return 'The investigator is not an active user. Pick someone else.'; }
+        if (u.isEmpty()) { return 'The ' + who + ' is not an active user. Pick someone else.'; }
         SObject prof = u[0].getSObject('Profile');
         if (prof != null && prof.get('PermissionsModifyAllData') == true) { return null; }
-        if (CqCloser.holders(INVESTIGATE_PERM).contains(userId)) { return null; }
-        return (String) u[0].get('Name') + ' can\'t complete investigations in CQ.AI (no Analyst role). Pick an analyst, or ask your administrator.';
+        if (CqCloser.holders(perm).contains(userId)) { return null; }
+        return (String) u[0].get('Name') + ' can\'t complete ' + what + ' in CQ.AI (no Analyst role). Pick an analyst, or ask your administrator.';
     }
 
     /**

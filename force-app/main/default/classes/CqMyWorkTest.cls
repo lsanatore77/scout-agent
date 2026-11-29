@@ -30,7 +30,7 @@ private class CqMyWorkTest {
     }
 
     @IsTest
-    static void assignedListsMyOpenWork() {
+    static void assignedLeavesOutMyOwnNcs() {
         compliancequest__SQX_Nonconformance__c nc = makeNc();
         compliancequest__SQX_Containment__c k;
         try {
@@ -56,8 +56,9 @@ private class CqMyWorkTest {
         System.assertEquals(items.size(), c.total);
         Set<Id> ids = new Set<Id>();
         for (CqMyWork.Item i : items) { ids.add(i.id); System.assert(i.ncId != null, 'every item is on an NC'); }
-        if (k != null) { System.assert(ids.contains(k.Id), 'my containment is listed'); System.assert(c.containments >= 1); }
-        if (d != null) { System.assert(ids.contains(d.Id), 'my disposition is listed'); System.assert(c.dispositions >= 1); }
+        // I own this NC (My Records lists it), and it is still in Draft: neither item shows here (Lou, 29 Nov)
+        if (k != null) { System.assert(!ids.contains(k.Id), 'a containment on my own NC, still in Draft, is left out'); }
+        if (d != null) { System.assert(!ids.contains(d.Id), 'a disposition on my own NC is left out'); }
         // soonest due first
         for (Integer x = 1; x < items.size(); x++) {
             if (items[x].dueDays != null && items[x - 1].dueDays != null) { System.assert(items[x - 1].dueDays <= items[x].dueDays); }
