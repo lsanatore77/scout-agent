@@ -6,7 +6,12 @@ import skipAction from '@salesforce/apex/CqImplementWorkspace.skip';
 import verifyAction from '@salesforce/apex/CqImplementWorkspace.verify';
 import reassignAction from '@salesforce/apex/CqImplementWorkspace.reassign';
 import remindAction from '@salesforce/apex/CqImplementWorkspace.sendReminder';
-import closeAction from '@salesforce/apex/CqImplementWorkspace.close';
+import closeAsAction from '@salesforce/apex/CqImplementWorkspace.closeAs';
+import getCloseState from '@salesforce/apex/CqCloseFlow.getState';
+import sendCloser from '@salesforce/apex/CqCloseFlow.send';
+import takeBackCloser from '@salesforce/apex/CqCloseFlow.takeBack';
+import remindCloser from '@salesforce/apex/CqCloseFlow.remind';
+import sendBackCloser from '@salesforce/apex/CqCloseFlow.sendBack';
 import containAction from '@salesforce/apex/CqImplementWorkspace.completeContainment';
 
 const OBJ = 'compliancequest__SQX_Action__c';
@@ -55,6 +60,13 @@ export default class CqImplementWorkspace extends LightningElement {
     resolution;        // Effective or Ineffective
     closeSummary = '';
     _closeActions = [{ action: 'close', label: 'Close the Nonconformance', doing: 'Closing', signing: 'closing the nonconformance' }];
+    cs;                // who closes (CqCloseFlow.State)
+    way;               // self, send or admin
+    pickedCloser;
+    closerNote = '';
+    adminReason = '';
+    backReason = '';
+    showBack = false;
 
     connectedCallback() {
         this.completedOn = this.todayIso();
@@ -65,6 +77,15 @@ export default class CqImplementWorkspace extends LightningElement {
         try {
             this.v = await getView({ recordId: this.recordId });
             this.loadError = undefined;
+            this.cs = this.v.status === 'Complete' ? await getCloseState({ ncId: this.recordId }) : undefined;   // also names the closer in the header
+            if (this.cs) {
+                const c = this.cs;
+                // opens on I'll Close It when the owner may close it; otherwise on Send to an Approver (Lou 29 Nov)
+                if (!this.way || (this.way === 'self' && !c.canSign) || (this.way === 'send' && !c.canSend)) {
+                    this.way = c.canSign ? 'self' : c.canSend ? 'send' : c.canAdminClose ? 'admin' : undefined;
+                }
+                if (this.pickedCloser && !(c.candidates || []).some((k) => k.id === this.pickedCloser)) { this.pickedCloser = undefined; }
+            }
         } catch (e) {
             this.loadError = this.msg(e, 'Could not read the corrections on this NC.');
         }
@@ -90,8 +111,19 @@ export default class CqImplementWorkspace extends LightningElement {
             { key: 'part', label: 'Part · Lot', value: [v.partNumber, v.lot].filter((x) => x).join(' · ') || '—' },
             { key: 'stage', label: 'Stage', value: v.stage || '—' },
             { key: 'rc', label: 'Root Cause', value: v.rootCause || '—' },
-            { key: 'owner', label: 'Owner', value: v.ownerIsMe && v.owner ? v.owner + ' (you)' : v.owner || '—' }
+            { key: 'owner', label: 'Owner', value: v.ownerIsMe && v.owner ? v.owner + ' (you)' : v.owner || '—' },
+            ...(this.assigneeField ? [this.assigneeField] : [])
         ];
+    }
+    /** Who the current step is with (Lou 29 Nov): open correction and containment assignees, or the closer in Verification. */
+    get assigneeField() {
+        const v = this.v;
+        if (v.closed) { return null; }
+        if (v.status === 'Complete') { return { key: 'asg', label: 'Assignee', value: (this.cs && this.cs.closerName) || 'Not chosen yet' }; }
+        const names = [...new Set([...(v.rows || []).filter((r) => r.status === 'Open').map((r) => r.assignee),
+            ...(v.containments || []).filter((k) => k.open).map((k) => k.assignee)].filter((x) => x))];
+        if (!names.length) { return null; }
+        return { key: 'asg', label: names.length > 1 ? 'Assignees' : 'Assignee', value: names.join(', ') };
     }
     get askSuggestions() { return ASK; }
 
@@ -362,8 +394,75 @@ export default class CqImplementWorkspace extends LightningElement {
     }
     handleDismiss() { this.note = undefined; }
 
-    // ---- close the NC (Verification)
-    get showClose() { return this.v.canClose; }
+    // ---- close the NC (Verification): who closes (CqCloseFlow)
+    get showClose() { return this.v.canClose && !!this.cs; }
+    get choosing() { return !this.cs.closerId; }                       // nobody asked yet: the owner (or an admin) decides
+    get showWays() { return this.choosing && this.wayOpts.length > 1; }
+    get wayOpts() {
+        const c = this.cs; const list = [];
+        if (c.canSign) { list.push({ key: 'self', title: 'I\'ll Close It', desc: 'You are the owner and on the approver list.' }); }
+        if (c.canSend) { list.push({ key: 'send', title: 'Send to an Approver', desc: 'Someone who did not work on this NC reviews and signs.' }); }
+        if (c.canAdminClose) { list.push({ key: 'admin', title: 'Close as Administrator', desc: 'When nobody else can. Asks for a reason.' }); }
+        return list.map((o) => ({ ...o, cls: 'rchip way' + (this.way === o.key ? ' on' : ''), pressed: String(this.way === o.key) }));
+    }
+    handleWay(event) { this.way = event.currentTarget.dataset.key; }
+    get isAdminWay() { return this.way === 'admin'; }
+    get showWaiting() { return !!this.cs.closerId && !this.cs.iAmCloser && this.way !== 'admin'; }
+    get showAdminTakeover() { return this.cs.canAdminClose; }
+    handleAdminTakeover() { this.way = 'admin'; }
+    get showAsk() { return this.cs.iAmCloser; }
+    get showPicker() { return this.choosing && this.way === 'send'; }
+    get showForm() {
+        if (this.showBack) { return false; }
+        if (this.way === 'admin') { return this.cs.canAdminClose; }
+        if (this.cs.iAmCloser) { return this.cs.canSign; }
+        return this.choosing && this.way === 'self' && this.cs.canSign;
+    }
+    get showSendBackBtn() { return this.cs.iAmCloser && !this.showBack; }
+    get showSendBackOnly() { return this.cs.iAmCloser && !this.cs.canSign && !this.showBack; }
+    get showBackForm() { return this.cs.iAmCloser && this.showBack; }
+    get closeIntro() {
+        if (this.cs.iAmCloser) { return 'You were asked to close this NC. Look at what was done above, then pick the resolution and sign.'; }
+        if (this.showWaiting) { return 'Every correction is done, and the closer you chose is reviewing it.'; }
+        return 'Did the corrections hold? Choose who closes. If it is you, pick the resolution and sign. If it is someone else, they review and sign.';
+    }
+    get sentBackText() { return this.choosing ? this.cs.sentBack : null; }
+    fmtDay(dt) { return dt ? new Date(dt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''; }
+    get askedLine() { const c = this.cs; return ['Sent ' + this.fmtDay(c.askedOn), c.note ? 'Note: ' + c.note : null].filter((x) => x).join(' · '); }
+    get askedOnText() { return this.cs.askedOn ? ' on ' + this.fmtDay(this.cs.askedOn) + (this.cs.note ? ':' : '.') : (this.cs.note ? ':' : '.'); }
+    get hasCandidates() { return (this.cs.candidates || []).length > 0; }
+    get noCandidateTail() { return this.cs.canAdminClose ? 'As an administrator you can close it with a reason.' : 'Ask your administrator to close it, or to give the Approver role to someone else.'; }
+    get closerRows() {
+        return (this.cs.candidates || []).map((k) => {
+            const on = k.id === this.pickedCloser;
+            return { ...k, cls: on ? 'picked' : '', sel: String(on), btn: on ? 'Chosen' : 'Select', btnCls: on ? 'cq-btn-primary cq-btn-sm' : 'cq-btn-outline cq-btn-sm',
+                     jobText: k.jobFunction || '—', siteText: k.site || '—', waitText: k.waiting ? k.waiting + (k.waiting === 1 ? ' NC' : ' NCs') : 'None' };
+        });
+    }
+    handlePickCloser(event) { this.pickedCloser = event.currentTarget.dataset.id; }
+    get pickedName() { const k = (this.cs.candidates || []).find((x) => x.id === this.pickedCloser); return k ? k.name : 'Select an approver'; }
+    get sendLabel() { const k = (this.cs.candidates || []).find((x) => x.id === this.pickedCloser); return k ? 'Send to ' + k.name.split(' ')[0] : 'Send'; }
+    get cantSendCloser() { return this.busy || !this.pickedCloser; }
+    handleCloserNote(event) { this.closerNote = event.target.value; }
+    async closerStep(fn, failed) {
+        try { await this.run(fn, failed, true); } catch (e) { this.error = e.message; }
+    }
+    handleSendCloser() {
+        this.closerStep(async () => sendCloser({ ncId: this.recordId, closerId: this.pickedCloser, note: this.closerNote.trim() || null }), 'It was not sent.')
+            .then(() => { if (!this.error) { this.closerNote = ''; this.pickedCloser = undefined; } });
+    }
+    handleRemindCloser() { this.closerStep(async () => remindCloser({ ncId: this.recordId }), 'The reminder was not sent.'); }
+    handleChangeCloser() { this.way = 'send'; this.closerStep(async () => takeBackCloser({ ncId: this.recordId }), 'The closer was not changed.'); }
+    handleTakeBack() { this.way = undefined; this.closerStep(async () => takeBackCloser({ ncId: this.recordId }), 'It was not taken back.'); }
+    handleAdminReason(event) { this.adminReason = event.target.value; }
+    handleShowBack() { this.showBack = true; }
+    handleHideBack() { this.showBack = false; }
+    handleBackReason(event) { this.backReason = event.target.value; }
+    get cantSendBack() { return this.busy || !this.backReason.trim(); }
+    handleSendBack() {
+        this.closerStep(async () => sendBackCloser({ ncId: this.recordId, reason: this.backReason.trim() }), 'It was not sent back.')
+            .then(() => { if (!this.error) { this.backReason = ''; this.showBack = false; } });
+    }
     get showClosed() { return this.v.closed; }
     get blockers() {
         return (this.v.openBeforeClose || []).map((b) => {
@@ -391,6 +490,7 @@ export default class CqImplementWorkspace extends LightningElement {
         if (this.hasBlockers) { return 'Finish the open records first'; }
         if (!this.resolution) { return 'Pick the resolution'; }
         if (!this.closeSummary.trim()) { return 'Write the closing summary'; }
+        if (this.isAdminWay && !this.adminReason.trim()) { return 'Say why you are closing it as administrator'; }
         return null;
     }
     get cantClose() { return this.busy || !!this.closeBlocker; }
@@ -400,8 +500,9 @@ export default class CqImplementWorkspace extends LightningElement {
     closeSubmit = async ({ comment, password }) => {
         const b = this.closeBlocker;
         if (b) { throw new Error(b + '.'); }
-        await this.run(async () => (await closeAction({ recordId: this.recordId, resolution: this.resolution, summary: this.closeSummary.trim(),
-            comment: comment || null, password: password || null })).message, 'The nonconformance was not closed.', true);
+        await this.run(async () => (await closeAsAction({ recordId: this.recordId, resolution: this.resolution, summary: this.closeSummary.trim(),
+            comment: comment || null, password: password || null, adminReason: this.isAdminWay ? this.adminReason.trim() : null })).message,
+            'The nonconformance was not closed.', true);
     };
     quick(action) {
         const back = encodeURIComponent('/lightning/r/' + this.recordId + '/view');

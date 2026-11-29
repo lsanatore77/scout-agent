@@ -71,4 +71,14 @@ private class CqMyWorkTest {
         CqMyWork.Counts c = CqMyWork.count(new List<CqMyWork.Item>{ late, soon });
         System.assertEquals(1, c.corrections); System.assertEquals(1, c.investigations); System.assertEquals(1, c.overdue); System.assertEquals(2, c.total);
     }
+
+    @IsTest
+    static void workBringsTheThreeViews() {
+        compliancequest__SQX_Nonconformance__c nc = makeNc();
+        CqMyWork.Work w = CqMyWork.work();
+        System.assertNotEquals(null, w.assigned);
+        System.assertNotEquals(null, w.toClose);
+        System.assert(!w.reported.isEmpty(), 'the NC just reported is there');
+        System.assertEquals(0, CqMyWork.toClose().size(), 'nobody asked this user to close anything');
+    }
 }

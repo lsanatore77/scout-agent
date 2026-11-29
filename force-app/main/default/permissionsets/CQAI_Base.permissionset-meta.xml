@@ -14,5 +14,30 @@
     </classAccesses>
     <description>Open any CQ.AI workspace: header settings, audit trail, and the electronic signature check every signing step uses. Every other CQ.AI set needs it. Group: CQ.AI Quality Base.</description>
     <hasActivationRequired>false</hasActivationRequired>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Nonconformance__c.Closer__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Nonconformance__c.Closer_Asked_On__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Nonconformance__c.Closer_Note__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Nonconformance__c.Closer_Sent_Back__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Nonconformance__c.Triage_Investigator_Id__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
     <label>CQ.AI Base</label>
 </PermissionSet>

@@ -63,4 +63,12 @@ private class CqQmHomeTest {
         System.assertNotEquals(0, h.nc.size());
         System.assert(h.nc[0].key == 'reported' || h.nc[0].key == 'mine');
     }
+
+    @IsTest
+    static void theCardHasOneNumberAndAPlaceToGo() {
+        CqQmHome.Home h = CqQmHome.load();
+        System.assert(h.waitingOnYou != null && h.waitingOnYou >= 0);
+        System.assert(h.overdue != null && h.reportedOpen != null);
+        System.assert(new Set<String>{ 'waiting', 'assigned', 'toclose', 'mine', 'reported' }.contains(h.defaultView), h.defaultView);
+    }
 }

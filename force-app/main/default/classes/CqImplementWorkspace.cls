@@ -9,7 +9,8 @@
  * sends CQ's own task notification (CQ_Task_Custom_Notification) to the assignee: the bell, and the mobile app.
  * In Verification (every correction done, CQ has completed the NC) an Approver closes it here: Resolution Effective or
  * Ineffective (the only values CQ allows once the NC is Complete), the closing summary in CQ's Comments, and the Approver's
- * signature, through CQ's own Close (Activity Code 'close'). No override: while a correction is open the NC is not
+ * signature, through CQ's own Close (Activity Code 'close'). Who signs is CqCloseFlow's: the owner (an approver), or the
+ * approver the owner sent it to, or an administrator with a reason (29 Nov). No override: while a correction is open the NC is not
  * Complete and close() refuses. Reopen Implementation and Escalate to CAPA open CQ's own actions.
  *
  * Containments (Lou, 27 Nov): added in Triage, finished here, in Implement and Verification. The assignee completes their
@@ -92,9 +93,12 @@ public with sharing class CqImplementWorkspace {
         v.closedOn = nc.compliancequest__Close_Date__c; v.capaId = nc.compliancequest__SQX_CAPA__c;
         v.capaName = nc.compliancequest__SQX_CAPA__r == null ? null : nc.compliancequest__SQX_CAPA__r.Name;
         v.closed = nc.compliancequest__Status__c == 'Closed';
-        // closing is the Approver's final approval, owner or not (NC Roles Standard; CqGuard)
-        v.canClose = nc.compliancequest__Status__c == 'Complete'
-            && CqGuard.check(CqGuard.CLOSE, nc.Name, nc.compliancequest__Record_Stage__c, nc.OwnerId, null).allowed;
+        // the Close section shows to the owner, the closer they asked, and administrators; who may sign is CqCloseFlow's
+        // (NC Roles Standard, the named closer; agreed with Lou 29 Nov)
+        if (nc.compliancequest__Status__c == 'Complete') {
+            CqCloseFlow.State cs = CqCloseFlow.getState(nc.Id);
+            v.canClose = cs.canSign || cs.canAdminClose || cs.canSend;
+        }
         v.mayImplement = CqAccess.has(CqAccess.IMPLEMENT);
         v.mayComplete = CqAccess.has(CqAccess.COMPLETE);
         Boolean mayVerify = CqGuard.check(CqGuard.VERIFY, nc.Name, nc.compliancequest__Record_Stage__c, nc.OwnerId, new Set<Id>()).allowed;
@@ -333,18 +337,25 @@ public with sharing class CqImplementWorkspace {
     }
 
     /**
-     * An Approver closes the NC once every correction is done: the resolution, the closing summary, and their signature.
-     * Closing is the final approval (NC Roles Standard, 28 Nov), so it is not limited to the owner: CqGuard checks the role and
-     * the stage. CQ's own Close still runs as the user, so CQ's record access decides whether a non-owner may save it.
+     * The NC is closed once every correction is done: the resolution, the closing summary, and the closer's signature.
+     * The closer is the owner (an approver), or the approver the owner sent it to, or an administrator with a reason
+     * (CqCloseFlow, 29 Nov). The named closer is given edit access when sent, so CQ's own Close, run as them, can save it.
      */
     @AuraEnabled
     public static Result close(Id recordId, String resolution, String summary, String comment, String password) {
+        return closeAs(recordId, resolution, summary, comment, password, null);
+    }
+
+    /** The same, with the administrator's reason when they close in place of the owner or the named closer. */
+    @AuraEnabled
+    public static Result closeAs(Id recordId, String resolution, String summary, String comment, String password, String adminReason) {
         compliancequest__SQX_Nonconformance__c nc = nc(recordId);
         if (nc.compliancequest__Status__c == 'Closed') { throw new AuraHandledException(nc.Name + ' is already closed.'); }
         CqGuard.require(CqGuard.CLOSE, nc.Id, null);
         if (nc.compliancequest__Status__c != 'Complete') {
-            throw new AuraHandledException(nc.compliancequest__Status__c == 'Closed' ? nc.Name + ' is already closed.' : nc.Name + ' is not ready to close: every correction has to be done first.');
+            throw new AuraHandledException(nc.Name + ' is not ready to close: every correction has to be done first.');
         }
+        String how = CqCloseFlow.requireCloser(nc.Id, adminReason);   // the owner, the closer they asked, or an administrator with a reason
         List<String> open = new List<String>();
         for (compliancequest__SQX_Containment__c c : [SELECT Name, compliancequest__Status__c FROM compliancequest__SQX_Containment__c
                                                       WHERE compliancequest__SQX_Nonconformance__c = :nc.Id WITH USER_MODE]) {
@@ -363,7 +374,7 @@ public with sharing class CqImplementWorkspace {
         Result res = new Result();
         Savepoint sp = Database.setSavepoint();
         // the summary is part of what is signed, so it is kept with the signature even if CQ drops it from the NC
-        CqNcSignable.signing = ('closing ' + nc.Name + ' as ' + resolution + '. Summary: ' + summary.trim()).left(1000);
+        CqNcSignable.signing = ('closing ' + nc.Name + ' as ' + resolution + (how == null ? '' : ' (' + how + ')') + '. Summary: ' + summary.trim()).left(1000);
         try {
             res.signed = CqEsign.sign(nc.Id, CLOSE, comment, password, true);
         } catch (AuraHandledException e) {
@@ -393,6 +404,7 @@ public with sharing class CqImplementWorkspace {
             Database.rollback(sp);
             throw new AuraHandledException(nc.Name + ' was not closed: CQ kept it ' + now + ', so nothing was saved and no signature was recorded. Close it with CQ\'s Close for now.');
         }
+        CqCloseFlow.closed(nc.Id);   // the closer's edit access is no longer needed
         // CQ's close left Comments empty on NC-000198 and NC-000199 (28 Nov): write the closing summary again once it is closed
         res.message = nc.Name + ' closed, ' + resolution + '.';
         if (String.isBlank(after.compliancequest__Closure_Comment__c)) {

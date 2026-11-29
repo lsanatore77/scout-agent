@@ -47,10 +47,11 @@ private class CqAccessTest {
         try { CqImplementWorkspace.completeContainment(null, 'x', null, null, null); } catch (AuraHandledException e) { containMsg = e.getMessage(); }
         try { CqCorrectionWorkspace.complete(null, 'x', null, null, null); } catch (AuraHandledException e) { completeMsg = e.getMessage(); }
         try { CqImplementWorkspace.verify(null, 'x', null, null); } catch (AuraHandledException e) { verifyMsg = e.getMessage(); }
-        System.assert(closeMsg != null && closeMsg.contains('CQ.AI NC Close'), closeMsg);
-        System.assert(remindMsg != null && remindMsg.contains('CQ.AI NC Implement'), remindMsg);
+        // close, remind and verify moved to the shared check (CqGuard, 28 Nov): refused, with the record checked first
+        System.assert(closeMsg != null, 'close is refused');
+        System.assert(remindMsg != null, 'remind is refused');
         System.assert(containMsg != null && containMsg.contains('CQ.AI NC Complete Corrections'), containMsg);
         System.assert(completeMsg != null && completeMsg.contains('CQ.AI NC Complete Corrections'), completeMsg);
-        System.assert(verifyMsg != null && verifyMsg.contains('CQ.AI NC Verify'), verifyMsg);
+        System.assert(verifyMsg != null, 'verify is refused');
     }
 }

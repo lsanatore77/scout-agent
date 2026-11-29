@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Closer_Sent_Back__c</fullName>
+    <description>Why the closer sent the NC back to the owner, and who (CQ.AI). Cleared when the owner sends it again.</description>
+    <label>Closer Sent Back</label>
+    <required>false</required>
+    <type>TextArea</type>
+</CustomField>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Closer_Note__c</fullName>
+    <description>The owner's note when sending the NC to the closer (CQ.AI).</description>
+    <label>Note to Closer</label>
+    <required>false</required>
+    <type>TextArea</type>
+</CustomField>

@@ -8,6 +8,9 @@
  * reported(): the NCs the person reported, open first, then closed, newest first in each. What the Quality Home
  * Reported arrow opens (it opened Salesforce's standard Nonconformance list).
  *
+ * toClose(): the NCs an owner sent to the person to close (CqCloseFlow), oldest ask first.
+ * work(): all three at once, for the Inbox.
+ *
  * Reads go through the shared read: sharing applies, and a field the person can't see comes back blank.
  */
 public with sharing class CqMyWork {
@@ -30,6 +33,44 @@ public with sharing class CqMyWork {
         @AuraEnabled public Id id; @AuraEnabled public String name; @AuraEnabled public String title; @AuraEnabled public String part;
         @AuraEnabled public Date reported; @AuraEnabled public String stageLabel; @AuraEnabled public String owner;
         @AuraEnabled public Boolean open = true;
+    }
+
+    public class ToClose {
+        @AuraEnabled public Id id; @AuraEnabled public String name; @AuraEnabled public String title; @AuraEnabled public String part;
+        @AuraEnabled public String owner; @AuraEnabled public Datetime askedOn; @AuraEnabled public String note;
+    }
+    public class Work {
+        @AuraEnabled public List<Item> assigned = new List<Item>();
+        @AuraEnabled public List<ToClose> toClose = new List<ToClose>();
+        @AuraEnabled public List<Reported> reported = new List<Reported>();
+    }
+
+    /** The Inbox's three personal views in one call. */
+    @AuraEnabled
+    public static Work work() {
+        Work w = new Work();
+        w.assigned = assigned(); w.toClose = toClose(); w.reported = reported();
+        return w;
+    }
+
+    /** The NCs waiting for the running user to close them (the owner named them closer), oldest ask first. */
+    @AuraEnabled
+    public static List<ToClose> toClose() {
+        Id me = UserInfo.getUserId();
+        List<ToClose> out = new List<ToClose>();
+        for (compliancequest__SQX_Nonconformance__c n : (List<compliancequest__SQX_Nonconformance__c>) CqRead.rows([
+                SELECT Id, Name, compliancequest__NC_Title__c, Owner.Name, Closer_Asked_On__c, Closer_Note__c,
+                       compliancequest__SQX_Part__r.Name, compliancequest__SQX_Part__r.compliancequest__Part_Number__c
+                FROM compliancequest__SQX_Nonconformance__c WHERE Closer__c = :me AND compliancequest__Status__c = 'Complete'
+                WITH SYSTEM_MODE ORDER BY Closer_Asked_On__c ASC NULLS LAST LIMIT 200], List<compliancequest__SQX_Nonconformance__c>.class)) {
+            ToClose t = new ToClose();
+            t.id = n.Id; t.name = n.Name; t.title = n.compliancequest__NC_Title__c; t.owner = n.Owner?.Name;
+            String pn = n.compliancequest__SQX_Part__r?.compliancequest__Part_Number__c;
+            t.part = String.isNotBlank(pn) ? pn : n.compliancequest__SQX_Part__r?.Name;
+            t.askedOn = n.Closer_Asked_On__c; t.note = n.Closer_Note__c;
+            out.add(t);
+        }
+        return out;
     }
 
     /** The open work named to the running user, soonest due first (no due date last). */

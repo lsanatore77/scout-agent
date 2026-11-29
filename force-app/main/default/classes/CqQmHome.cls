@@ -7,6 +7,11 @@
  *
  * Needs You lists records, not workflow tasks: the person's NCs that are overdue, then due soon, then (for a triager)
  * the NCs that have waited longest for triage. Waiting for Your Approval comes from CqApprovals.
+ *
+ * Card 5A (Lou, 29 Nov; mockup "NC Assignments Mockups"): the card shows one number, what is waiting on the person
+ * (owned NCs, work assigned to them, NCs to close, and the triage queue for a triager), with overdue and what they
+ * reported still open under it. Open Inbox goes to the first view with something in it (defaultView). Needs You also
+ * lists NCs ready for them to close, and assigned work that is overdue or due soon (CqMyWork).
  */
 public with sharing class CqQmHome {
     public static final Integer NEEDS_MAX = 8;
@@ -30,6 +35,10 @@ public with sharing class CqQmHome {
         @AuraEnabled public List<Need> needs = new List<Need>();
         @AuraEnabled public String roleLine;
         @AuraEnabled public Boolean triager = false;
+        @AuraEnabled public Integer waitingOnYou = 0;    // card 5A: the one number
+        @AuraEnabled public Integer overdue = 0;
+        @AuraEnabled public Integer reportedOpen = 0;
+        @AuraEnabled public String defaultView;          // the Inbox view Open Inbox goes to
     }
 
     @AuraEnabled
@@ -58,14 +67,25 @@ public with sharing class CqQmHome {
             if (overdue > 0) { l.stats.add(new Stat(overdue, 'overdue', true)); }
             h.nc.add(l);
         }
+        Id me = UserInfo.getUserId();
+        Integer reportedOpen = [SELECT COUNT() FROM compliancequest__SQX_Nonconformance__c
+                                WHERE CreatedById = :me AND compliancequest__Status__c NOT IN :CqTriageInbox.DONE];
         if (h.nc.isEmpty()) {
             Line l = new Line(); l.key = 'reported'; l.role = 'Reported by You'; l.view = 'reported';
-            Id me = UserInfo.getUserId();
-            Integer open = [SELECT COUNT() FROM compliancequest__SQX_Nonconformance__c
-                            WHERE CreatedById = :me AND compliancequest__Status__c NOT IN :CqTriageInbox.DONE];
-            l.stats.add(new Stat(open, 'open', false));
+            l.stats.add(new Stat(reportedOpen, 'open', false));
             h.nc.add(l);
         }
+        // card 5A: what is waiting on the person, and where Open Inbox goes
+        List<CqMyWork.Item> assigned = CqMyWork.assigned();
+        CqMyWork.Counts ac = CqMyWork.count(assigned);
+        List<CqMyWork.ToClose> toClose = CqMyWork.toClose();
+        Set<Id> mineIds = new Set<Id>();
+        for (CqTriageInbox.Row r : mine) { mineIds.add(r.id); }
+        Integer queue = h.triager ? waiting.size() : 0;
+        h.waitingOnYou = queue + mineIds.size() + ac.total + toClose.size();
+        h.overdue = overdue + ac.overdue;
+        h.reportedOpen = reportedOpen;
+        h.defaultView = queue > 0 ? 'waiting' : ac.total > 0 ? 'assigned' : !toClose.isEmpty() ? 'toclose' : !mineIds.isEmpty() ? 'mine' : 'reported';
         h.roleLine = h.triager
             ? 'You triage nonconformances in ' + String.join(sorted(qs.values()), ', ') + '.'
             : 'Report a problem any time from Report a Nonconformance.';
@@ -82,6 +102,20 @@ public with sharing class CqQmHome {
         }
         for (CqTriageInbox.Row r : waiting) {
             if (r.waitDays >= LONG_WAIT_DAYS) { needs.add(need(r, 'Waiting for triage ' + r.waiting, r.old, 2, -r.waitDays)); }
+        }
+        // NCs an owner asked them to close come first; then their assigned work that is overdue or due soon
+        for (CqMyWork.ToClose t : toClose) {
+            Need n = new Need(); n.id = t.id; n.name = t.name; n.title = t.title + (t.owner == null ? '' : ' · asked by ' + t.owner);
+            n.why = 'Ready to Close'; n.rank = -1; n.weight = 0;
+            needs.add(n);
+        }
+        for (CqMyWork.Item i : assigned) {
+            if (i.dueDays == null || i.dueDays > CqTriageInbox.SOON_DAYS) { continue; }
+            Need n = new Need(); n.id = i.id; n.name = i.name;
+            n.title = (i.title == null ? '' : i.title + ' · ') + i.ncName;
+            n.why = i.kind + (i.dueDays < 0 ? ' overdue ' + (-i.dueDays) + (i.dueDays == -1 ? ' day' : ' days') : i.dueDays == 0 ? ' due today' : ' due in ' + i.dueDays + (i.dueDays == 1 ? ' day' : ' days'));
+            n.warn = i.dueDays <= 0; n.rank = i.dueDays < 0 ? 0 : 1; n.weight = i.dueDays;
+            needs.add(n);
         }
         List<NeedSort> s = new List<NeedSort>();
         for (Need n : needs) { s.add(new NeedSort(n)); }

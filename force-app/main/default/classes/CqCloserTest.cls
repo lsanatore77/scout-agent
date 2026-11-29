@@ -82,4 +82,13 @@ private class CqCloserTest {
         for (CqCloser.Person p : c.cannot) { System.assert(!p.owner, 'the owner is not left out'); }
         System.assertEquals(ownerApprover ? null : 'x', ownerApprover ? CqCloser.check(nc.Id, UserInfo.getUserId()) : 'x');
     }
+
+    @IsTest
+    static void aRegularUserCanReadTheApproverList() {
+        User approver = CqRoleUsers.make(CqRoleUsers.APPROVER);
+        User plain = CqRoleUsers.make(CqRoleUsers.CONTRIBUTOR);
+        Set<Id> seen;
+        System.runAs(plain) { seen = CqCloser.approverIds(); }
+        System.assert(seen.contains(approver.Id), 'a user without setup access still sees who the approvers are');
+    }
 }
