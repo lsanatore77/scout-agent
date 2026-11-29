@@ -132,6 +132,19 @@ public with sharing class CqMyWork {
         return out;
     }
 
+    /**
+     * Whether the running user has an open disposition on this NC (Draft, Open or In Approval, named to them). The NC page in
+     * Disposition / Investigate opens on Disposition then, since dispositions come first (Lou, 29 Nov).
+     */
+    @AuraEnabled
+    public static Boolean hasOpenDisposition(Id ncId) {
+        if (ncId == null) { return false; }
+        Id me = UserInfo.getUserId();
+        Set<String> open = new Set<String>{ 'Draft', 'Open', 'In Approval' };
+        return [SELECT COUNT() FROM compliancequest__SQX_Disposition__c WHERE compliancequest__SQX_Nonconformance__c = :ncId
+                AND compliancequest__SQX_User__c = :me AND compliancequest__Status__c IN :open WITH SYSTEM_MODE] > 0;
+    }
+
     /** What the Quality Home line says: how many of each, and how many are overdue. */
     public static Counts count(List<Item> items) {
         Counts c = new Counts();

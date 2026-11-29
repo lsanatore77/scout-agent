@@ -3,6 +3,7 @@ import { CurrentPageReference } from 'lightning/navigation';
 import canInvestigate from '@salesforce/customPermission/CQAI_Can_Investigate';
 import canDisposition from '@salesforce/customPermission/CQAI_Can_Disposition';
 import isAdmin from '@salesforce/userPermission/ModifyAllData';
+import hasOpenDisposition from '@salesforce/apex/CqMyWork.hasOpenDisposition';
 
 const TAGS = { 'C-CQ-INVESTIGATION-WORKSPACE': 'investigation', 'C-CQ-DISPOSITION-WORKSPACE': 'disposition' };
 
@@ -14,6 +15,8 @@ const TAGS = { 'C-CQ-INVESTIGATION-WORKSPACE': 'investigation', 'C-CQ-DISPOSITIO
  * Workspace). The header (cqWsShell) asks this page for the choices with the cqworkspacehost event, so the workspaces
  * themselves pass nothing. A workspace is loaded the first time it is opened and then kept, so switching back does not
  * reload it. The page state c__part = investigation or disposition opens that side (for links from the Quality home).
+ * Without it, someone who can do both opens on Disposition while they have an open disposition on the NC, since
+ * dispositions come first (Lou, 29 Nov); otherwise on Investigation.
  */
 export default class CqNcWorkspaces extends LightningElement {
     @api recordId;
@@ -29,8 +32,16 @@ export default class CqNcWorkspaces extends LightningElement {
         if ((p === 'investigation' && this.canInv) || (p === 'disposition' && this.canDisp)) { this.open(p); }
     }
     connectedCallback() {
-        if (!this.part) { this.open(this.canInv ? 'investigation' : this.canDisp ? 'disposition' : null); }
         this.template.addEventListener('cqworkspacehost', this.answerHost);
+        if (this.part) { return; }
+        if (this.canInv && this.canDisp) { this.pickFirst(); return; }
+        this.open(this.canInv ? 'investigation' : this.canDisp ? 'disposition' : null);
+    }
+    /** Both workspaces: Disposition first while the person has an open disposition here, otherwise Investigation. */
+    async pickFirst() {
+        let disp = false;
+        try { disp = await hasOpenDisposition({ ncId: this.recordId }); } catch (e) { disp = false; }
+        if (!this.part) { this.open(disp ? 'disposition' : 'investigation'); }   // a c__part link that arrived meanwhile wins
     }
     disconnectedCallback() { this.template.removeEventListener('cqworkspacehost', this.answerHost); }
 
