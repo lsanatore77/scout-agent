@@ -330,3 +330,4 @@ QMS connectors). Early version, aimed at manufacturers. Later: compare its full 
   - The owner of an NC in Verification who can close it gets no Ready to Close line in Needs You (only a named closer does).
 
   - Triage Data Check step (Lou, 29 Nov): "not really relevant here". Discuss later: drop it, fold it into Impact, or show it only when something is missing.
+  - Triage Next Steps, the two people pickers differ (Lou, 29 Nov): Dispositioner is a search box over every active user (with a warning if they can't complete dispositions); Investigator is a drop-down of analysts. Make them the same control. Proposed: both drop-downs of who can do the job (Dispositioner: CQ.AI NC Disposition holders), with the same "(you)" mark; a search box only if a list grows long.
