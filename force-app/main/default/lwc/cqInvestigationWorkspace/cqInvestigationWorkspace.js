@@ -134,7 +134,9 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
             { key: 'status', label: 'Status', value: this.statusText },
             { key: 'risk', label: 'Risk', value: this.riskText, tone },
             { key: 'due', label: 'Investigation Due', value: this.dueText },
-            { key: 'owner', label: 'Owner', value: this.ownerText }
+            { key: 'owner', label: 'Owner', value: this.ownerText },
+            // who the step is with (Lou 29 Nov): the investigator, who owns the investigation
+            { key: 'asg', label: 'Assignee', value: this.dash(this.investigator) }
         ];
     }
     /** A header link (the nonconformance, the part) opens in a new tab, as it did before the shared frame. */
@@ -296,6 +298,14 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
     /** CQ fills an empty description with the title, so the same text is not shown twice. */
     planDesc(p) { return p.description && p.description.trim() !== (p.title || '').trim() ? p.description : ''; }
     planForm;              // the Add Action / Edit popup: { idx (null for a new action), title, description, type, due, userId, userName }
+    // the investigator for the header: the owner of the investigation (a queue shows its name)
+    investigator;
+    @wire(getRecord, { recordId: '$headInvId', optionalFields: ['compliancequest__SQX_Investigation__c.Owner.Name'] })
+    wiredInvOwner({ data }) {
+        const o = data && data.fields && data.fields.Owner;
+        this.investigator = o && o.displayValue ? o.displayValue : o && o.value && o.value.fields && o.value.fields.Name ? o.value.fields.Name.value : undefined;
+    }
+    get headInvId() { return this.v && this.v.investigationId ? this.v.investigationId : undefined; }
     @wire(getRecord, { recordId: '$planUserId', fields: ['User.Name'] })
     wiredPlanUser({ data }) {
         // only when the name is new: a fresh planForm re-renders the picker, which must not start another round (Lou, 28 Nov)
@@ -479,8 +489,13 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
         if (!(this.summary || '').trim()) { return 'Write the investigation summary'; }
         const pb = this.planBlocker();
         if (pb) { return pb + ' (Actions step)'; }
+        if (this.openDisp) { return 'Waiting on the disposition' + (this.openDisp === 1 ? ' for ' : 's for ') + this.openDispText; }
         return null;
     }
+    // Dispositions first (Lou, 28 Nov): CQ completes a disposition only before Implement, so the investigation waits for them
+    openDisp = 0;
+    openDispText = '';
+    handleOpenDisp(event) { this.openDisp = event.detail.count; this.openDispText = event.detail.text; }
 
     // ---- step 2: What Changed
     wc;                    // CqInvestigationChanges.View

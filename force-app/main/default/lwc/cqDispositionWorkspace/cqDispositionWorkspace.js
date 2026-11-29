@@ -107,7 +107,9 @@ export default class CqDispositionWorkspace extends NavigationMixin(LightningEle
             { key: 'stage', label: 'Stage', value: this.stageText },
             { key: 'risk', label: 'Risk', value: this.riskText, tone },
             { key: 'due', label: 'Disposition Due', value: this.dueText },
-            { key: 'owner', label: 'Owner', value: this.ownerText }
+            { key: 'owner', label: 'Owner', value: this.ownerText },
+            // who the step is with (Lou 29 Nov): the dispositioners of the open dispositions
+            ...(this.v.assignee ? [{ key: 'asg', label: (this.v.assignee.includes(', ') ? 'Assignees' : 'Assignee'), value: this.v.assignee }] : [])
         ];
     }
     /** A header link (the part) opens in a new tab, as it did before the shared frame. */

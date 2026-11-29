@@ -29,6 +29,7 @@ public with sharing class CqDispositionWorkspace {
     public static final String RTV = 'Return To Vendor (RTV)';
     public static final String HOLD = 'Hold';         // not a CQ type: leave the lot open until the root cause is known
     public static final String SIGN_ACTION = 'completedisposition';   // CQ's Nonconformance esig action, Completing Disposition
+    public static final Set<String> OPEN_STATUSES = new Set<String>{ 'Draft', 'Open', 'In Approval' };   // a disposition still to be done
 
     public class Rec {
         @AuraEnabled public Id id; @AuraEnabled public String name; @AuraEnabled public String type;
@@ -51,6 +52,7 @@ public with sharing class CqDispositionWorkspace {
         @AuraEnabled public String name; @AuraEnabled public String title; @AuraEnabled public String description;
         @AuraEnabled public Id partId; @AuraEnabled public String partNumber; @AuraEnabled public String partName; @AuraEnabled public String lot;
         @AuraEnabled public String stage; @AuraEnabled public String status; @AuraEnabled public String owner; @AuraEnabled public String risk;
+        @AuraEnabled public String assignee;      // the header Assignee (Lou 29 Nov): who the open dispositions are assigned to
         @AuraEnabled public String path; @AuraEnabled public Id investigationId; @AuraEnabled public String investigationName;
         @AuraEnabled public Date dispDue; @AuraEnabled public Boolean needsApproval = false; @AuraEnabled public Boolean isComplete = false;
         @AuraEnabled public List<String> types = DISPOSITION_TYPES;
@@ -142,16 +144,21 @@ public with sharing class CqDispositionWorkspace {
             byImpacted.put(ip.Id, l);
             v.lots.add(l);
         }
+        Set<String> assignees = new Set<String>();
         for (compliancequest__SQX_Disposition__c d : (List<compliancequest__SQX_Disposition__c>) readable([
                 SELECT Id, Name, compliancequest__SQX_NC_Impacted_Product__c, compliancequest__Disposition_Type__c,
                        compliancequest__Disposition_Quantity__c, compliancequest__Actual_Quantity_Disposed__c, compliancequest__Status__c,
-                       compliancequest__Completed_On__c
+                       compliancequest__Completed_On__c, compliancequest__SQX_User__r.Name
                 FROM compliancequest__SQX_Disposition__c WHERE compliancequest__SQX_Nonconformance__c = :recordId WITH SYSTEM_MODE ORDER BY CreatedDate], List<compliancequest__SQX_Disposition__c>.class)) {
+            if (OPEN_STATUSES.contains(d.compliancequest__Status__c) && d.compliancequest__SQX_User__r != null) {
+                assignees.add(d.compliancequest__SQX_User__r.Name);
+            }
             Lot l = byImpacted.get(d.compliancequest__SQX_NC_Impacted_Product__c);
             if (l == null) { continue; }
             l.records.add(rec(d));
             if (l.draftId == null && d.compliancequest__Status__c == 'Draft') { l.draftId = d.Id; l.draftName = d.Name; }
         }
+        v.assignee = assignees.isEmpty() ? null : String.join(new List<String>(assignees), ', ');
         v.lotsEditable = !CqNcLots.LOCKED.contains(v.stage);
         if (String.isNotBlank(v.lot) && v.lotsEditable) {
             Boolean found = false;
@@ -525,7 +532,7 @@ public with sharing class CqDispositionWorkspace {
         for (compliancequest__SQX_Disposition__c d : [
                 SELECT compliancequest__SQX_User__c FROM compliancequest__SQX_Disposition__c
                 WHERE compliancequest__SQX_Nonconformance__c = :ncId AND compliancequest__SQX_User__c != null
-                  AND compliancequest__Status__c IN ('Draft', 'Open', 'In Approval') WITH SYSTEM_MODE]) {
+                  AND compliancequest__Status__c IN :OPEN_STATUSES WITH SYSTEM_MODE]) {
             out.add(d.compliancequest__SQX_User__c);
         }
         return out;

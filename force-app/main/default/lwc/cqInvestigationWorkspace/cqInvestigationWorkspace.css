@@ -134,3 +134,5 @@ button.wc-num:focus-visible { outline: 2px solid var(--cq-link); outline-offset:
 /* NC actions are corrections only (Lou, 27 Nov): removing the cause goes to a CAPA. Page-local while cqStyles is on hold. */
 .capabox { display: flex; flex-direction: column; gap: var(--cq-s2); padding: 14px; border: 1px solid var(--cq-accent); border-radius: var(--cq-r-card); background: var(--cq-accent-soft); }
 .capatitle { font-weight: 700; color: var(--cq-accent); }
+/* the open dispositions box above the conclusion (Lou 28 Nov) */
+c-cq-open-dispositions.opendisp { display: block; margin-bottom: 16px; }

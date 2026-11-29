@@ -375,6 +375,7 @@
                         <h3 class="cq-step-title">Conclusion</h3>
                         <div class="congrid">
                         <div class="conmain">
+                        <c-cq-open-dispositions class="opendisp" record-id={v.investigationId} ondispositions={handleOpenDisp}></c-cq-open-dispositions>
                         <div class="cq-field concl"><span class="cq-label">Conclusion<span class="cq-req">*</span></span>
                             <div class="conmenu" onkeydown={handleConKey}>
                                 <button class={conBtnCls} aria-haspopup="menu" aria-expanded={conExpanded} aria-label="Conclusion" onclick={toggleCon}><span class="cq-grow">{conLabel}</span><span aria-hidden="true">&#9662;</span></button>
