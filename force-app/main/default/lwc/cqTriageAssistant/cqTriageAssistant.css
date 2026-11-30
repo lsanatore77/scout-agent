@@ -230,13 +230,32 @@ h3.cq-step-title:not(.nom) { line-height: 1.15; }
 .cq-sec .riskwrap { margin-top: 4px; }
 .kard .cq-note { margin: 0; }
 .cq-sec .addinv { margin-top: 12px; }
-/* Board 25, option A (Lou, 29 Nov): on a repeat problem the three decision cards stay across the top and the CAPA decision is a
-   full-width amber strip under them: the suggestion at the left, the choices at the right, what each does and the links below */
-.capastrip { margin-top: 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: center; padding: 12px 14px;
-             border: 1px solid var(--cq-warn-line); border-left: 4px solid var(--cq-warn-solid); border-radius: var(--cq-r-card); background: var(--cq-warn-bg); }
+/* Boards 25 and 27 (Lou, 29 Nov): on a repeat problem the three decision cards stay across the top and the CAPA decision is a
+   full-width strip under them, white like the cards with an amber edge: the suggestion and links at the left, the choices as radio rows at the right */
+.capastrip { margin-top: 10px; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px 24px; align-items: start; padding: 12px 14px;
+             border: 1px solid var(--cq-line); border-left: 4px solid var(--cq-warn-solid); border-radius: var(--cq-r-card); background: var(--cq-bg); }
 .capahead { display: flex; align-items: center; gap: 8px; }
 .hbtag { padding: 2px 8px; border-radius: var(--cq-r-pill); border: 1px solid var(--cq-warn-line); background: var(--cq-bg); color: var(--cq-warn-fg); font-size: var(--cq-fs-micro); font-weight: 700; white-space: nowrap; }
 .capasug { margin-top: 4px; }
-.capastrip .cq-field, .capastrip .capanote { grid-column: 1 / -1; margin: 0; }
-.capastrip .cq-chip.wide { min-width: 0; }
+.capastrip .cq-field { grid-column: 1 / -1; margin: 0; }
+.capalinks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+/* radio rows, as Resolution on Close the Nonconformance */
+.radios { display: flex; flex-direction: column; border: 1px solid var(--cq-line-field); border-radius: var(--cq-r-card); background: var(--cq-bg); overflow: hidden; }
+.rrow { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; border: none; border-top: 1px solid var(--cq-line); background: var(--cq-bg); font: inherit; font-size: var(--cq-fs-meta); text-align: left; cursor: pointer; color: var(--cq-ink); }
+.rrow:first-child { border-top: none; }
+.rrow:focus-visible { outline: 2px solid var(--cq-link); outline-offset: -2px; }
+.rrow.on { background: var(--cq-link-soft); }
+.rdot { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 1.5px solid var(--cq-faint); position: relative; top: 2px; box-sizing: border-box; }
+.rrow.on .rdot { border: 4px solid var(--cq-link); }
+.rt { flex: 0 0 170px; font-weight: 700; white-space: nowrap; }
+.rrow.on .rt { color: var(--cq-link); }
+.rstar { margin-right: 4px; color: var(--cq-accent); }
+.rd { color: var(--cq-muted); }
+/* Board 28 (Lou, 29 Nov): the Complete Triage signature pop-up, what triage records at the left, the signature at the right */
+.cq-modal.signbox { max-width: 900px; }
+.cq-modal.signbox .signbody { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; max-height: 80vh; }
+.signleft { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.signleft .cq-tblwrap { margin-top: 0; }
+.signright { min-width: 0; }
+@media (max-width: 900px) { .cq-modal.signbox .signbody { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 900px) { .capastrip { grid-template-columns: minmax(0, 1fr); } }

@@ -17,7 +17,8 @@
  * startTriage() moves an older Draft NC to Triage the moment someone starts triage in the workspace (new NCs are
  * already in Triage when created).
  *
- * Defaults live here until the NC settings page exists. E-signature is not asked for yet.
+ * Defaults live here until the NC settings page exists. E-signature: when CQ's policy for completing triage asks for one
+ * (board 28, Lou 29 Nov), the workspace signs in a pop-up and calls completeTriageSigned; completeTriage refuses unsigned.
  */
 public with sharing class CqTriageNext {
     public static final Integer CONTAINMENT_DAYS = 5;
@@ -142,7 +143,15 @@ public with sharing class CqTriageNext {
     }
 
     @AuraEnabled
-    public static Done completeTriage(Id recordId, String payload) {
+    public static Done completeTriage(Id recordId, String payload) { return complete(recordId, payload, null, null); }
+
+    /** Complete triage with the signer's electronic signature, when CQ's policy for completing triage asks for one. */
+    @AuraEnabled
+    public static Done completeTriageSigned(Id recordId, String payload, String comment, String password) {
+        return complete(recordId, payload, comment, password);
+    }
+
+    static Done complete(Id recordId, String payload, String comment, String password) {
         CqGuard.require(CqGuard.TRIAGE, recordId, null);   // the Coordinator role, in Draft or Triage (NC Roles Standard)
         Choice c = (Choice) JSON.deserialize(payload, Choice.class);
         Boolean disp = c.disposition == true; Boolean inv = c.investigate == true;
@@ -166,6 +175,9 @@ public with sharing class CqTriageNext {
             if (String.isBlank(c.repeatDecision) || !REPEAT_DECISIONS.contains(c.repeatDecision)) { throw new AuraHandledException('Choose what to do about the repeat: Escalate to CAPA, Link to Earlier CAPA or Not Needed.'); }
             if (c.repeatDecision != 'Escalate to CAPA' && String.isBlank(c.repeatReason)) { throw new AuraHandledException('Say why the repeat is not escalated to a CAPA.'); }
         }
+
+        // signed first when CQ's policy asks (nothing is changed when the signature is refused or CQ cannot be asked)
+        CqEsign.sign(recordId, COMPLETE_TRIAGE, comment, password, true);
 
         // a triage finished without the workspace's start (the popup, say) still goes through Triage first
         Started st = startTriage(recordId);

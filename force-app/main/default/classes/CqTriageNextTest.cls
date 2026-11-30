@@ -1,6 +1,18 @@
 @IsTest
 private class CqTriageNextTest {
 
+    private class FakeEsig implements CqEsigGateway {
+        Boolean required = false; Integer signed = 0;
+        public CqEsign.Policy signFor(Id recordId, String action) {
+            CqEsign.Policy g = new CqEsign.Policy(); g.required = required; g.purpose = 'Completing triage'; return g;
+        }
+        public void sign(Id recordId, String action, String comment, String password) {
+            if (password != 'right') { throw new AuraHandledException('Signature not accepted'); }
+            signed++;
+        }
+    }
+    static FakeEsig esig(Boolean required) { FakeEsig f = new FakeEsig(); f.required = required; CqEsign.gateway = f; return f; }
+
     static Id makeNc(Decimal defective) {
         compliancequest__SQX_Part_Family__c fam = new compliancequest__SQX_Part_Family__c(Name = 'Next Steps Family');
         insert fam;
@@ -47,7 +59,7 @@ private class CqTriageNextTest {
             'disposition' => true, 'dispositionDue' => String.valueOf(Date.today().addDays(5)), 'dispositionApproval' => false,
             'investigate' => false, 'investigationApproval' => false });
         Test.startTest();
-        CqTriageNext.Done d = CqTriageNext.completeTriage(ncId, payload);
+        CqTriageNext.Done d = completeOff(ncId, payload);
         Test.stopTest();
         System.assertEquals('Log Only', d.path);
         System.assert(d.moved, 'disposition only still completes triage: ' + d.warning);
@@ -63,7 +75,7 @@ private class CqTriageNextTest {
             'risk' => 'High', 'disposition' => true, 'dispositionDue' => String.valueOf(Date.today()), 'dispositionApproval' => true,
             'investigate' => false });
         try {
-            CqTriageNext.completeTriage(ncId, payload);
+            completeOff(ncId, payload);
             System.assert(false, 'expected a refusal');
         } catch (AuraHandledException e) {
             System.assert(true);
@@ -93,7 +105,7 @@ private class CqTriageNextTest {
             'containment' => false, 'containmentTitles' => new List<String>(),
             'disposition' => true, 'dispositionDue' => String.valueOf(Date.today().addDays(5)), 'dispositionApproval' => false,
             'investigate' => true, 'investigationDue' => String.valueOf(Date.today().addDays(60)), 'investigationApproval' => false });
-        CqTriageNext.Done d = CqTriageNext.completeTriage(ncId, payload);
+        CqTriageNext.Done d = completeOff(ncId, payload);
         compliancequest__SQX_Nonconformance__c nc = [SELECT compliancequest__Disposition_Required__c, Triage_Draft__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ncId];
         System.assertEquals(false, nc.compliancequest__Disposition_Required__c, 'CQ flag stays off; we create the dispositions');
         System.assertEquals(null, nc.Triage_Draft__c);
@@ -120,7 +132,7 @@ private class CqTriageNextTest {
     static void dispositionerMustBeActive() {
         Boolean refused = false;
         try {
-            CqTriageNext.completeTriage(UserInfo.getProfileId(), '{"risk":"Low","disposition":true,"dispositionDue":"' + String.valueOf(Date.today().addDays(3))
+            completeOff(UserInfo.getProfileId(), '{"risk":"Low","disposition":true,"dispositionDue":"' + String.valueOf(Date.today().addDays(3))
                 + '","investigate":false,"dispositionerId":"' + UserInfo.getProfileId() + '"}');
         } catch (AuraHandledException e) { refused = true; } catch (Exception e) { refused = true; }
         System.assert(refused, 'a dispositioner that is not a person is refused');
@@ -165,7 +177,7 @@ private class CqTriageNextTest {
         Id ncId = makeNc(0);
         String msg;
         try {
-            CqTriageNext.completeTriage(ncId, JSON.serialize(new Map<String, Object>{
+            completeOff(ncId, JSON.serialize(new Map<String, Object>{
                 'risk' => 'Medium', 'notes' => 'x', 'severity' => 3, 'containment' => false, 'containmentTitles' => new List<String>(),
                 'disposition' => false, 'investigate' => true, 'investigationDue' => String.valueOf(Date.today().addDays(60)),
                 'investigationApproval' => false, 'investigatorId' => plain.Id }));
@@ -177,7 +189,7 @@ private class CqTriageNextTest {
     static void theInvestigationGoesToThePickedAnalyst() {
         User analyst = CqRoleUsers.make(CqRoleUsers.ANALYST);
         Id ncId = makeNc(0);
-        CqTriageNext.Done d = CqTriageNext.completeTriage(ncId, JSON.serialize(new Map<String, Object>{
+        CqTriageNext.Done d = completeOff(ncId, JSON.serialize(new Map<String, Object>{
             'risk' => 'Medium', 'notes' => 'x', 'severity' => 3, 'containment' => false, 'containmentTitles' => new List<String>(),
             'disposition' => false, 'investigate' => true, 'investigationDue' => String.valueOf(Date.today().addDays(60)),
             'investigationApproval' => false, 'investigatorId' => analyst.Id }));
@@ -189,5 +201,27 @@ private class CqTriageNextTest {
                 System.assertEquals(analyst.Id, nc.compliancequest__SQX_Investigation__r.OwnerId, 'the analyst owns the investigation');
             }
         }
+    }
+
+    static CqTriageNext.Done completeOff(Id recordId, String payload) { esig(false); return CqTriageNext.completeTriage(recordId, payload); }
+
+    @IsTest
+    static void signsWhenPolicyAsks() {
+        Id ncId = makeNc(4);
+        String payload = JSON.serialize(new Map<String, Object>{
+            'risk' => 'Low', 'notes' => 'Signed', 'severity' => 2,
+            'containment' => false, 'containmentTitles' => new List<String>(), 'containmentDue' => String.valueOf(Date.today().addDays(5)),
+            'disposition' => true, 'dispositionDue' => String.valueOf(Date.today().addDays(5)), 'dispositionApproval' => false,
+            'investigate' => false, 'investigationApproval' => false });
+        FakeEsig f = esig(true);
+        Test.startTest();
+        try { CqTriageNext.completeTriage(ncId, payload); System.assert(false, 'unsigned should be refused'); }
+        catch (AuraHandledException e) { System.assertEquals(0, f.signed); }
+        try { CqTriageNext.completeTriageSigned(ncId, payload, '', 'wrong'); System.assert(false, 'a wrong password should be refused'); }
+        catch (AuraHandledException e) { System.assertEquals(0, f.signed); }
+        CqTriageNext.Done d = CqTriageNext.completeTriageSigned(ncId, payload, 'Checked', 'right');
+        Test.stopTest();
+        System.assertEquals(1, f.signed);
+        System.assertEquals('Log Only', d.path);
     }
 }

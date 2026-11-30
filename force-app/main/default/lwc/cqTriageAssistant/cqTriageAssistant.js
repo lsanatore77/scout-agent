@@ -3,6 +3,8 @@ import { getRecord, notifyRecordUpdateAvailable } from 'lightning/uiRecordApi';
 import { NavigationMixin } from 'lightning/navigation';
 import getNext from '@salesforce/apex/CqTriageNext.getNext';
 import completeTriage from '@salesforce/apex/CqTriageNext.completeTriage';
+import completeTriageSigned from '@salesforce/apex/CqTriageNext.completeTriageSigned';
+import { askPolicies } from 'c/cqEsign';
 import startTriage from '@salesforce/apex/CqTriageNext.startTriage';
 import getImpact from '@salesforce/apex/CqTriageImpact.getImpact';
 import saveLot from '@salesforce/apex/CqTriageImpact.saveLot';
@@ -49,6 +51,9 @@ const ASK = {
     'Triage complete': 'Summarize this nonconformance,What is still open on this NC?,Does this need a field action review?'
 };
 const LOT_ASK = 'Which relevant records share the lot?';
+// CQ's action for completing triage: its signature policy decides whether Complete Triage is signed (board 28, Lou 29 Nov)
+const SIGN_ACTION = 'takeownershipandinitiate';
+const NC_KEY = 'compliancequest__SQX_Nonconformance__c';
 
 /**
  * Triage Assistant: impact (lots and containment), risk, next steps. CQ.AI suggests, the triager decides.
@@ -120,6 +125,9 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     invDue;
     invAppr = false;
     matrixId;
+    signPol;             // CQ's signature policy for completing triage: { required, unknown, ... }
+    sgn = false;         // the Complete Triage signature pop-up is open
+    signActions = [{ action: SIGN_ACTION, label: 'Complete Triage', doing: 'Completing', signing: 'completing triage' }];
 
     async connectedCallback() {
         this.connected = true;
@@ -184,6 +192,7 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
             this.invUser = me ? me.id : undefined; this.invUserName = me ? me.name : undefined;
         }
         this.preselect();
+        try { const p = await askPolicies(this.recordId, [SIGN_ACTION], NC_KEY, false); this.signPol = p ? p[SIGN_ACTION] : null; } catch (e) { this.signPol = { unknown: true }; }
     }
     /** CQ.AI's suggestion starts selected, so its due date and approval show from the start; the triager clicks the other to change it. */
     preselect() {
@@ -259,8 +268,14 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     get capaOpts() {
         const r = this.rep;
         if (!r) { return []; }
-        return [[ESCALATE, ESCALATE], [LINK, 'Link to ' + r.capaName], [NOT_NEEDED, NOT_NEEDED]].map(([id, label]) => ({ id, label,
-            pressed: this.capa === id ? 'true' : 'false', cls: 'cq-chip wide' + (id === ESCALATE ? ' ai' : '') }));
+        // board 27 (Lou, 29 Nov): radio rows, each saying what it does
+        const desc = {
+            [ESCALATE]: 'Opens a new CAPA through CQ’s Initiate CAPA and records ' + r.ncName + ' as what this repeats.',
+            [LINK]: 'Sets ' + r.capaName + ' as this NC’s Related CAPA. No new CAPA; a closed CAPA is not reopened.',
+            [NOT_NEEDED]: 'No CAPA. You say why.'
+        };
+        return [[ESCALATE, ESCALATE], [LINK, 'Link to ' + r.capaName], [NOT_NEEDED, NOT_NEEDED]].map(([id, label]) => ({ id, label, desc: desc[id],
+            ai: id === ESCALATE, checked: this.capa === id ? 'true' : 'false', cls: 'rrow' + (this.capa === id ? ' on' : '') }));
     }
     handleCapa(event) { this.capa = event.currentTarget.dataset.id; this.persist(); }
     get capaWhy() { return this.nx && this.nx.capaWhy ? this.nx.capaWhy : ''; }
@@ -1260,18 +1275,53 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
         ];
     }
 
+    /** Board 28 (Lou, 29 Nov): what triage will record, beside the signature in the Complete Triage pop-up. */
+    get signRows() {
+        const lots = this.storedLots.map((l) => l.lot + (l.serialized ? ' (' + (l.units || 0) + (l.units === 1 ? ' unit)' : ' units)') : ' (' + l.qty + ')'));
+        const rows = [
+            { k: 'Lots', v: lots.length ? lots.join(', ') + (this.cnCount ? ' · ' + this.cnCount + (this.cnCount === 1 ? ' containment' : ' containments') : '') : 'None' },
+            { k: 'Risk', v: this.risk + ' · score ' + this.score },
+            { k: 'Disposition', v: this.dispReq ? 'Required · due ' + this.shortDate(this.dispDue) + ' · Dispositioner: ' + (this.dispWho === 'you' ? 'You' : this.dispWho) : 'Not required' },
+            { k: 'Investigation', v: this.invReq ? 'Investigate · due ' + this.shortDate(this.invDue) + ' · Investigator: ' + (this.invWho || 'not chosen') : 'Log only' }
+        ];
+        if (this.rep) {
+            const c = this.capa === ESCALATE ? 'Escalate to CAPA' : this.capa === LINK ? 'Link to ' + this.rep.capaName : 'Not needed';
+            rows.push({ k: 'CAPA', v: c + ' (repeat of ' + this.rep.ncName + ')' });
+        }
+        return rows.map((r) => ({ ...r, key: r.k }));
+    }
+    get signFor() { return (this.g.name || '') + (this.g.title ? ' · ' + this.g.title : ''); }
+    handleSignCancel() { if (!this.saving) { this.sgn = false; } }
+    handleSignKey(event) { if (event.key === 'Escape') { this.handleSignCancel(); } }
+    /** The seat's submit: signs and completes in one request; a refusal shows in the seat and nothing is changed. */
+    signSubmit = async (detail) => {
+        const ok = await this.finishTriage({ comment: detail.comment, password: detail.password });
+        if (ok) { this.sgn = false; }
+    };
+
     async handleNext() {
         if (this.blocker || this.saving) { return; }
         this.resumed = false;
         if (this.step < this.last) { this.go(this.step + 1); return; }
+        // CQ's policy asks for a signature (or could not be asked): sign in the pop-up; otherwise complete straight away
+        if (this.signPol && (this.signPol.required || this.signPol.unknown)) { this.sgn = true; return; }
+        await this.finishTriage(null);
+    }
+
+    /** Complete Triage, signed when sig is given. With a signature, a refusal is thrown back to the seat. */
+    async finishTriage(sig) {
+        if (this.saving) { return false; }
         this.saving = true;
         this.error = undefined;
         const rows = this.buildSummary();
         let riskWarning;
+        let ok = false;
+        let sigError;
         try {
             try { await saveRisk({ recordId: this.recordId, severity: this.sev, likelihood: this.lik }); }
             catch (e) { riskWarning = (e && e.body && e.body.message) || 'CQ did not accept Severity and Probability.'; }
-            const t = await completeTriage({ recordId: this.recordId, payload: JSON.stringify({
+            const call = sig ? (p) => completeTriageSigned({ ...p, comment: sig.comment, password: sig.password }) : completeTriage;
+            const t = await call({ recordId: this.recordId, payload: JSON.stringify({
                 risk: this.risk,
                 notes: rows.map((r) => r.k + ': ' + r.v).join('\n'),
                 severity: this.sev,
@@ -1307,10 +1357,14 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
             this.summary = rows.map((r) => ({ ...r, key: r.k }));
             this.warning = [t && t.warning, riskWarning, linkWarning].filter(Boolean).join(' ') || undefined;
             this.done = true;      // Complete Triage cleared the work in progress in its own save; no second save here
+            ok = true;
             this.dispatchEvent(new CustomEvent('done'));
         } catch (e) {
-            this.error = (e && e.body && e.body.message) || 'Could not save the triage.';
+            const msg = (e && e.body && e.body.message) || 'Could not save the triage.';
+            if (sig) { sigError = msg; } else { this.error = msg; }
         }
         this.saving = false;
+        if (sigError) { throw new Error(sigError); }
+        return ok;
     }
 }

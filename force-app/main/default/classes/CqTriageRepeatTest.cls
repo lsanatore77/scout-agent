@@ -1,5 +1,17 @@
 @IsTest
 private class CqTriageRepeatTest {
+    private class FakeEsig implements CqEsigGateway {
+        Boolean required = false; Integer signed = 0;
+        public CqEsign.Policy signFor(Id recordId, String action) {
+            CqEsign.Policy g = new CqEsign.Policy(); g.required = required; g.purpose = 'Completing triage'; return g;
+        }
+        public void sign(Id recordId, String action, String comment, String password) {
+            if (password != 'right') { throw new AuraHandledException('Signature not accepted'); }
+            signed++;
+        }
+    }
+    static FakeEsig esig(Boolean required) { FakeEsig f = new FakeEsig(); f.required = required; CqEsign.gateway = f; return f; }
+
 
     static compliancequest__SQX_Nonconformance__c newNc(Id partId, String body, Date occurred, String lot) {
         return new compliancequest__SQX_Nonconformance__c(compliancequest__NC_Title__c = 'Hub bond leak at pressure test', compliancequest__Type__c = 'Internal',
@@ -71,10 +83,10 @@ private class CqTriageRepeatTest {
             'containmentDue' => String.valueOf(Date.today().addDays(5)), 'disposition' => false, 'dispositionApproval' => false,
             'investigate' => true, 'investigationDue' => String.valueOf(Date.today().addDays(60)), 'investigationApproval' => false,
             'repeatOfId' => ids.get('past'), 'repeatCapaId' => ids.get('capa'), 'repeatDecision' => 'Link to Earlier CAPA' };
-        try { CqTriageNext.completeTriage(ids.get('nc'), JSON.serialize(p)); System.assert(false, 'a reason is needed'); } catch (AuraHandledException e) { System.assert(true); }
+        try { completeOff(ids.get('nc'), JSON.serialize(p)); System.assert(false, 'a reason is needed'); } catch (AuraHandledException e) { System.assert(true); }
         p.put('repeatReason', 'Different adhesive lot');
         Test.startTest();
-        CqTriageNext.Done d = CqTriageNext.completeTriage(ids.get('nc'), JSON.serialize(p));
+        CqTriageNext.Done d = completeOff(ids.get('nc'), JSON.serialize(p));
         Test.stopTest();
         compliancequest__SQX_Nonconformance__c nc = [SELECT Repeat_Of__c, Repeat_Decision__c, Repeat_Decision_Reason__c, compliancequest__SQX_CAPA__c, compliancequest__Initiate_CAPA__c
             FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ids.get('nc')];
@@ -84,4 +96,6 @@ private class CqTriageRepeatTest {
         System.assertEquals(ids.get('capa'), nc.compliancequest__SQX_CAPA__c);
         System.assertEquals(false, nc.compliancequest__Initiate_CAPA__c);
     }
+
+    static CqTriageNext.Done completeOff(Id recordId, String payload) { esig(false); return CqTriageNext.completeTriage(recordId, payload); }
 }
