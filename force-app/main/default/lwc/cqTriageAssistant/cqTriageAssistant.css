@@ -171,7 +171,7 @@ input.lotin { width: 100%; max-width: 240px; box-sizing: border-box; }
 .cnlist { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .cnlist .cnname { text-align: left; }
 .impact .lotacts { gap: 24px; margin-top: 10px; }
-.others { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--cq-line); }
+.others { margin-top: 16px; }
 .othead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
 .othead .cq-strong { font-size: var(--cq-fs-para); }
 .cq-tbl.othtbl { table-layout: fixed; }
@@ -223,3 +223,13 @@ input.scanbox { width: 100%; box-sizing: border-box; font: inherit; font-size: v
 .othtag { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #fbf3e6; color: var(--cq-warn-fg); font-size: var(--cq-fs-meta); white-space: nowrap; }
 .unempty { padding: 10px 12px; }
 .uncount { color: var(--cq-ink); }
+/* Board 22 (Lou, 29 Nov): the new design on Triage, as on Implement. Each section in a light grey card with a 16px title, a
+   status tag and a count; a darker table header; white rows. Page-local while cqStyles is on hold: backlog. */
+.seccard { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--cq-line); border-radius: var(--cq-r-card); background: var(--cq-surface); }
+.impact .seccard:first-of-type { margin-top: 0; }
+.seccard .cq-tblwrap { background: var(--cq-bg); }
+.seccard .cq-tbl th { background: #e8ecf1; }
+.sechead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.seccard .cq-step-title { font-size: 1rem; }
+.cnt { font-size: var(--cq-fs-meta); color: var(--cq-muted); }
+.seccard .sm0 { margin: -4px 0 8px; }

@@ -56,10 +56,13 @@
                     <template if:true={isImpact}>
                         <div class="impact">
                         <h3 class="cq-step-title">Impact</h3>
-                        <p class="instr">Confirm each lot with the problem and how many units are affected, then add a containment for every lot. Check the other NCs on these lots and mark any that may be related.</p>
+                        <p class="instr">{impactInstr}</p>
                         <template if:true={impLoading}><div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div><span class="cq-sub">Reading the lots&hellip;</span></div></template>
                         <template if:true={impError}><div class="cq-msg crit">{impError}</div></template>
                         <template if:true={impReady}>
+                            <!-- Board 22 (Lou, 29 Nov): the lots in a grey card with a status tag; Other NCs in its own card, folded until opened -->
+                            <section class="seccard">
+                            <div class="sechead"><h3 class="cq-step-title nom">Lots</h3><span class={lotsTag.cls}>{lotsTag.text}</span><span class="cnt">{lotsTag.count}</span></div>
                             <template if:true={hasLots}>
                                 <div class="cq-tblwrap lotswrap"><table class="cq-tbl lots">
                                     <thead><tr><th scope="col" class="c-lot">Lot</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-where">Where Is It?</th><th scope="col" class="c-qty">{qtyHead}<span class="cq-req">*</span></th><th scope="col" class="c-cn">Containment</th><th scope="col">Containment Title</th><th scope="col" class="c-rm"><span class="cq-sr">Actions</span></th></tr></thead>
@@ -125,11 +128,14 @@
                                     <template if:true={canAddAll}><button class="smalllink" onclick={handleAddAllCn} title="One containment that covers every lot on this NC, such as stopping all shipments of the part. Use + Add Containment in the table for a single lot.">+ Containment for All Lots</button></template>
                                 </div>
                             </template>
+                            </section>
                             <!-- CQ.AI Suggests Other Lots to Check: dropped from Impact (Lou, 29 Nov) -->
                             <!-- Other NCs on These Lots (board 11): every other NC with one of these lots; Possibly Related marks one to look at -->
-                            <div class="others">
-                                <div class="othead"><span class="cq-strong">Other NCs on These Lots</span><span class="cq-sub">{othersLine}</span></div>
-                                <template if:true={hasOthers}>
+                            <section class="seccard others">
+                                <div class="sechead"><h3 class="cq-step-title nom">Other NCs on These Lots</h3><span class="cnt">{othersLine}</span>
+                                    <template if:true={hasOthers}><button class="smalllink" onclick={handleOthersToggle} aria-expanded={othersOpenText}>{othersToggleText}</button></template></div>
+                                <template if:true={hasOthers}><p class="cq-step-intro sm0">Mark any that may be the same problem.</p></template>
+                                <template if:true={showOthers}>
                                     <div class="cq-tblwrap"><table class="cq-tbl othtbl">
                                         <thead><tr><th scope="col" class="c-onc">NC</th><th scope="col" class="c-olot">Lot</th><th scope="col">Title</th><th scope="col" class="c-ostage">Stage</th><th scope="col" class="c-oown">Owner</th><th scope="col" class="c-orep">Reported</th><th scope="col" class="c-orel"><span class="cq-sr">Possibly Related</span></th></tr></thead>
                                         <tbody>
@@ -153,9 +159,8 @@
                                         </tbody>
                                     </table></div>
                                 </template>
-                                <template if:false={hasOthers}><div class="cq-sub">No other NCs on these lots.</div></template>
                                 <template if:true={relError}><div class="cq-msg crit" role="alert">{relError}</div></template>
-                            </div>
+                            </section>
                         </template>
                         </div>
 

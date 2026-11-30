@@ -85,6 +85,7 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     notAffected = {};   // suggested lots set aside as Not Affected (this triage only)
     cn = null;          // the containment pop-up while it is open: { editId, lotId, lotName, place, title, desc, due, assignee, saving, error }
     relBusy = false;    // a Possibly Related mark being saved
+    othersOpen = false; // Other NCs on These Lots, folded until opened (board 22)
     relError;
     un = null;          // the units pop-up (board 15) while it is open: { impactedId, lot, data, picked, manual, filter, ask, notice, jump, loading, saving, error }
     added = [];         // containments added in this triage: { key, name, title, due }
@@ -504,6 +505,20 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
         return n + (n === 1 ? ' lot' : ' lots') + units + (c ? ' · ' + c + (c === 1 ? ' containment' : ' containments') : '');
     }
     get contained() { return this.cnCount > 0; }
+    /** Board 22 (Lou, 29 Nov): the Lots card's tag. Complete when every lot has its quantity or units and a containment. */
+    get lotsTag() {
+        const lots = (this.imp && this.imp.lots) || [];
+        const all = ((this.imp && this.imp.allLots) || []).length > 0;
+        const uncontained = all ? 0 : lots.filter((l) => !(l.containments || []).length).length;
+        const ok = this.storedLots.length > 0 && !this.pendingLot && !this.unpickedLot && !uncontained;
+        return { text: ok ? 'Complete' : 'Pending', cls: 'cq-pill soft ' + (ok ? 'pos' : 'warn'),
+            count: this.impactSub + (uncontained ? ' · ' + (uncontained === 1 ? 'containment missing' : uncontained + ' without a containment') : '') };
+    }
+    get impactInstr() {
+        return this.imp && this.imp.serialized
+            ? 'Confirm each lot with the problem, then scan or pick the serial numbers of the affected units, and add a containment for every lot.'
+            : 'Confirm each lot with the problem and how many units are affected, then add a containment for every lot.';
+    }
     /** Saves a quantity: the reported lot's first one (it is stored then), or a change to a stored lot's. */
     async handleQty(event) {
         const key = event.target.dataset.key;
@@ -751,9 +766,13 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
             rowCls: o.related || o.relatedThere ? 'rel' : '' }));
     }
     get hasOthers() { return this.otherRows.length > 0; }
+    get showOthers() { return this.hasOthers && this.othersOpen; }
+    get othersToggleText() { return this.othersOpen ? 'Hide' : 'Show'; }
+    get othersOpenText() { return String(this.othersOpen); }
+    handleOthersToggle() { this.othersOpen = !this.othersOpen; }
     get othersLine() {
         const list = (this.imp && this.imp.others) || [];
-        if (!list.length) { return ''; }
+        if (!list.length) { return 'None'; }
         const open = list.filter((o) => o.open).length;
         const rel = list.filter((o) => o.related || o.relatedThere).length;
         return list.length + ' found · ' + open + ' open' + (rel ? ' · ' + rel + ' possibly related' : '');
