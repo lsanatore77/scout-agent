@@ -1,6 +1,6 @@
-import { LightningElement, api } from 'lwc';
+import { LightningElement, api, wire } from 'lwc';
 import { NavigationMixin } from 'lightning/navigation';
-import { notifyRecordUpdateAvailable } from 'lightning/uiRecordApi';
+import { notifyRecordUpdateAvailable, getRecord } from 'lightning/uiRecordApi';
 import getView from '@salesforce/apex/CqDispositionWorkspace.getView';
 import completeDispositions from '@salesforce/apex/CqDispositionWorkspace.completeDispositions';
 import saveLot from '@salesforce/apex/CqTriageImpact.saveLot';
@@ -15,6 +15,7 @@ const STEPS = ['Disposition at a Glance', 'Dispose by Lot'];
 const USE_AS_IS = 'Use As Is';
 const REWORK = 'Rework';
 const HOLD = 'Hold';      // CQ.AI suggests waiting for the root cause: not a disposition type, so no type starts selected
+const INV_OWNER = ['compliancequest__SQX_Investigation__c.Owner.Name'];   // the investigator (Decided at Triage, board 29)
 
 /**
  * CQ.AI Disposition workspace: the nonconformance's record header, then two steps in the page.
@@ -44,7 +45,17 @@ export default class CqDispositionWorkspace extends NavigationMixin(LightningEle
     lotError;
     seatActions = [{ action: 'completedisposition', label: 'Complete Disposition', doing: 'Completing', signing: 'completing the disposition' }];
 
+    investigatorName;
+
     connectedCallback() { this.load(); }
+
+    /** The investigator: the owner of the NC's investigation, read from the record (board 29, Lou 29 Nov). */
+    @wire(getRecord, { recordId: '$invId', optionalFields: INV_OWNER })
+    wiredInv({ data }) {
+        const o = data && data.fields && data.fields.Owner && data.fields.Owner.value;
+        this.investigatorName = o && o.fields && o.fields.Name ? o.fields.Name.value : undefined;
+    }
+    get invId() { return this.v && this.v.investigationId ? this.v.investigationId : undefined; }
 
     async load() {
         try {
@@ -241,8 +252,23 @@ export default class CqDispositionWorkspace extends NavigationMixin(LightningEle
         return bits.join(' · ');
     }
     get decidedDisp() {
-        return 'Disposition Required, due ' + this.dueText + (this.v.needsApproval ? ', needs approval' : ', no approval');
+        return 'Disposition required · due ' + this.dueText + (this.v.needsApproval ? ' · needs approval' : ' · no approval')
+            + (this.v.assignee ? ' · Dispositioner: ' + this.v.assignee : '');
     }
+    /** Board 29 (Lou, 29 Nov): the counts beside each card's title, and the Parts and Lots tag. */
+    get triagedCount() { return [this.v.risk ? 'Risk ' + this.v.risk : '', this.v.path || ''].filter(Boolean).join(' · '); }
+    get wrongCount() {
+        const d = this.num(this.v.defective);
+        return d ? this.units(d) + ' defective' : '';
+    }
+    get lotsTag() {
+        const left = this.totalLeft;
+        const ok = !this.v.pendingLot && left === 0 && this.lotCount > 0;
+        const n = this.lotCount;
+        const count = this.noLots ? 'No lots' : (n + (n === 1 ? ' lot' : ' lots') + ' · ' + (left ? this.units(left).toLowerCase() + ' left' : 'all disposed'));
+        return { text: ok ? 'Complete' : 'Pending', cls: 'cq-pill soft ' + (ok ? 'pos' : 'warn'), count };
+    }
+    get historyCount() { const n = (this.v.history || []).length; return n + (n === 1 ? ' record' : ' records'); }
     get hasHistory() { return (this.v.history || []).length > 0; }
     /** Dispositions on This Part: one card per disposition type with how many records it has (none shows 0). */
     get historyByType() {
@@ -389,6 +415,8 @@ export default class CqDispositionWorkspace extends NavigationMixin(LightningEle
     get signMeaning() { return 'confirm the dispositions recorded above for every lot and split are what was done'; }
     get cantBack() { return this.step === 0; }
     get cantNext() { return this.step >= STEPS.length - 1; }
+    /** Only the first step names the next one (Lou, 29 Nov); Dispose by Lot keeps the arrows. */
+    get nextLabel() { return this.step === 0 ? 'Next: Dispose by Lot' : 'Next'; }
     get nextCls() { return this.cantNext ? 'cq-btn-outline' : 'cq-btn-primary'; }
 
     go(i) {

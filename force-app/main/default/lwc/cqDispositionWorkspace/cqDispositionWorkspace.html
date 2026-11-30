@@ -4,12 +4,17 @@
         <c-cq-ws-shell record-id={recordId} icon="standard:incident" object-label="Nonconformance" record-name={v.name}
             fields={headerFields} show-edit agent-name="CQAI_Quality" placeholder="Ask about this disposition…" ask-step={askStep} ask-suggestions={askSuggestions}
             steps={railSteps} progress={progress} error={error}
-            show-foot={notDone} blocker={blocker} back-disabled={cantBack} next-disabled={cantNext} next-outline={cantNext}
+            show-foot={notDone} blocker={blocker} back-disabled={cantBack} next-disabled={cantNext} next-outline={cantNext} next-label={nextLabel}
             onstep={handleStep} onback={handleBack} onnext={handleNext} onedit={handleEdit} onopen={handleShellOpen}>
                     <template if:true={showGlance}>
+                        <!-- Board 29 (Lou, 29 Nov): the step title and instruction, every section in a grey card with a title, tag and count;
+                             CQ.AI Suggests stays purple. Next names the next step on this first step only. -->
+                        <h3 class="cq-step-title">Disposition at a Glance</h3>
+                        <p class="cq-step-instr">Check what went wrong and what CQ.AI suggests, then dispose each lot in the next step.</p>
                         <div class="cq-cols wide">
-                            <div class="cq-pcard">
-                                <div class="cq-card-title">What's Wrong</div>
+                            <div class="lcol">
+                            <section class="cq-sec first">
+                                <div class="cq-sec-head"><h3 class="cq-step-title nom">What's Wrong</h3><template if:true={wrongCount}><span class="cq-sec-count">{wrongCount}</span></template></div>
                                 <div class="ww">
                                     <template if:true={photoUrl}><a class="wphoto" href={photoUrl} target="_blank" title="Open the photo"><img src={photoUrl} alt="Photo of the problem" /></a></template>
                                     <dl class="wkv">
@@ -35,6 +40,14 @@
                                         <span class="cq-muted">{causeLine}</span>
                                     </div>
                                 </template>
+                            </section>
+                            <section class="cq-sec">
+                                <div class="cq-sec-head"><h3 class="cq-step-title nom">Decided at Triage</h3><span class="cq-pill soft pos">Triaged</span><template if:true={triagedCount}><span class="cq-sec-count">{triagedCount}</span></template></div>
+                                <ul class="flist">
+                                    <li>{decidedDisp}</li>
+                                    <template if:true={v.investigationId}><li>Investigation <a class="cq-link" href={invHref} target="_blank">{v.investigationName}</a><template if:true={investigatorName}> &middot; Investigator: {investigatorName}</template></li></template>
+                                </ul>
+                            </section>
                             </div>
                             <div class="rcol">
                             <div class="cq-ai-card">
@@ -45,8 +58,9 @@
                                     <ul class="factors"><template for:each={factorRows} for:item="f"><li key={f.key}>{f.text}</li></template></ul>
                                 </template>
                             </div>
-                            <section class="lotscard">
-                                <div class="cq-card-title">Parts and Lots to Dispose</div>
+                            <section class="cq-sec">
+                                <div class="cq-sec-head"><h3 class="cq-step-title nom">Parts and Lots to Dispose</h3><span class={lotsTag.cls}>{lotsTag.text}</span><span class="cq-sec-count">{lotsTag.count}</span></div>
+                                <template if:false={noLots}>
                                 <div class="cq-tblwrap">
                                     <table class="cq-tbl">
                                         <thead><tr><th>Part</th><th>Lot</th><th class="num">Impacted</th><th class="num">Disposed</th><th class="num">Left</th><th>Disposition Records</th></tr></thead>
@@ -72,32 +86,21 @@
                                         </tbody>
                                     </table>
                                 </div>
+                                </template>
                                 <template if:true={hasPending}><p class="cq-note">{pendingGlance}</p></template>
                                 <template if:true={noLots}><p class="cq-note">This NC has no impacted parts or lots, so there is nothing to dispose.</p></template>
                             </section>
-                            </div>
-                        </div>
-
-
-                        <div class="cq-cols cq-mt16">
-                            <div class="yours">
-                                <div class="cq-card-title">Decided at Triage</div>
-                                <div class="triaged"><span class="cq-okdot sm">&#10003;</span> {triagedText}</div>
-                                <ul class="flist">
-                                    <li>{decidedDisp}</li>
-                                    <template if:true={v.investigationId}><li>Investigation <a class="cq-link" href={invHref} target="_blank">{v.investigationName}</a></li></template>
-                                </ul>
-                            </div>
-                            <div class="yours">
-                                <div class="cq-card-title">Dispositions on This Part</div>
+                            <section class="cq-sec">
+                                <div class="cq-sec-head"><h3 class="cq-step-title nom">Dispositions on This Part</h3><span class="cq-sec-count">{historyCount}</span></div>
                                 <template if:true={hasHistory}>
-                                    <div class="cq-tiles">
+                                    <div class="cq-tiles hist">
                                         <template for:each={historyByType} for:item="h">
                                             <div key={h.type} class={h.cls}><div class="cq-tile-k">{h.type}</div><div class="cq-tile-v">{h.text}</div></div>
                                         </template>
                                     </div>
                                 </template>
                                 <template if:false={hasHistory}><p class="cq-note">No other dispositions have been completed on this part.</p></template>
+                            </section>
                             </div>
                         </div>
                     </template>

@@ -9,8 +9,7 @@
 .lvl.medium { color: var(--cq-warn-fg); }
 .lvl.high { color: var(--cq-crit-fg); }
 /* a bordered card inside the step: Decided at Triage, Dispositions on This Part, Parts and Lots to Dispose, the investigation line */
-.yours, .lotscard, .winv { border-radius: var(--cq-r-card); border: 1px solid var(--cq-line); background: var(--cq-bg); min-width: 0; }
-.yours, .lotscard { padding: 12px 14px; }
+.winv { border-radius: var(--cq-r-card); border: 1px solid var(--cq-line); background: var(--cq-bg); min-width: 0; }
 .triaged { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--cq-r-card); background: var(--cq-pos-bg); color: var(--cq-pos-fg); font-weight: 600; margin-bottom: 8px; }
 .flist { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; line-height: 1.5; }
 .plainlist { padding-left: 0; list-style: none; }
@@ -75,3 +74,14 @@
 .dispose .okline, .dispose .qtymsg { font-size: var(--cq-fs-para); }
 .splitlink { align-self: flex-start; border: none; background: transparent; padding: 0; font: inherit; font-size: var(--cq-fs-para); color: var(--cq-link); cursor: pointer; }
 .splitlink:hover { text-decoration: underline; }
+/* Board 29 (Lou, 29 Nov): Disposition at a Glance in the new design. Every section is a grey card (cqStyles .cq-sec); the tiles,
+   the investigation row and the tables stay white inside them; CQ.AI Suggests stays purple. */
+.lcol { display: flex; flex-direction: column; min-width: 0; }
+.rcol { gap: 0; }
+.rcol > .cq-sec { margin-top: 16px; }
+.cq-sec .cq-prob { margin: 12px 0; }
+.cq-sec .cq-tile, .cq-sec .winv { background: var(--cq-bg); }
+.cq-sec .winv { margin-top: 12px; }
+.cq-sec .flist { font-size: var(--cq-fs-para); }
+.cq-sec .cq-tblwrap { margin-top: 0; }
+.cq-tiles.hist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
