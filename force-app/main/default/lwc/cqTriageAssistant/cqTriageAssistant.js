@@ -1225,8 +1225,8 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     }
     get cantNext() { return !!this.blocker || this.saving; }
     get cantBack() { return this.step === 0 || this.saving; }
-    /** Impact names the next step (board 11, Lou 29 Nov: Next: Risk); the other steps keep the arrows for now. */
-    get nextLabel() { return this.saving ? 'Saving…' : this.step === this.last ? 'Complete Triage' : this.step === 0 ? 'Next: Risk' : 'Next: Next Steps'; }
+    /** Only Impact names the next step (board 11, Lou 29 Nov: Next: Risk); Risk has the arrows only (Lou, 29 Nov). */
+    get nextLabel() { return this.saving ? 'Saving…' : this.step === this.last ? 'Complete Triage' : this.step === 0 ? 'Next: Risk' : 'Next'; }
     /**
      * In the workspace, the first step past the glance is the start of triage: a Draft NC moves to Triage through
      * CQ's own Submit (the server leaves any other stage alone). Looking at the glance changes nothing.
