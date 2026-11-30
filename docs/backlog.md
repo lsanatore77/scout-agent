@@ -389,3 +389,9 @@ Implement now has: the header and page card full width like every workspace; the
   `.cq-sec-head` (16px title, soft pill tag, `.cq-sec-count`), white tables under a `--cq-sec-th` header, `.cq-step-instr` (black 14px
   instruction under the step title) and `.cq-pill.soft.ready` (blue tag). Implement and Triage use them; Disposition and Investigation
   will as they move to the new design. Other page-local pieces waiting on cqStyles are still listed above.
+- **Footer Back as a text link (Lou, 29 Nov: liked the mockups' "← Back", to discuss later).** The mockups draw Back as a blue
+  "← Back" link at the left with the named button at the right; the live footer has More Details at the left and the round
+  Back / Next arrows at the right. Not now.
+- **Next Steps on a repeat problem (board 25, Lou picked Option A, 29 Nov; waiting for "build it"):** Field Action Review,
+  Disposition and Investigation three across; CAPA as a full-width amber strip at the bottom of the Decisions card
+  (suggestion left, choices right, what each does with links to the earlier NC and CAPA under them); count 3 of 3.
