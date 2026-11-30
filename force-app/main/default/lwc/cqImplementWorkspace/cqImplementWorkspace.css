@@ -80,7 +80,7 @@ tr.picked > td { background: var(--cq-link-soft); }
    blue-grey than the card and the rows stay white. The cards themselves (.cq-sec) are in cqStyles since 29 Nov. */
 /* Board 18 (Lou, 29 Nov): the header and page card run full width like the other workspaces; only the content is centred: 80% of the card, but never under 1000px (or the card's
    width when the card is narrower), so a small laptop gets nearly the full width (Lou, 29 Nov) */
-.inner { width: max(80%, min(100%, 1000px)); margin: 0 auto; }
+/* the centred column is the frame's own since 29 Nov (cqStyles: a page with no step list) */
 .cq-sec .cq-step-intro { margin-bottom: 12px; }
 .cq-sec .dnote { margin-top: 12px; }
 /* no stat tiles: each card shows its status beside a 16px title (Lou, 29 Nov) */

@@ -307,6 +307,12 @@ button.cq-link { padding: 0; font-family: inherit; }
 .cq-ws-main { flex: 1; min-width: 0; padding: 20px; display: flex; flex-direction: column; }
 .cq-step-title { margin: 0 0 14px; font-size: var(--cq-fs-h2); font-weight: 700; }
 .cq-step-title.nom { margin: 0; }
+/* a step's own title (not a card title, .nom): no extra line space above it, so it starts as far below the header as the content
+   is from the step list (Lou, 29 Nov) */
+.cq-step-title:not(.nom) { line-height: 1.15; }
+/* a page with no step list (Implement, a correction, a lot): the content in a centred column, 80% of the card but never under
+   1000px, or the whole card when it is narrower (Lou, 29 Nov, board 18) */
+.cq-ws-body:has(> .cq-rail.none) .cq-ws-cols { width: max(80%, min(100%, 1000px)); margin: 0 auto; }
 .cq-step-intro { margin: -6px 0 14px; font-size: var(--cq-fs-micro); color: var(--cq-muted); max-width: 72ch; }
 .cq-ws-foot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 12px; margin-top: auto; padding-top: 20px; }
 .cq-blocker { color: var(--cq-warn-fg); font-weight: 600; }
