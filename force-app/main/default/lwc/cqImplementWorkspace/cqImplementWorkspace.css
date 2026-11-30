@@ -78,9 +78,9 @@ tr.picked > td { background: var(--cq-link-soft); }
 .backbtn { margin-top: 10px; }
 /* Board 17 (Lou, 29 Nov). Containment, Disposition and Corrections each sit in a light grey card; the table header is a darker
    blue-grey than the card and the rows stay white. Page-local while cqStyles is on hold: backlog. */
-/* Board 18 (Lou, 29 Nov): the header and page card run full width like the other workspaces; only the content is centred, at 80% of the card (Lou, 29 Nov) */
-.inner { width: 80%; margin: 0 auto; }
-@media (max-width: 900px) { .inner { width: 100%; } }
+/* Board 18 (Lou, 29 Nov): the header and page card run full width like the other workspaces; only the content is centred: 80% of the card, but never under 1000px (or the card's
+   width when the card is narrower), so a small laptop gets nearly the full width (Lou, 29 Nov) */
+.inner { width: max(80%, min(100%, 1000px)); margin: 0 auto; }
 .seccard { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--cq-line); border-radius: var(--cq-r-card); background: var(--cq-surface); }
 .seccard .cq-step-intro { margin-bottom: 12px; }
 .seccard .cq-tblwrap { background: var(--cq-bg); }
