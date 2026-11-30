@@ -4,6 +4,8 @@
         <c-cq-ws-shell record-id={recordId} icon="standard:task" object-label="Nonconformance" record-name={v.ncName}
             fields={headerFields} agent-name="CQAI_Quality" placeholder="Ask about these corrections…" ask-step="Implement" ask-suggestions={askSuggestions}
             error={error}>
+            <!-- Board 18 (Lou, 29 Nov): the header and page card stay full width like the other workspaces; the content sits in a centred column -->
+            <div class="inner">
 
             <template if:true={note}>
                 <div class="cq-msg pos notebar"><span>{note}</span><button class="cq-link plainbtn" onclick={handleDismiss}>Dismiss</button></div>
@@ -255,6 +257,7 @@
             </template>
 
             <p class="cq-note nextline"><strong>Next:</strong> {nextLine}</p>
+            </div>
         </c-cq-ws-shell>
 
         <!-- one pop-up for every row action: its form and, when CQ's policy asks, the signature -->
