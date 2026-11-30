@@ -15,8 +15,10 @@
                 </template>
             </div>
 
-            <!-- Containment: added in Triage, finished here -->
+            <!-- Board 17 (Lou, 29 Nov): the page sits in one centred card; Containment, Disposition and Corrections each in a light
+                 grey card with a darker table header; Reassign before the main button. Containment: added in Triage, finished here -->
             <template if:true={hasContainments}>
+                <section class="seccard">
                 <h3 class="cq-step-title headgap">Containment</h3>
                 <p class="cq-step-intro">What was done to stop the problem spreading while it was investigated. Added in Triage; finished here.</p>
                 <div class="cq-tblwrap"><table class="cq-tbl">
@@ -29,22 +31,22 @@
                                 <td><div>{k.dueText}</div><div class={k.dueSubCls}>{k.dueSub}</div></td>
                                 <td><span class={k.statusCls}>{k.statusText}</span></td>
                                 <td class="acts">
-                                    <template if:true={k.showComplete}><button class="cq-btn-primary cq-btn-sm" data-id={k.id} onclick={handleOpenContain}>Complete</button></template>
-                                    <template if:true={k.showRemind}><button class="cq-btn-outline cq-btn-sm" data-id={k.id} onclick={handleRemind} disabled={busy}>Send Reminder</button></template>
                                     <template if:true={k.showReassign}><button class="cq-link plainbtn" data-id={k.id} onclick={handleOpenReassign}>Reassign</button></template>
+                                    <template if:true={k.showRemind}><button class="cq-btn-outline cq-btn-sm" data-id={k.id} onclick={handleRemind} disabled={busy}>Send Reminder</button></template>
+                                    <template if:true={k.showComplete}><button class="cq-btn-primary cq-btn-sm" data-id={k.id} onclick={handleOpenContain}>Complete</button></template>
                                 </td>
                             </tr>
                         </template>
                     </tbody>
                 </table></div>
+                </section>
             </template>
 
             <!-- Disposition, read only: CQ completes a disposition only before Implement -->
             <template if:true={hasDispositions}>
-                <div class={dispCls}>
+                <section class="seccard">
                     <h3 class="cq-step-title headgap">Disposition</h3>
                     <p class="cq-step-intro">What was decided for the affected units. Finished before Implement; shown here so the whole NC is in one place.</p>
-                </div>
                 <div class="cq-tblwrap"><table class="cq-tbl">
                     <thead><tr><th>Lot</th><th>Quantity</th><th>Decision</th><th>Dispositioner</th><th>Due</th><th>Status</th></tr></thead>
                     <tbody>
@@ -67,12 +69,12 @@
                         <template if:true={canReopenInv}><span><button class="cq-btn-outline cq-btn-sm" onclick={handleReopenInv}>Reopen Investigation<svg class="ext" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5h5v5M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></span></template>
                     </div>
                 </template>
+                </section>
             </template>
 
-            <div class={corrCls}>
+            <section class="seccard">
                 <h3 class="cq-step-title headgap">Corrections</h3>
                 <p class="cq-step-intro">Each assignee completes their own. You follow them here, chase what is late, and verify what is done when CQ asks for it.</p>
-            </div>
             <template if:true={hasRows}>
                 <div class="cq-tblwrap"><table class="cq-tbl">
                     <thead><tr><th>Correction</th><th>Assignee</th><th>Due</th><th>Status</th><th>Verification</th><th class="acts"><span class="slds-assistive-text">Actions</span></th></tr></thead>
@@ -85,16 +87,17 @@
                                 <td><span class={r.statusCls}>{r.statusText}</span></td>
                                 <td><span class={r.verCls}>{r.verText}</span></td>
                                 <td class="acts">
+                                    <template if:true={r.showReassign}><button class="cq-link plainbtn" data-id={r.id} onclick={handleOpenReassign}>Reassign</button></template>
+                                    <template if:true={r.showRemind}><button class="cq-btn-outline cq-btn-sm" data-id={r.id} onclick={handleRemind} disabled={busy}>Send Reminder</button></template>
                                     <template if:true={r.showComplete}><button class="cq-btn-primary cq-btn-sm" data-id={r.id} onclick={handleOpenComplete}>Complete</button></template>
                                     <template if:true={r.showVerify}><button class="cq-btn-primary cq-btn-sm" data-id={r.id} onclick={handleOpenVerify}>Verify</button></template>
-                                    <template if:true={r.showRemind}><button class="cq-btn-outline cq-btn-sm" data-id={r.id} onclick={handleRemind} disabled={busy}>Send Reminder</button></template>
-                                    <template if:true={r.showReassign}><button class="cq-link plainbtn" data-id={r.id} onclick={handleOpenReassign}>Reassign</button></template>
                                 </td>
                             </tr>
                         </template>
                     </tbody>
                 </table></div>
             </template>
+            </section>
 
             <!-- Verification: the owner closes it, or sends it to an approver who did not work on it (Lou 29 Nov; mockup NC Assignments, boards 3 and 4) -->
             <template if:true={showClose}>
