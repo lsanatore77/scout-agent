@@ -412,7 +412,15 @@ export default class CqImplementWorkspace extends LightningElement {
         if (c.canSign) { list.push({ key: 'self', title: 'I\'ll Close It', desc: c.ownerIsApprover ? 'You are the owner and on the approver list.' : 'You are the owner, and an administrator.' }); }
         if (c.canSend) { list.push({ key: 'send', title: 'Send to an Approver', desc: 'Someone who did not work on this NC reviews and signs.' }); }
         if (c.canAdminClose) { list.push({ key: 'admin', title: 'Close as Administrator', desc: 'When nobody else can. Asks for a reason.' }); }
-        return list.map((o) => ({ ...o, cls: 'rchip way' + (this.way === o.key ? ' on' : ''), pressed: String(this.way === o.key) }));
+        return list.map((o) => ({ ...o, cls: 'segbtn' + (this.way === o.key ? ' on' : ''), pressed: String(this.way === o.key) }));
+    }
+    /** Board 20 (Lou, 29 Nov): the chosen way's line, under the switch. */
+    get wayDesc() { const o = this.wayOpts.find((x) => x.key === this.way); return o ? o.desc : null; }
+    /** The close card's tag: Ready to Close, Waiting for the closer, or Sent Back. */
+    get closeTag() {
+        if (this.showWaiting) { return { text: 'Waiting for ' + this.cs.closerName, cls: 'cq-pill soft warn' }; }
+        if (this.sentBackText) { return { text: 'Sent Back', cls: 'cq-pill soft warn' }; }
+        return { text: 'Ready to Close', cls: 'cq-pill soft info' };
     }
     handleWay(event) { this.way = event.currentTarget.dataset.key; }
     get isAdminWay() { return this.way === 'admin'; }
@@ -491,7 +499,7 @@ export default class CqImplementWorkspace extends LightningElement {
         return [
             { key: 'Effective', title: 'Effective', desc: 'The corrections held. No repeat since they were done.' },
             { key: 'Ineffective', title: 'Ineffective', desc: 'The problem came back, or the fix did not hold.' }
-        ].map((o) => ({ ...o, cls: 'rchip' + (this.resolution === o.key ? ' on' : ''), pressed: String(this.resolution === o.key) }));
+        ].map((o) => ({ ...o, cls: 'rrow' + (this.resolution === o.key ? ' on' : ''), pressed: String(this.resolution === o.key) }));
     }
     handleResolution(event) { this.resolution = event.currentTarget.dataset.key; }
     get isIneffective() { return this.resolution === 'Ineffective'; }

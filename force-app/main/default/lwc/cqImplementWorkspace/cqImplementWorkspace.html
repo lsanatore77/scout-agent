@@ -97,11 +97,14 @@
             </section>
 
             <!-- Verification: the owner closes it, or sends it to an approver who did not work on it (Lou 29 Nov; mockup NC Assignments, boards 3 and 4) -->
+            <!-- Board 20 (Lou, 29 Nov): its own grey card with a 16px title and a status tag; the signature at the top right; Who Closes
+                 as one switch; Resolution as radio rows; no warning until Sign is pressed; the short signing note -->
             <template if:true={showClose}>
-                <div class="grid closegrid divided">
+                <section class="seccard">
+                <div class="grid closegrid">
                     <div class="main">
                         <div>
-                            <h3 class="cq-step-title headgap">Close the Nonconformance</h3>
+                            <div class="sechead"><h3 class="cq-step-title nom">Close the Nonconformance</h3><span class={closeTag.cls}>{closeTag.text}</span></div>
                             <p class="cq-step-intro sm0">{closeIntro}</p>
                         </div>
                         <template if:true={sentBackText}><div class="cq-msg warn"><span><strong>Sent back:</strong> {sentBackText}</span></div></template>
@@ -128,13 +131,12 @@
                         </template>
                         <template if:true={showWays}>
                             <div class="cq-field"><span class="cq-label">Who Closes<span class="cq-req">*</span></span>
-                                <div class="ways">
+                                <div class="seg" role="group" aria-label="Who closes">
                                     <template for:each={wayOpts} for:item="o">
-                                        <button key={o.key} class={o.cls} data-key={o.key} onclick={handleWay} aria-pressed={o.pressed}>
-                                            <span class="rt">{o.title}</span><span class="rd">{o.desc}</span>
-                                        </button>
+                                        <button key={o.key} class={o.cls} data-key={o.key} onclick={handleWay} aria-pressed={o.pressed} title={o.desc}>{o.title}</button>
                                     </template>
                                 </div>
+                                <template if:true={wayDesc}><span class="cq-hint">{wayDesc}</span></template>
                             </div>
                         </template>
                         <template if:true={showWaiting}>
@@ -191,10 +193,10 @@
                                 </label>
                             </template>
                             <div class="cq-field"><span class="cq-label">Resolution<span class="cq-req">*</span></span>
-                                <div class="rchips">
+                                <div class="radios" role="radiogroup" aria-label="Resolution">
                                     <template for:each={resolutionOpts} for:item="o">
-                                        <button key={o.key} class={o.cls} data-key={o.key} onclick={handleResolution} aria-pressed={o.pressed}>
-                                            <span class="rt">{o.title}</span><span class="rd">{o.desc}</span>
+                                        <button key={o.key} class={o.cls} data-key={o.key} onclick={handleResolution} role="radio" aria-checked={o.pressed}>
+                                            <span class="rdot" aria-hidden="true"></span><span class="rt">{o.title}</span><span class="rd">{o.desc}</span>
                                         </button>
                                     </template>
                                 </div>
@@ -215,7 +217,6 @@
                                 <textarea rows="4" value={closeSummary} oninput={handleSummary} placeholder="For example, lot L26-0915 re-tested: 2 scrapped, 16 released. No repeat on the 3 lots built since."></textarea>
                                 <span class="cq-hint">Saved on the NC as CQ's closing comments.</span>
                             </label>
-                            <template if:true={closeBlocker}><span class="cq-blocker">{closeBlocker}</span></template>
                         </template>
                         <template if:true={showBackForm}>
                             <label class="cq-field"><span class="cq-label">Why It Is Not Ready to Close<span class="cq-req">*</span></span>
@@ -230,8 +231,8 @@
                     <aside class="signsec">
                         <template if:true={showForm}>
                             <c-cq-sign-seat record-id={recordId} policy-key="compliancequest__SQX_Nonconformance__c" actions={closeActions}
-                                seat="Closed By" person="You" sub={closeFor} status="Your Signature" tone="you" mine
-                                meaning={closeLabelMeaning} comment-hint="Optional" submit={closeSubmit} disabled={cantClose}>
+                                seat="Closed By" person="You" sub={closeFor} status="Your Signature" tone="you" mine short-meaning
+                                meaning={closeLabelMeaning} comment-hint="Optional" submit={closeSubmit} disabled={busy}>
                             </c-cq-sign-seat>
                             <template if:true={showSendBackBtn}><button class="cq-btn-outline cq-btn-sm backbtn" onclick={handleShowBack}>Send Back to Owner</button></template>
                         </template>
@@ -248,6 +249,7 @@
                         </template>
                     </aside>
                 </div>
+                </section>
             </template>
             <template if:true={showClosed}>
                 <div class="cq-donehead divided"><span class="cq-okdot">&#10003;</span><h3 class="cq-step-title nom">{v.ncName} Closed</h3></div>
@@ -256,7 +258,7 @@
                 </table></div>
             </template>
 
-            <p class="cq-note nextline"><strong>Next:</strong> {nextLine}</p>
+            <template if:false={showClose}><p class="cq-note nextline"><strong>Next:</strong> {nextLine}</p></template>
             </div>
         </c-cq-ws-shell>
 
