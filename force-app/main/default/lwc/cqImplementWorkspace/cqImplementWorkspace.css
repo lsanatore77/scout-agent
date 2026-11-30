@@ -118,3 +118,5 @@ tr.picked > td { background: var(--cq-link-soft); }
 .rdot { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 1.5px solid var(--cq-faint); position: relative; top: 2px; box-sizing: border-box; }
 .rrow.on .rdot { border: 4px solid var(--cq-link); }
 .rrow.on { background: var(--cq-link-soft); }
+/* a blue tag (Ready to Close, To Verify): the theme's info tone is orange (in review), so blue is set here */
+.cq-pill.soft.ready { background: var(--cq-link-soft); color: var(--cq-link); }

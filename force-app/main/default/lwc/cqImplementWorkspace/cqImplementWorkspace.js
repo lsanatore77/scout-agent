@@ -153,7 +153,7 @@ export default class CqImplementWorkspace extends LightningElement {
         const lateRows = (this.v.rows || []).filter((r) => this.isLate(r)).length;
         const tags = [];
         if (lateRows) { tags.push({ key: 'late', text: lateRows + ' overdue', cls: 'cq-pill soft crit' }); }
-        if (c.verify) { tags.push({ key: 'ver', text: c.verify + ' to verify' + (c.mineVerify ? ' (' + (c.mineVerify === c.verify ? 'you' : c.mineVerify + ' yours') + ')' : ''), cls: 'cq-pill soft info' }); }
+        if (c.verify) { tags.push({ key: 'ver', text: c.verify + ' to verify' + (c.mineVerify ? ' (' + (c.mineVerify === c.verify ? 'you' : c.mineVerify + ' yours') + ')' : ''), cls: 'cq-pill soft ready' }); }
         return tags;
     }
     get hasRows() { return (this.v.rows || []).length > 0; }
@@ -420,7 +420,7 @@ export default class CqImplementWorkspace extends LightningElement {
     get closeTag() {
         if (this.showWaiting) { return { text: 'Waiting for ' + this.cs.closerName, cls: 'cq-pill soft warn' }; }
         if (this.sentBackText) { return { text: 'Sent Back', cls: 'cq-pill soft warn' }; }
-        return { text: 'Ready to Close', cls: 'cq-pill soft info' };
+        return { text: 'Ready to Close', cls: 'cq-pill soft ready' };
     }
     handleWay(event) { this.way = event.currentTarget.dataset.key; }
     get isAdminWay() { return this.way === 'admin'; }
