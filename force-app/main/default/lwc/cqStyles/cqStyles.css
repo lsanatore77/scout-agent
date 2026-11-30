@@ -48,6 +48,7 @@
   --cq-link:       var(--cqt-link, #0b5cad);   /* record links + focus + selected control */
   --cq-link-soft:  var(--cqt-link-soft, #e8f0fd);   /* soft highlight for a selected neutral control */
   --cq-card-bg:    var(--cqt-card-bg, #fafbfc);   /* a step card's fill: a shade lighter than the table header, so white tables and controls stand out on it */
+  --cq-sec-th:     var(--cqt-sec-th, #e8ecf1);   /* a table header inside a section card: a darker blue-grey than the card */
 
   /* ---- CQ.AI register (assistant / chat) ---- */
   --cq-accent:      var(--cqt-accent, #4a2fc0);
@@ -624,3 +625,18 @@ button.cq-hl-v.link { padding: 0; border: 0; background: none; font-family: inhe
 .cq-ohpop { position: absolute; right: 0; top: 30px; z-index: 5; width: 280px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: var(--cq-r-card); border: 1px solid var(--cq-line); background: var(--cq-bg); box-shadow: 0 8px 24px rgba(26, 29, 33, .14); text-align: left; white-space: normal; }
 .cq-ohpop-head { display: flex; align-items: baseline; gap: 8px; }
 .cq-ohpop-row { display: flex; gap: 8px; padding-top: 6px; border-top: 1px solid var(--cq-line); font-variant-numeric: tabular-nums; }
+
+/* ============================ SECTION CARDS (board 22, Lou 29 Nov) =====
+   The new design on every workspace step: h3.cq-step-title, then a black instruction line (p.cq-step-instr), then each part of
+   the step in a light grey card: section.cq-sec (.first on the first one, no space above) > .cq-sec-head (h3.cq-step-title.nom,
+   a soft cq-pill status tag, .cq-sec-count) and the content. Tables in a card stay white, under a darker header. */
+.cq-step-instr { margin: -2px 0 14px; font-size: var(--cq-fs-para); color: var(--cq-ink); max-width: 80ch; }
+.cq-sec { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--cq-line); border-radius: var(--cq-r-card); background: var(--cq-surface); }
+.cq-sec.first { margin-top: 0; }
+.cq-sec-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.cq-sec .cq-step-title { font-size: var(--cq-fs-lead); }
+.cq-sec-count { font-size: var(--cq-fs-meta); color: var(--cq-muted); }
+.cq-sec .cq-tblwrap { background: var(--cq-bg); }
+.cq-sec .cq-tbl th { background: var(--cq-sec-th); }
+/* a blue status tag (Ready to Close, As Suggested, To Verify): the theme's info tone is orange (in review), so blue has its own name */
+.cq-pill.soft.ready { background: var(--cq-link-soft); color: var(--cq-link); }

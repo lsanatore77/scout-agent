@@ -77,19 +77,13 @@ tr.picked > td { background: var(--cq-link-soft); }
 .sendbox { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--cq-line); border-radius: var(--cq-r-card); }
 .backbtn { margin-top: 10px; }
 /* Board 17 (Lou, 29 Nov). Containment, Disposition and Corrections each sit in a light grey card; the table header is a darker
-   blue-grey than the card and the rows stay white. Page-local while cqStyles is on hold: backlog. */
+   blue-grey than the card and the rows stay white. The cards themselves (.cq-sec) are in cqStyles since 29 Nov. */
 /* Board 18 (Lou, 29 Nov): the header and page card run full width like the other workspaces; only the content is centred: 80% of the card, but never under 1000px (or the card's
    width when the card is narrower), so a small laptop gets nearly the full width (Lou, 29 Nov) */
 .inner { width: max(80%, min(100%, 1000px)); margin: 0 auto; }
-.seccard { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--cq-line); border-radius: var(--cq-r-card); background: var(--cq-surface); }
-.seccard .cq-step-intro { margin-bottom: 12px; }
-.seccard .cq-tblwrap { background: var(--cq-bg); }
-.seccard .cq-tbl th { background: #e8ecf1; }
-.seccard .dnote { margin-top: 12px; }
+.cq-sec .cq-step-intro { margin-bottom: 12px; }
+.cq-sec .dnote { margin-top: 12px; }
 /* no stat tiles: each card shows its status beside a 16px title (Lou, 29 Nov) */
-.sechead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
-.seccard .cq-step-title { font-size: 1rem; }
-.cnt { font-size: var(--cq-fs-sm); color: var(--cq-muted); }
 /* Board 19 (Lou, 29 Nov): a pop-up that signs is 960px, the form (fields stacked) on the left and the signature on the right, so
    nothing scrolls; Skip sits in the footer across from Cancel. Under 900px it stacks. */
 .cq-modal.split { max-width: 960px; }
@@ -104,8 +98,8 @@ tr.picked > td { background: var(--cq-link-soft); }
 .taskbox { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--cq-line); border-radius: var(--cq-r-card); background: var(--cq-surface); }
 .upl { margin-top: -16px; }
 /* Board 20 (Lou, 29 Nov): Close the Nonconformance in its own card. Who Closes is one switch; Resolution is two radio rows. */
-.seccard .closegrid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; }
-@media (max-width: 900px) { .seccard .closegrid { grid-template-columns: minmax(0, 1fr); } }
+.cq-sec .closegrid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; }
+@media (max-width: 900px) { .cq-sec .closegrid { grid-template-columns: minmax(0, 1fr); } }
 .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--cq-line-field); border-radius: var(--cq-r-card); overflow: hidden; background: var(--cq-bg); align-self: flex-start; }
 .segbtn { padding: 6px 14px; border: none; border-left: 1px solid var(--cq-line-field); background: var(--cq-bg); font: inherit; font-size: var(--cq-fs-para); color: var(--cq-ink); cursor: pointer; }
 .segbtn:first-child { border-left: none; }
@@ -118,5 +112,3 @@ tr.picked > td { background: var(--cq-link-soft); }
 .rdot { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 1.5px solid var(--cq-faint); position: relative; top: 2px; box-sizing: border-box; }
 .rrow.on .rdot { border: 4px solid var(--cq-link); }
 .rrow.on { background: var(--cq-link-soft); }
-/* a blue tag (Ready to Close, To Verify): the theme's info tone is orange (in review), so blue is set here */
-.cq-pill.soft.ready { background: var(--cq-link-soft); color: var(--cq-link); }

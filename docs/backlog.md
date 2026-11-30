@@ -385,3 +385,7 @@ Serial numbers, boards 13 and 14 (Lou, 29 Nov; mockups only, not built):
 
 ## Workspace layout pattern from Implement (Lou, 29 Nov; boards 17 and 18)
 Implement now has: the header and page card full width like every workspace; the content in a centred column, 80% of the card (full width under 900px); each section (Containment, Disposition, Corrections) in a light grey card with a 16px title, a Complete or Pending tag and its count; a darker blue-grey table header; Reassign before the main button; no stat tiles (Overdue and To Verify as tags only when above 0). Page-local in cqImplementWorkspace.css. If Lou wants the other workspaces to match, mock one with a step rail first, then move the classes (.inner, .seccard, .sechead, .cnt) into cqStyles.
+- **Section cards in cqStyles (Lou, 29 Nov: the cqStyles hold is lifted for these).** `.cq-sec` (grey card; `.first` for the first on a step),
+  `.cq-sec-head` (16px title, soft pill tag, `.cq-sec-count`), white tables under a `--cq-sec-th` header, `.cq-step-instr` (black 14px
+  instruction under the step title) and `.cq-pill.soft.ready` (blue tag). Implement and Triage use them; Disposition and Investigation
+  will as they move to the new design. Other page-local pieces waiting on cqStyles are still listed above.

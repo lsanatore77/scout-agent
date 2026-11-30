@@ -151,7 +151,6 @@ input.lotin { width: 100%; max-width: 240px; box-sizing: border-box; }
 /* Impact, board 11 (Lou, 29 Nov): an instruction under the title; three type sizes (step title, 14 for what you read or
    click, 13 for headings and grey text); Lot, Part, Where Is It?, Quantity, Containment and its title side by side;
    plain links under the table; Other NCs on These Lots under a line. Page-local while cqStyles is on hold. */
-.instr { margin: -2px 0 14px; font-size: var(--cq-fs-para); color: var(--cq-ink); max-width: 80ch; }
 .impact .cq-tbl th { font-size: var(--cq-fs-label); }
 .impact .cq-tbl td, .impact .smalllink, .impact .cq-infobox { font-size: var(--cq-fs-para); }
 .impact .cq-tbl td .cq-sub, .impact .cq-sub { font-size: var(--cq-fs-meta); }
@@ -223,20 +222,11 @@ input.scanbox { width: 100%; box-sizing: border-box; font: inherit; font-size: v
 .othtag { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #fbf3e6; color: var(--cq-warn-fg); font-size: var(--cq-fs-meta); white-space: nowrap; }
 .unempty { padding: 10px 12px; }
 .uncount { color: var(--cq-ink); }
-/* Board 22 (Lou, 29 Nov): the new design on Triage, as on Implement. Each section in a light grey card with a 16px title, a
-   status tag and a count; a darker table header; white rows. Page-local while cqStyles is on hold: backlog. */
-.seccard { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--cq-line); border-radius: var(--cq-r-card); background: var(--cq-surface); }
-.seccard.first { margin-top: 0; }
-.seccard .cq-tblwrap { background: var(--cq-bg); }
-.seccard .cq-tbl th { background: #e8ecf1; }
-.sechead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
-.seccard .cq-step-title { font-size: 1rem; }
-.cnt { font-size: var(--cq-fs-meta); color: var(--cq-muted); }
-.seccard .sm0 { margin: -4px 0 8px; }
+/* Board 22 (Lou, 29 Nov): the new design on Triage. The section cards (.cq-sec) and the instruction line (.cq-step-instr) are in cqStyles. */
+.cq-sec .sm0 { margin: -4px 0 8px; }
 /* boards 23 and 24 (Lou, 29 Nov): the step title starts as far below the header as the content is from the rail; tags and cards inside the grey cards */
 h3.cq-step-title:not(.nom) { line-height: 1.15; }
-.cq-pill.soft.ready { background: var(--cq-link-soft); color: var(--cq-link); }
-.seccard .cards { margin-bottom: 0; }
-.seccard .riskwrap { margin-top: 4px; }
+.cq-sec .cards { margin-bottom: 0; }
+.cq-sec .riskwrap { margin-top: 4px; }
 .kard .cq-note { margin: 0; }
-.seccard .addinv { margin-top: 12px; }
+.cq-sec .addinv { margin-top: 12px; }

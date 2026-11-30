@@ -56,13 +56,13 @@
                     <template if:true={isImpact}>
                         <div class="impact">
                         <h3 class="cq-step-title">Impact</h3>
-                        <p class="instr">{impactInstr}</p>
+                        <p class="cq-step-instr">{impactInstr}</p>
                         <template if:true={impLoading}><div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div><span class="cq-sub">Reading the lots&hellip;</span></div></template>
                         <template if:true={impError}><div class="cq-msg crit">{impError}</div></template>
                         <template if:true={impReady}>
                             <!-- Board 22 (Lou, 29 Nov): the lots in a grey card with a status tag; Other NCs in its own card, folded until opened -->
-                            <section class="seccard first">
-                            <div class="sechead"><h3 class="cq-step-title nom">Lots</h3><span class={lotsTag.cls}>{lotsTag.text}</span><span class="cnt">{lotsTag.count}</span></div>
+                            <section class="cq-sec first">
+                            <div class="cq-sec-head"><h3 class="cq-step-title nom">Lots</h3><span class={lotsTag.cls}>{lotsTag.text}</span><span class="cq-sec-count">{lotsTag.count}</span></div>
                             <template if:true={hasLots}>
                                 <div class="cq-tblwrap lotswrap"><table class="cq-tbl lots">
                                     <thead><tr><th scope="col" class="c-lot">Lot</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-where">Where Is It?</th><th scope="col" class="c-qty">{qtyHead}<span class="cq-req">*</span></th><th scope="col" class="c-cn">Containment</th><th scope="col">Containment Title</th><th scope="col" class="c-rm"><span class="cq-sr">Actions</span></th></tr></thead>
@@ -131,8 +131,8 @@
                             </section>
                             <!-- CQ.AI Suggests Other Lots to Check: dropped from Impact (Lou, 29 Nov) -->
                             <!-- Other NCs on These Lots (board 11): every other NC with one of these lots; Possibly Related marks one to look at -->
-                            <section class="seccard others">
-                                <div class="sechead"><h3 class="cq-step-title nom">Other NCs on These Lots</h3><span class="cnt">{othersLine}</span>
+                            <section class="cq-sec others">
+                                <div class="cq-sec-head"><h3 class="cq-step-title nom">Other NCs on These Lots</h3><span class="cq-sec-count">{othersLine}</span>
                                     <template if:true={hasOthers}><button class="smalllink" onclick={handleOthersToggle} aria-expanded={othersOpenText}>{othersToggleText}</button></template></div>
                                 <template if:true={hasOthers}><p class="cq-step-intro sm0">Mark any that may be the same problem.</p></template>
                                 <template if:true={showOthers}>
@@ -277,10 +277,10 @@
                         <h3 class="cq-step-title">Risk</h3>
                         <template if:false={riskReady}><p class="cq-step-intro">Working out the risk&hellip;</p></template>
                         <template if:true={riskReady}>
-                            <p class="instr">CQ.AI suggests the risk and it is already selected. Click another cell to change it; hover over a cell for its score.</p>
+                            <p class="cq-step-instr">CQ.AI suggests the risk and it is already selected. Click another cell to change it; hover over a cell for its score.</p>
                             <!-- Board 23 (Lou, 29 Nov): the matrix in a grey Risk Matrix card with a tag -->
-                            <section class="seccard first">
-                            <div class="sechead"><h3 class="cq-step-title nom">Risk Matrix</h3><span class={riskTag.cls}>{riskTag.text}</span><span class="cnt">{riskTag.count}</span></div>
+                            <section class="cq-sec first">
+                            <div class="cq-sec-head"><h3 class="cq-step-title nom">Risk Matrix</h3><span class={riskTag.cls}>{riskTag.text}</span><span class="cq-sec-count">{riskTag.count}</span></div>
                             <div class="riskwrap">
                                 <div class="heat">
                                     <div class="hrow">
@@ -343,10 +343,10 @@
 
                     <template if:true={isNext}>
                         <h3 class="cq-step-title">Next Steps</h3>
-                        <p class="instr">CQ.AI suggests; you decide. Complete Triage moves the NC to Disposition / Investigate.</p>
+                        <p class="cq-step-instr">CQ.AI suggests; you decide. Complete Triage moves the NC to Disposition / Investigate.</p>
                         <!-- Board 24 (Lou, 29 Nov): the decisions in a grey card with a tag; the research links in their own card -->
-                        <section class="seccard first">
-                        <div class="sechead"><h3 class="cq-step-title nom">Decisions</h3><template if:true={nextReady}><span class={decTag.cls}>{decTag.text}</span><span class="cnt">{decTag.count}</span></template></div>
+                        <section class="cq-sec first">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Decisions</h3><template if:true={nextReady}><span class={decTag.cls}>{decTag.text}</span><span class="cq-sec-count">{decTag.count}</span></template></div>
                         <div class="cards">
                             <c-cq-field-action-review record-id={recordId}></c-cq-field-action-review>
                             <template if:true={nextReady}>
@@ -451,8 +451,8 @@
                             </div>
                         </template>
                         <template if:true={invReq}>
-                            <section class="seccard">
-                            <div class="sechead"><h3 class="cq-step-title nom">Relevant Investigations to Link for Research</h3><span class="cq-pill soft neu">Optional</span><template if:true={linksReady}><span class="cnt">{linksCount}</span></template></div>
+                            <section class="cq-sec">
+                            <div class="cq-sec-head"><h3 class="cq-step-title nom">Relevant Investigations to Link for Research</h3><span class="cq-pill soft neu">Optional</span><template if:true={linksReady}><span class="cq-sec-count">{linksCount}</span></template></div>
                             <p class="cq-step-intro sm0">Linked investigations are for research only and do not replace this NC&rsquo;s own investigation. Ticked ones are linked when you complete triage.</p>
                                 <template if:false={linksReady}><p class="cq-note">Looking for relevant investigations&hellip;</p></template>
                                 <template if:true={linksReady}>

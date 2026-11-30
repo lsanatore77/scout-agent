@@ -14,8 +14,8 @@
             <!-- Board 17 (Lou, 29 Nov): the page sits in one centred card; Containment, Disposition and Corrections each in a light
                  grey card with a darker table header and its status beside a 16px title (no stat tiles); Reassign before the main button. Containment: added in Triage, finished here -->
             <template if:true={hasContainments}>
-                <section class="seccard">
-                <div class="sechead"><h3 class="cq-step-title nom">Containment</h3><span class={cnStatus.cls}>{cnStatus.text}</span><span class="cnt">{cnStatus.count}</span></div>
+                <section class="cq-sec">
+                <div class="cq-sec-head"><h3 class="cq-step-title nom">Containment</h3><span class={cnStatus.cls}>{cnStatus.text}</span><span class="cq-sec-count">{cnStatus.count}</span></div>
                 <p class="cq-step-intro">What was done to stop the problem spreading while it was investigated. Added in Triage; finished here.</p>
                 <div class="cq-tblwrap"><table class="cq-tbl">
                     <thead><tr><th>Containment</th><th>Assignee</th><th>Due</th><th>Status</th><th class="acts"><span class="slds-assistive-text">Actions</span></th></tr></thead>
@@ -40,8 +40,8 @@
 
             <!-- Disposition, read only: CQ completes a disposition only before Implement -->
             <template if:true={hasDispositions}>
-                <section class="seccard">
-                    <div class="sechead"><h3 class="cq-step-title nom">Disposition</h3><span class={dStatus.cls}>{dStatus.text}</span><span class="cnt">{dStatus.count}</span></div>
+                <section class="cq-sec">
+                    <div class="cq-sec-head"><h3 class="cq-step-title nom">Disposition</h3><span class={dStatus.cls}>{dStatus.text}</span><span class="cq-sec-count">{dStatus.count}</span></div>
                     <p class="cq-step-intro">What was decided for the affected units. Finished before Implement; shown here so the whole NC is in one place.</p>
                 <div class="cq-tblwrap"><table class="cq-tbl">
                     <thead><tr><th>Lot</th><th>Quantity</th><th>Decision</th><th>Dispositioner</th><th>Due</th><th>Status</th></tr></thead>
@@ -68,8 +68,8 @@
                 </section>
             </template>
 
-            <section class="seccard">
-                <div class="sechead"><h3 class="cq-step-title nom">Corrections</h3><span class={corrStatus.cls}>{corrStatus.text}</span><span class="cnt">{corrStatus.count}</span>
+            <section class="cq-sec">
+                <div class="cq-sec-head"><h3 class="cq-step-title nom">Corrections</h3><span class={corrStatus.cls}>{corrStatus.text}</span><span class="cq-sec-count">{corrStatus.count}</span>
                     <template for:each={corrTags} for:item="t"><span key={t.key} class={t.cls}>{t.text}</span></template></div>
                 <p class="cq-step-intro">Each assignee completes their own. You follow them here, chase what is late, and verify what is done when CQ asks for it.</p>
             <template if:true={hasRows}>
@@ -100,11 +100,11 @@
             <!-- Board 20 (Lou, 29 Nov): its own grey card with a 16px title and a status tag; the signature at the top right; Who Closes
                  as one switch; Resolution as radio rows; no warning until Sign is pressed; the short signing note -->
             <template if:true={showClose}>
-                <section class="seccard">
+                <section class="cq-sec">
                 <div class="grid closegrid">
                     <div class="main">
                         <div>
-                            <div class="sechead"><h3 class="cq-step-title nom">Close the Nonconformance</h3><span class={closeTag.cls}>{closeTag.text}</span></div>
+                            <div class="cq-sec-head"><h3 class="cq-step-title nom">Close the Nonconformance</h3><span class={closeTag.cls}>{closeTag.text}</span></div>
                             <p class="cq-step-intro sm0">{closeIntro}</p>
                         </div>
                         <template if:true={sentBackText}><div class="cq-msg warn"><span><strong>Sent back:</strong> {sentBackText}</span></div></template>
@@ -254,9 +254,9 @@
             <!-- Board 21 (Lou, 29 Nov): the closed summary in its own card; the resolution and date in the title line; only the summary
                  (and the CAPA) in the table, since the cards above show the rest; no Next line -->
             <template if:true={showClosed}>
-                <section class="seccard">
-                    <div class="sechead"><span class="cq-okdot sm">&#10003;</span><h3 class="cq-step-title nom">{v.ncName} Closed</h3>
-                        <template if:true={v.resolution}><span class={closedTag.cls}>{closedTag.text}</span></template><span class="cnt">{closedOnText}</span></div>
+                <section class="cq-sec">
+                    <div class="cq-sec-head"><span class="cq-okdot sm">&#10003;</span><h3 class="cq-step-title nom">{v.ncName} Closed</h3>
+                        <template if:true={v.resolution}><span class={closedTag.cls}>{closedTag.text}</span></template><span class="cq-sec-count">{closedOnText}</span></div>
                     <div class="cq-tblwrap cq-sum"><table class="cq-tbl">
                         <tbody><template for:each={closedRows} for:item="r"><tr key={r.key}><td class="k">{r.k}</td><td class="v">{r.v}</td></tr></template></tbody>
                     </table></div>
