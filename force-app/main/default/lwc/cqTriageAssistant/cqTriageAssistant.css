@@ -230,3 +230,13 @@ h3.cq-step-title:not(.nom) { line-height: 1.15; }
 .cq-sec .riskwrap { margin-top: 4px; }
 .kard .cq-note { margin: 0; }
 .cq-sec .addinv { margin-top: 12px; }
+/* Board 25, option A (Lou, 29 Nov): on a repeat problem the three decision cards stay across the top and the CAPA decision is a
+   full-width amber strip under them: the suggestion at the left, the choices at the right, what each does and the links below */
+.capastrip { margin-top: 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: center; padding: 12px 14px;
+             border: 1px solid var(--cq-warn-line); border-left: 4px solid var(--cq-warn-solid); border-radius: var(--cq-r-card); background: var(--cq-warn-bg); }
+.capahead { display: flex; align-items: center; gap: 8px; }
+.hbtag { padding: 2px 8px; border-radius: var(--cq-r-pill); border: 1px solid var(--cq-warn-line); background: var(--cq-bg); color: var(--cq-warn-fg); font-size: var(--cq-fs-micro); font-weight: 700; white-space: nowrap; }
+.capasug { margin-top: 4px; }
+.capastrip .cq-field, .capastrip .capanote { grid-column: 1 / -1; margin: 0; }
+.capastrip .cq-chip.wide { min-width: 0; }
+@media (max-width: 900px) { .capastrip { grid-template-columns: minmax(0, 1fr); } }
