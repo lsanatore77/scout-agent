@@ -61,7 +61,7 @@
                         <template if:true={impError}><div class="cq-msg crit">{impError}</div></template>
                         <template if:true={impReady}>
                             <!-- Board 22 (Lou, 29 Nov): the lots in a grey card with a status tag; Other NCs in its own card, folded until opened -->
-                            <section class="seccard">
+                            <section class="seccard first">
                             <div class="sechead"><h3 class="cq-step-title nom">Lots</h3><span class={lotsTag.cls}>{lotsTag.text}</span><span class="cnt">{lotsTag.count}</span></div>
                             <template if:true={hasLots}>
                                 <div class="cq-tblwrap lotswrap"><table class="cq-tbl lots">
@@ -274,9 +274,13 @@
                     </template>
 
                     <template if:true={isRisk}>
-                        <h3 class="cq-step-title">Confirm the Risk</h3>
+                        <h3 class="cq-step-title">Risk</h3>
                         <template if:false={riskReady}><p class="cq-step-intro">Working out the risk&hellip;</p></template>
                         <template if:true={riskReady}>
+                            <p class="instr">CQ.AI suggests the risk and it is already selected. Click another cell to change it; hover over a cell for its score.</p>
+                            <!-- Board 23 (Lou, 29 Nov): the matrix in a grey Risk Matrix card with a tag -->
+                            <section class="seccard first">
+                            <div class="sechead"><h3 class="cq-step-title nom">Risk Matrix</h3><span class={riskTag.cls}>{riskTag.text}</span><span class="cnt">{riskTag.count}</span></div>
                             <div class="riskwrap">
                                 <div class="heat">
                                     <div class="hrow">
@@ -333,13 +337,16 @@
                                     </div>
                                 </div>
                             </div>
-                            <p class="cq-note">The purple &#10022; cell is CQ.AI's suggestion and is already selected. Click another cell to change it; hover over a cell for its score.</p>
+                            </section>
                         </template>
                     </template>
 
                     <template if:true={isNext}>
                         <h3 class="cq-step-title">Next Steps</h3>
-                        <p class="cq-step-intro">CQ.AI suggests; you decide. Complete Triage moves the NC to Disposition / Investigate.</p>
+                        <p class="instr">CQ.AI suggests; you decide. Complete Triage moves the NC to Disposition / Investigate.</p>
+                        <!-- Board 24 (Lou, 29 Nov): the decisions in a grey card with a tag; the research links in their own card -->
+                        <section class="seccard first">
+                        <div class="sechead"><h3 class="cq-step-title nom">Decisions</h3><template if:true={nextReady}><span class={decTag.cls}>{decTag.text}</span><span class="cnt">{decTag.count}</span></template></div>
                         <div class="cards">
                             <c-cq-field-action-review record-id={recordId}></c-cq-field-action-review>
                             <template if:true={nextReady}>
@@ -381,15 +388,14 @@
                                                 <input type="text" data-f="capaReason" value={capaReason} oninput={handleInput} placeholder="For example, the cause is different: a new adhesive lot, not the fixture" />
                                             </label>
                                         </template>
+                                        <p class="cq-note lh"><strong>Escalate to CAPA:</strong> sets CQ&rsquo;s Initiate CAPA on this NC and records {rep.ncName} as what it repeats. A closed CAPA is not reopened. <strong>Link to {capaLinkName}:</strong> sets it as this NC&rsquo;s Related CAPA, with no new CAPA.</p>
                                     </div>
                                 </template>
                             </template>
                         </div>
                         <template if:false={nextReady}><p class="cq-note">Working out the next steps&hellip;</p></template>
+                        </section>
                         <template if:true={nextReady}>
-                        <template if:true={rep}>
-                            <p class="cq-note lh"><strong>Escalate to CAPA:</strong> sets CQ&rsquo;s Initiate CAPA on this NC and records {rep.ncName} as what it repeats. A closed CAPA is not reopened. <strong>Link to {capaLinkName}:</strong> sets it as this NC&rsquo;s Related CAPA, with no new CAPA.</p>
-                        </template>
                         <template if:true={dlg}>
                             <div class="cq-modal-back" onkeydown={handleDlgKey}>
                                 <section class="cq-modal modal" role="dialog" aria-modal="true" aria-labelledby="dlg-head">
@@ -445,8 +451,9 @@
                             </div>
                         </template>
                         <template if:true={invReq}>
-                            <div class="cq-card-title cq-mt16">Relevant Investigations to Link for Research</div>
-                            <p class="cq-note lead">Optional. Linked investigations are for research only and do not replace this NC&rsquo;s own investigation.</p>
+                            <section class="seccard">
+                            <div class="sechead"><h3 class="cq-step-title nom">Relevant Investigations to Link for Research</h3><span class="cq-pill soft neu">Optional</span><template if:true={linksReady}><span class="cnt">{linksCount}</span></template></div>
+                            <p class="cq-step-intro sm0">Linked investigations are for research only and do not replace this NC&rsquo;s own investigation. Ticked ones are linked when you complete triage.</p>
                                 <template if:false={linksReady}><p class="cq-note">Looking for relevant investigations&hellip;</p></template>
                                 <template if:true={linksReady}>
                                     <template if:true={noLinks}><p class="cq-note">No other investigations were found on this part.</p></template>
@@ -518,8 +525,8 @@
                                             object-api-name="compliancequest__SQX_Investigation__c" onchange={handlePick}></lightning-record-picker>
                                     </div>
                                     <template if:true={linkError}><div class="cq-msg crit errbox">{linkError}</div></template>
-                                    <p class="cq-note">Ticked investigations are linked to this NC when you click Complete Triage.</p>
                                 </template>
+                            </section>
                         </template>
                         </template>
                     </template>

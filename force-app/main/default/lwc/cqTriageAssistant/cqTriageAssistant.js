@@ -39,7 +39,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const ESCALATE = 'Escalate to CAPA';
 const LINK = 'Link to Earlier CAPA';
 const NOT_NEEDED = 'Not Needed';
-const LINK_PAGE = 5;   // investigations a page on Next Steps
+const LINK_PAGE = 3;   // investigations a page on Next Steps (Lou, 29 Nov: 3)
 // Ask CQ.AI ready questions for each triage step (no commas: the popover splits on them)
 const ASK = {
     'Triage at a Glance': 'Summarize this nonconformance,What is left on this triage?,What else is open on this part?',
@@ -943,6 +943,11 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     get escapedWhy() { return this.rk ? this.rk.escapedWhy : ''; }
     get riskCls() { return 'lvl ' + this.risk.toLowerCase(); }
     get sugCls() { return 'lvl ' + this.suggestedRisk.toLowerCase(); }
+    /** Board 23 (Lou, 29 Nov): the Risk Matrix card's tag. */
+    get riskTag() {
+        const c = this.riskChanged;
+        return { text: c ? 'Changed' : 'As Suggested', cls: 'cq-pill soft ' + (c ? 'warn' : 'ready'), count: this.risk + ' · score ' + this.score + ' of 25' };
+    }
     get riskChanged() { return !!this.rk && (this.sev !== this.rk.severity || this.lik !== this.rk.likelihood); }
     handleCell(event) {
         this.sev = Number(event.currentTarget.dataset.s);
@@ -1057,6 +1062,19 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     }
     get noMatrix() { return this.needMatrix && this.matrixList.length === 0; }
     get matrixName() { const m = ((this.nx && this.nx.matrices) || []).find((x) => x.id === this.matrixId); return m ? m.name : ''; }
+    /** Board 24 (Lou, 29 Nov): the Decisions card's tag. Field Action Review is optional, so it is not counted. */
+    get decTag() {
+        const list = [!!this.disp && !(this.dispReq && this.dispUser === null), !!this.inv && !(this.invReq && !this.invUser)];
+        if (this.rep) { list.push(!!this.capa && !(this.capaNeedsReason && !this.capaReason.trim())); }
+        const ok = !this.stepBlocker(2);
+        return { text: ok ? 'Complete' : 'Pending', cls: 'cq-pill soft ' + (ok ? 'pos' : 'warn'),
+            count: list.filter(Boolean).length + ' of ' + list.length + ' decided' };
+    }
+    get linksCount() {
+        const n = this.sugItems.length;
+        if (!this.linkItems.length) { return 'None found'; }
+        return n + ' suggested · ' + this.linkCount + ' ticked';
+    }
     get nextSub() {
         if (!this.disp && !this.inv) { return this.done ? 'Decided' : 'Not decided'; }
         return [this.disp ? (this.dispReq ? 'Disposition' : 'No disposition') : '', this.inv ? (this.invReq ? 'Investigate' : 'Log Only') : '']
@@ -1193,7 +1211,7 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
     get cantNext() { return !!this.blocker || this.saving; }
     get cantBack() { return this.step === 0 || this.saving; }
     /** Impact names the next step (board 11, Lou 29 Nov: Next: Risk); the other steps keep the arrows for now. */
-    get nextLabel() { return this.saving ? 'Saving…' : this.step === this.last ? 'Complete Triage' : this.step === 0 ? 'Next: Risk' : 'Next'; }
+    get nextLabel() { return this.saving ? 'Saving…' : this.step === this.last ? 'Complete Triage' : this.step === 0 ? 'Next: Risk' : 'Next: Next Steps'; }
     /**
      * In the workspace, the first step past the glance is the start of triage: a Draft NC moves to Triage through
      * CQ's own Submit (the server leaves any other stage alone). Looking at the glance changes nothing.
