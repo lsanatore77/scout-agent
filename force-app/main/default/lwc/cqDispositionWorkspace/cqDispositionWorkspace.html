@@ -117,8 +117,8 @@
                             <div class="cq-msg warn">This NC needs disposition approval, which this workspace does not do yet. Use the Disposition tab to send it for approval.</div>
                         </template>
                         <template if:true={hasPending}>
-                            <section class="lot">
-                                <div class="lothead"><span class="lotname">Lot {v.pendingLot}</span><span class="cq-muted cq-grow">{v.partName}</span></div>
+                            <section class="cq-sec lotsec">
+                                <div class="cq-sec-head"><h3 class="cq-step-title nom">Lot {v.pendingLot}</h3><span class="cq-muted">{v.partName}</span><span class="cq-pill soft warn">Pending</span></div>
                                 <p class="nom">{pendingText}</p>
                                 <template if:true={v.lotsEditable}>
                                     <div class="cq-fields pendrow">
@@ -133,11 +133,13 @@
                             </section>
                         </template>
                         <template for:each={lotForms} for:item="l">
-                            <section key={l.impactedId} class="lot">
-                                <div class="lothead">
-                                    <span class="lotname">Lot {l.lot}</span>
-                                    <span class="cq-muted cq-grow">{l.partName}</span>
-                                    <template if:true={l.doneText}><span class="count green">{l.doneText}</span></template>
+                            <!-- Board 30 (Lou, 29 Nov): one grey card per lot; the rows sit straight in it, a split under a thin line -->
+                            <section key={l.impactedId} class="cq-sec lotsec">
+                                <div class="cq-sec-head">
+                                    <h3 class="cq-step-title nom">Lot {l.lot}</h3>
+                                    <span class="cq-muted">{l.partName}</span>
+                                    <span class={l.tagCls}>{l.tagText}</span>
+                                    <span class="cq-sec-count">{l.countText}</span>
                                 </div>
                                 <template if:true={l.open}>
                                     <template for:each={l.rows} for:item="r">
@@ -159,7 +161,7 @@
                                                 <label class="cq-field growf"><span class="cq-label">Comment</span>
                                                     <input type="text" value={r.comment} placeholder="For example, scrapped per the lot's SOP" data-lot={l.idx} data-row={r.idx} data-f="comment" onchange={handleField}>
                                                 </label>
-                                                <template if:true={r.canRemove}><button class="cq-btn-outline" data-lot={l.idx} data-row={r.idx} onclick={handleRemove}>Remove</button></template>
+                                                <template if:true={r.canRemove}><button class="splitlink rmlink" data-lot={l.idx} data-row={r.idx} onclick={handleRemove}>Remove</button></template>
                                             </div>
                                             <template if:true={r.nowOk}><p class="okline">&#10003; {r.nowOk}</p></template>
                                             <template if:true={r.waitText}><div class="cq-msg warn waitbox"><strong>The root cause is not known yet.</strong> {r.waitText}</div></template>

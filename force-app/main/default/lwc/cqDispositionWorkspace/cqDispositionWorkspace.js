@@ -319,6 +319,8 @@ export default class CqDispositionWorkspace extends NavigationMixin(LightningEle
                 impactedId: l.impactedId, lot: l.lot, partName: l.partName, idx: fi, open: !!f, draftName: l.draftName,
                 suggestText: !this.v.suggestType ? null : this.isHold ? 'Hold until the root cause is known (Scrap if the stock cannot be held)' : this.v.suggestType + ' ' + this.fmt(l.left),
                 doneText: !f ? 'All ' + this.fmt(l.impacted) + ' Disposed' : null,
+                // board 30 (Lou, 29 Nov): the lot card's tag and count. Ready when every unit left has a type and a quantity.
+                ...this.lotTag(l, f, planned),
                 // too many is an error; fewer is allowed today and the rest stays on the lot
                 qtyMsg: !f ? null
                     : over ? 'Your Disposition Quantity is ' + this.fmt(l.left) + (f.rows.length > 1 ? ', please make sure your splits are equal to the Disposition Quantity.' : '.')
@@ -331,6 +333,13 @@ export default class CqDispositionWorkspace extends NavigationMixin(LightningEle
                 })) : []
             };
         });
+    }
+    lotTag(l, f, planned) {
+        if (!f) { return { tagText: 'Complete', tagCls: 'cq-pill soft pos', countText: 'All ' + this.fmt(l.impacted) + ' disposed' }; }
+        const left = this.num(l.left);
+        const ok = planned === left && f.rows.every((r) => r.type && this.num(r.qty) > 0);
+        return { tagText: ok ? 'Ready' : 'Pending', tagCls: 'cq-pill soft ' + (ok ? 'ready' : 'warn'),
+            countText: this.fmt(planned) + ' of ' + this.fmt(left) + (left === 1 ? ' unit planned' : ' units planned') };
     }
     row(event) {
         const li = Number(event.currentTarget.dataset.lot);

@@ -85,3 +85,12 @@
 .cq-sec .flist { font-size: var(--cq-fs-para); }
 .cq-sec .cq-tblwrap { margin-top: 0; }
 .cq-tiles.hist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Board 30 (Lou, 29 Nov): Dispose by Lot, one grey card per lot (cqStyles .cq-sec); no box around a row; a split's row sits under a
+   thin line; Remove is a link at the end of the row */
+.dispmain .cq-sec.lotsec { margin: 0 0 14px; display: flex; flex-direction: column; gap: 10px; }
+.dispmain .cq-sec.lotsec:last-child { margin-bottom: 0; }
+.lotsec .cq-sec-head { margin-bottom: 0; }
+.lotsec .drow { padding: 0; border: none; border-radius: 0; background: none; }
+.lotsec .drow + .drow { border-top: 1px solid var(--cq-line); padding-top: 12px; }
+.lotsec input, .lotsec textarea { background: var(--cq-bg); }
+.rmlink { align-self: flex-end; margin-bottom: 8px; }
