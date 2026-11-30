@@ -90,3 +90,12 @@ tr.picked > td { background: var(--cq-link-soft); }
 .sechead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
 .seccard .cq-step-title { font-size: 1rem; }
 .cnt { font-size: var(--cq-fs-sm); color: var(--cq-muted); }
+/* Board 19 (Lou, 29 Nov): a pop-up that signs is 960px, the form (fields stacked) on the left and the signature on the right, so
+   nothing scrolls; Skip sits in the footer across from Cancel. Under 900px it stacks. */
+.cq-modal.split { max-width: 960px; }
+.cq-modal.split .cq-modal-body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; max-height: 80vh; }
+@media (max-width: 900px) { .cq-modal.split .cq-modal-body { grid-template-columns: minmax(0, 1fr); } }
+.mform { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.mseat { min-width: 0; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.mfoot { justify-content: space-between; }

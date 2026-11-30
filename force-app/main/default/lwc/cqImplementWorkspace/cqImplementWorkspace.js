@@ -292,6 +292,8 @@ export default class CqImplementWorkspace extends LightningElement {
     get isWorkModal() { return this.modalKind === 'complete' || this.modalKind === 'skip'; }
     get isVerifyModal() { return this.modalKind === 'verify'; }
     get isReassignModal() { return this.modalKind === 'reassign'; }
+    /** Board 19 (Lou, 29 Nov): a pop-up that signs is wider, the form on the left and the signature on the right. */
+    get modalCls() { return 'cq-modal wide' + (this.hasSeat ? ' split' : ''); }
     get hasSeat() { return !!SEAT_ACTIONS[this.modalKind]; }
     get seatPolicyKey() { return this.isContainModal ? CN_OBJ : OBJ; }
     get seatName() { return this.isVerifyModal ? 'Verified By' : 'Completed By'; }

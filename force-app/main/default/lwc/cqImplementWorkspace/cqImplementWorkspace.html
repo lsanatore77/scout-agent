@@ -263,13 +263,16 @@
         <!-- one pop-up for every row action: its form and, when CQ's policy asks, the signature -->
         <template if:true={showModal}>
             <div class="cq-modal-back" onkeydown={handleModalKey}>
-                <section class="cq-modal wide" role="dialog" aria-modal="true" aria-label={modalTitle}>
+                <section class={modalCls} role="dialog" aria-modal="true" aria-label={modalTitle}>
                     <header class="cq-modal-head">
                         <h2 class="cq-modal-title">{modalTitle}</h2>
                         <div class="cq-sub">{modalSub}</div>
                         <button class="cq-modal-x" onclick={handleCancel} aria-label="Close" title="Close">&#10005;</button>
                     </header>
+                    <!-- Board 19 (Lou, 29 Nov): wider, the form on the left and the signature on the right, nothing to scroll; the fields
+                         stacked; no warning until the button is pressed; one Evidence label; Skip in the footer -->
                     <div class="cq-modal-body">
+                        <div class="mform">
                         <!-- a containment: what was contained -->
                         <template if:true={isContainModal}>
                             <template if:true={modalItem.description}><div class="cq-note sm0">{modalItem.description}</div></template>
@@ -277,12 +280,12 @@
                                 <textarea rows="4" value={whatWasDone} oninput={handleDone} placeholder="For example, all remaining units of the lot held in quarantine; shipments stopped."></textarea>
                                 <span class="cq-hint">Saved in CQ as the Containment Summary.</span>
                             </label>
-                            <div class="two">
+                            <div class="stack">
                                 <label class="cq-field"><span class="cq-label">Completed On<span class="cq-req">*</span></span>
                                     <input class="date" type="date" value={completedOn} max={today} onchange={handleDate}>
                                 </label>
                                 <div class="cq-field"><span class="cq-label">Evidence</span>
-                                    <lightning-file-upload label="Attach evidence" variant="label-hidden" record-id={modalId} accept={acceptTypes} multiple onuploadfinished={handleUploadFinished}></lightning-file-upload>
+                                    <lightning-file-upload label="" variant="label-hidden" record-id={modalId} accept={acceptTypes} multiple onuploadfinished={handleUploadFinished}></lightning-file-upload>
                                     <template if:true={hasNewFiles}><ul class="files"><template for:each={files} for:item="f"><li key={f.key}>&#128206; {f.name}</li></template></ul></template>
                                     <span class="cq-hint">Attached to {modalItem.name}.</span>
                                 </div>
@@ -295,23 +298,21 @@
                                 <label class="cq-field"><span class="cq-label">What Was Done<span class="cq-req">*</span></span>
                                     <textarea rows="4" value={whatWasDone} oninput={handleDone} placeholder="For example, fitted a new pin to nominal; first-piece check passed on 5 units."></textarea>
                                 </label>
-                                <div class="two">
+                                <div class="stack">
                                     <label class="cq-field"><span class="cq-label">Completed On<span class="cq-req">*</span></span>
                                         <input class="date" type="date" value={completedOn} max={today} onchange={handleDate}>
                                     </label>
                                     <div class="cq-field"><span class="cq-label">Evidence</span>
-                                        <lightning-file-upload label="Attach evidence" variant="label-hidden" record-id={modalId} accept={acceptTypes} multiple onuploadfinished={handleUploadFinished}></lightning-file-upload>
+                                        <lightning-file-upload label="" variant="label-hidden" record-id={modalId} accept={acceptTypes} multiple onuploadfinished={handleUploadFinished}></lightning-file-upload>
                                         <template if:true={hasNewFiles}><ul class="files"><template for:each={files} for:item="f"><li key={f.key}>&#128206; {f.name}</li></template></ul></template>
                                         <span class="cq-hint">Attached to {modalItem.name}.</span>
                                     </div>
                                 </div>
-                                <div class="links"><span class="cq-muted">No longer needed?</span><button class="cq-link plainbtn" onclick={handleSkipMode}>Skip</button></div>
                             </template>
                             <template if:true={isSkip}>
                                 <label class="cq-field"><span class="cq-label">Why It Is No Longer Needed<span class="cq-req">*</span></span>
                                     <textarea rows="3" value={skipReason} oninput={handleReason}></textarea>
                                 </label>
-                                <div class="links"><button class="cq-link plainbtn" onclick={handleCompleteMode}>Back to Complete</button></div>
                             </template>
                         </template>
                         <!-- verify a done correction -->
@@ -333,15 +334,21 @@
                             <template if:true={modalError}><span class="cq-blocker">{modalError}</span></template>
                         </template>
 
+                        </div>
                         <template if:true={hasSeat}>
-                            <template if:true={modalBlocker}><span class="cq-blocker">{modalBlocker}</span></template>
-                            <c-cq-sign-seat record-id={modalId} policy-key={seatPolicyKey} actions={seatActions} popup
-                                seat={seatName} person="You" sub={signFor} status="Your Signature" tone="you" mine
-                                meaning={seatMeaning} comment-hint="Optional" submit={modalSubmit} disabled={cantSign}>
-                            </c-cq-sign-seat>
+                            <aside class="mseat">
+                                <c-cq-sign-seat record-id={modalId} policy-key={seatPolicyKey} actions={seatActions} popup
+                                    seat={seatName} person="You" sub={signFor} status="Your Signature" tone="you" mine short-meaning
+                                    meaning={seatMeaning} comment-hint="Optional" submit={modalSubmit} disabled={busy}>
+                                </c-cq-sign-seat>
+                            </aside>
                         </template>
                     </div>
-                    <footer class="cq-modal-foot">
+                    <footer class="cq-modal-foot mfoot">
+                        <span class="grow">
+                            <template if:true={isComplete}><span class="cq-muted">No longer needed?</span>&nbsp;<button class="cq-link plainbtn" onclick={handleSkipMode}>Skip this correction</button></template>
+                            <template if:true={isSkip}><button class="cq-link plainbtn" onclick={handleCompleteMode}>Back to Complete</button></template>
+                        </span>
                         <button class="cq-btn-outline" onclick={handleCancel} disabled={busy}>Cancel</button>
                         <template if:true={isReassignModal}><button class="cq-btn-primary" onclick={handleReassign} disabled={cantReassign}>Reassign</button></template>
                     </footer>
