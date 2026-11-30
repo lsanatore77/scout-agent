@@ -86,6 +86,7 @@ c-cq-ws-shell { display: block; max-width: 1040px; margin: 0 auto; box-shadow: 0
 .seccard .cq-tblwrap { background: var(--cq-bg); }
 .seccard .cq-tbl th { background: #e8ecf1; }
 .seccard .dnote { margin-top: 12px; }
-.tcards { margin: 16px 0 0; }
-.tcards .cq-statcard { padding: 8px 12px; gap: 2px; }
-.tcards .cq-statcard-v { font-size: 1.25rem; }
+/* no stat tiles: each card shows its status beside a 16px title (Lou, 29 Nov) */
+.sechead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+.seccard .cq-step-title { font-size: 1rem; }
+.cnt { font-size: var(--cq-fs-sm); color: var(--cq-muted); }

@@ -138,21 +138,24 @@ export default class CqImplementWorkspace extends LightningElement {
                  cnTotal: cns.length, cnDone: cns.filter((k) => !k.open).length,
                  dTotal: ds.length, dDone: ds.filter((d) => !d.open).length };
     }
-    get cards() {
-        const c = this.counts;
-        const list = [];
-        if (c.cnTotal) {
-            list.push({ key: 'cn', label: 'Containment', n: c.cnDone + ' of ' + c.cnTotal + ' done', numCls: 'cq-statcard-v' + (c.cnDone === c.cnTotal ? ' ok' : ' bad') });
-        }
-        if (c.dTotal) {
-            list.push({ key: 'disp', label: 'Disposition', n: c.dDone + ' of ' + c.dTotal + ' done', numCls: 'cq-statcard-v' + (c.dDone === c.dTotal ? ' ok' : ' bad') });
-        }
-        list.push({ key: 'done', label: 'Corrections', n: c.done + ' of ' + c.total + ' done', numCls: 'cq-statcard-v' + (c.total && c.done === c.total ? ' ok' : '') });
-        list.push({ key: 'late', label: 'Overdue', n: String(c.late), numCls: 'cq-statcard-v' + (c.late ? ' bad' : '') });
-        list.push({ key: 'ver', label: 'To Verify', n: c.verify + (c.mineVerify ? ' (' + (c.mineVerify === c.verify ? 'you' : c.mineVerify + ' yours') + ')' : ''), numCls: 'cq-statcard-v' });
-        return list;
+    /** Board 17 (Lou, 29 Nov): no stat tiles; each section card shows Complete or Pending beside its title, with the count. */
+    secStatus(done, total) {
+        if (!total) { return { text: 'None', cls: 'cq-pill soft neu', count: '' }; }
+        const ok = done === total;
+        return { text: ok ? 'Complete' : 'Pending', cls: 'cq-pill soft ' + (ok ? 'pos' : 'warn'), count: done + ' of ' + total + ' done' };
     }
-    get cardsCls() { const n = this.cards.length; return 'cq-statcards tcards' + (n === 5 ? ' five' : n === 4 ? ' four' : ''); }
+    get cnStatus() { const c = this.counts; return this.secStatus(c.cnDone, c.cnTotal); }
+    get dStatus() { const c = this.counts; return this.secStatus(c.dDone, c.dTotal); }
+    get corrStatus() { const c = this.counts; return this.secStatus(c.done, c.total); }
+    /** What the Overdue and To Verify tiles said, as tags beside Corrections, only when above 0. */
+    get corrTags() {
+        const c = this.counts;
+        const lateRows = (this.v.rows || []).filter((r) => this.isLate(r)).length;
+        const tags = [];
+        if (lateRows) { tags.push({ key: 'late', text: lateRows + ' overdue', cls: 'cq-pill soft crit' }); }
+        if (c.verify) { tags.push({ key: 'ver', text: c.verify + ' to verify' + (c.mineVerify ? ' (' + (c.mineVerify === c.verify ? 'you' : c.mineVerify + ' yours') + ')' : ''), cls: 'cq-pill soft info' }); }
+        return tags;
+    }
     get hasRows() { return (this.v.rows || []).length > 0; }
     get hasContainments() { return (this.v.containments || []).length > 0; }
     get hasDispositions() { return (this.v.dispositions || []).length > 0; }

@@ -9,17 +9,11 @@
                 <div class="cq-msg pos notebar"><span>{note}</span><button class="cq-link plainbtn" onclick={handleDismiss}>Dismiss</button></div>
             </template>
 
-            <div class={cardsCls}>
-                <template for:each={cards} for:item="c">
-                    <div key={c.key} class="cq-statcard flat"><span class="cq-statcard-k">{c.label}</span><span class={c.numCls}>{c.n}</span></div>
-                </template>
-            </div>
-
             <!-- Board 17 (Lou, 29 Nov): the page sits in one centred card; Containment, Disposition and Corrections each in a light
-                 grey card with a darker table header; Reassign before the main button. Containment: added in Triage, finished here -->
+                 grey card with a darker table header and its status beside a 16px title (no stat tiles); Reassign before the main button. Containment: added in Triage, finished here -->
             <template if:true={hasContainments}>
                 <section class="seccard">
-                <h3 class="cq-step-title headgap">Containment</h3>
+                <div class="sechead"><h3 class="cq-step-title nom">Containment</h3><span class={cnStatus.cls}>{cnStatus.text}</span><span class="cnt">{cnStatus.count}</span></div>
                 <p class="cq-step-intro">What was done to stop the problem spreading while it was investigated. Added in Triage; finished here.</p>
                 <div class="cq-tblwrap"><table class="cq-tbl">
                     <thead><tr><th>Containment</th><th>Assignee</th><th>Due</th><th>Status</th><th class="acts"><span class="slds-assistive-text">Actions</span></th></tr></thead>
@@ -45,7 +39,7 @@
             <!-- Disposition, read only: CQ completes a disposition only before Implement -->
             <template if:true={hasDispositions}>
                 <section class="seccard">
-                    <h3 class="cq-step-title headgap">Disposition</h3>
+                    <div class="sechead"><h3 class="cq-step-title nom">Disposition</h3><span class={dStatus.cls}>{dStatus.text}</span><span class="cnt">{dStatus.count}</span></div>
                     <p class="cq-step-intro">What was decided for the affected units. Finished before Implement; shown here so the whole NC is in one place.</p>
                 <div class="cq-tblwrap"><table class="cq-tbl">
                     <thead><tr><th>Lot</th><th>Quantity</th><th>Decision</th><th>Dispositioner</th><th>Due</th><th>Status</th></tr></thead>
@@ -73,7 +67,8 @@
             </template>
 
             <section class="seccard">
-                <h3 class="cq-step-title headgap">Corrections</h3>
+                <div class="sechead"><h3 class="cq-step-title nom">Corrections</h3><span class={corrStatus.cls}>{corrStatus.text}</span><span class="cnt">{corrStatus.count}</span>
+                    <template for:each={corrTags} for:item="t"><span key={t.key} class={t.cls}>{t.text}</span></template></div>
                 <p class="cq-step-intro">Each assignee completes their own. You follow them here, chase what is late, and verify what is done when CQ asks for it.</p>
             <template if:true={hasRows}>
                 <div class="cq-tblwrap"><table class="cq-tbl">
