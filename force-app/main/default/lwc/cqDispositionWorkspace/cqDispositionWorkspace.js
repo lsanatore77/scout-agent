@@ -301,7 +301,7 @@ export default class CqDispositionWorkspace extends NavigationMixin(LightningEle
                 rows: f ? f.rows.map((r, ri) => ({
                     ...r, idx: ri, canRemove: f.rows.length > 1, needsWhy: false, nowOk: null, waitText: null, ...this.rowRules(r.type),
                     typeOpts: types.map((t) => ({ label: t, pressed: String(r.type === t),
-                        cls: 'cq-chip' + (t === this.v.suggestType ? ' ai' : '') }))
+                        cls: 'cq-chip' }))
                 })) : []
             };
         });

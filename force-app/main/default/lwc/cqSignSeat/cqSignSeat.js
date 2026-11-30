@@ -36,6 +36,7 @@ export default class CqSignSeat extends LightningElement {
     @api submit;
     @api disabled = false;
     @api popup = false;
+    @api shortMeaning = false; // just "By signing, you confirm: …", without the password sentence (Disposition, board 16)
 
     signs = {};
     loading = false;
@@ -77,7 +78,7 @@ export default class CqSignSeat extends LightningElement {
     get hint() { return this.commentRequired ? 'Required with your signature.' : this.commentHint; }
     get signMeaning() {
         const p = this.signOf(this.first.action).purpose;
-        return 'By signing, you ' + (p ? 'confirm: ' + p : (this.meaning || 'confirm this')) + '. Type your password; it is not saved.';
+        return 'By signing, you ' + (p ? 'confirm: ' + p : (this.meaning || 'confirm this')) + '.' + (this.shortMeaning ? '' : ' Type your password; it is not saved.');
     }
     get rowCls() { return 'seat' + (this.popup ? ' popup' : this._mine ? ' yours' : ''); }
     get pillCls() { return 'cq-pill soft ' + (this.tone || 'neu'); }
