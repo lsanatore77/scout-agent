@@ -531,18 +531,14 @@ export default class CqImplementWorkspace extends LightningElement {
     handleEscalate() { this.quick(NC_ESCALATE); }
     get hasCapa() { return !!this.v.capaId; }
     get capaHref() { return '/lightning/r/' + this.v.capaId + '/view'; }
+    /** Board 21 (Lou, 29 Nov): the closed card's title line and its table (the summary, and the CAPA when escalated). */
+    get closedTag() { return { text: this.v.resolution, cls: 'cq-pill soft ' + (this.v.resolution === 'Ineffective' ? 'crit' : 'pos') }; }
+    get closedOnText() { return this.v.closedOn ? 'Closed ' + this.dateText(this.v.closedOn) : ''; }
     get closedRows() {
-        const v = this.v; const c = this.counts;
-        const skipped = (v.rows || []).filter((r) => r.status === 'Skipped').length;
-        const rows = [
-            { key: 'res', k: 'Resolution', v: v.resolution || '—' },
-            { key: 'sum', k: 'Closing Summary', v: v.closeComment || '—' },
-            { key: 'on', k: 'Closed On', v: this.dateText(v.closedOn) },
-            { key: 'cor', k: 'Corrections', v: (c.done - skipped) + ' complete' + (skipped ? ', ' + skipped + ' skipped' : '') }
-        ];
-        if (c.cnTotal) { rows.push({ key: 'cn', k: 'Containment', v: c.cnDone + ' of ' + c.cnTotal + ' done' }); }
-        if (c.dTotal) { rows.push({ key: 'disp', k: 'Disposition', v: c.dDone + ' of ' + c.dTotal + ' done' }); }
+        const v = this.v;
+        const rows = [{ key: 'sum', k: 'Closing Summary', v: v.closeComment || '—' }];
         if (v.capaName) { rows.push({ key: 'capa', k: 'CAPA', v: v.capaName }); }
         return rows;
     }
+    get showNext() { return !this.showClose && !this.showClosed; }
 }

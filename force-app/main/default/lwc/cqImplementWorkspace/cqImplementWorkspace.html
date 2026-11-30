@@ -251,14 +251,19 @@
                 </div>
                 </section>
             </template>
+            <!-- Board 21 (Lou, 29 Nov): the closed summary in its own card; the resolution and date in the title line; only the summary
+                 (and the CAPA) in the table, since the cards above show the rest; no Next line -->
             <template if:true={showClosed}>
-                <div class="cq-donehead divided"><span class="cq-okdot">&#10003;</span><h3 class="cq-step-title nom">{v.ncName} Closed</h3></div>
-                <div class="cq-tblwrap cq-sum closedtbl"><table class="cq-tbl">
-                    <tbody><template for:each={closedRows} for:item="r"><tr key={r.key}><td class="k">{r.k}</td><td class="v">{r.v}</td></tr></template></tbody>
-                </table></div>
+                <section class="seccard">
+                    <div class="sechead"><span class="cq-okdot sm">&#10003;</span><h3 class="cq-step-title nom">{v.ncName} Closed</h3>
+                        <template if:true={v.resolution}><span class={closedTag.cls}>{closedTag.text}</span></template><span class="cnt">{closedOnText}</span></div>
+                    <div class="cq-tblwrap cq-sum"><table class="cq-tbl">
+                        <tbody><template for:each={closedRows} for:item="r"><tr key={r.key}><td class="k">{r.k}</td><td class="v">{r.v}</td></tr></template></tbody>
+                    </table></div>
+                </section>
             </template>
 
-            <template if:false={showClose}><p class="cq-note nextline"><strong>Next:</strong> {nextLine}</p></template>
+            <template if:true={showNext}><p class="cq-note nextline"><strong>Next:</strong> {nextLine}</p></template>
             </div>
         </c-cq-ws-shell>
 
