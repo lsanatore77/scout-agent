@@ -99,3 +99,7 @@ tr.picked > td { background: var(--cq-link-soft); }
 .mseat { min-width: 0; }
 .stack { display: flex; flex-direction: column; gap: 12px; }
 .mfoot { justify-content: space-between; }
+/* the correction's description as the task, in a light grey box with a small label; the upload box sits right under Evidence
+   (it keeps an empty line for its own label, which is pulled up) (Lou, 29 Nov) */
+.taskbox { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--cq-line); border-radius: var(--cq-r-card); background: var(--cq-surface); }
+.upl { margin-top: -16px; }

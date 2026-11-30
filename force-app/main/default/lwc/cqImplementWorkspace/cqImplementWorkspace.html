@@ -275,7 +275,7 @@
                         <div class="mform">
                         <!-- a containment: what was contained -->
                         <template if:true={isContainModal}>
-                            <template if:true={modalItem.description}><div class="cq-note sm0">{modalItem.description}</div></template>
+                            <template if:true={modalItem.description}><div class="taskbox"><span class="cq-label">Task</span><span>{modalItem.description}</span></div></template>
                             <label class="cq-field"><span class="cq-label">What Was Contained<span class="cq-req">*</span></span>
                                 <textarea rows="4" value={whatWasDone} oninput={handleDone} placeholder="For example, all remaining units of the lot held in quarantine; shipments stopped."></textarea>
                                 <span class="cq-hint">Saved in CQ as the Containment Summary.</span>
@@ -285,7 +285,7 @@
                                     <input class="date" type="date" value={completedOn} max={today} onchange={handleDate}>
                                 </label>
                                 <div class="cq-field"><span class="cq-label">Evidence</span>
-                                    <lightning-file-upload label="" variant="label-hidden" record-id={modalId} accept={acceptTypes} multiple onuploadfinished={handleUploadFinished}></lightning-file-upload>
+                                    <lightning-file-upload class="upl" label="" variant="label-hidden" record-id={modalId} accept={acceptTypes} multiple onuploadfinished={handleUploadFinished}></lightning-file-upload>
                                     <template if:true={hasNewFiles}><ul class="files"><template for:each={files} for:item="f"><li key={f.key}>&#128206; {f.name}</li></template></ul></template>
                                     <span class="cq-hint">Attached to {modalItem.name}.</span>
                                 </div>
@@ -293,7 +293,7 @@
                         </template>
                         <!-- a correction: what was done, or why it is no longer needed -->
                         <template if:true={isWorkModal}>
-                            <template if:true={modalItem.description}><div class="cq-note sm0">{modalItem.description}</div></template>
+                            <template if:true={modalItem.description}><div class="taskbox"><span class="cq-label">Task</span><span>{modalItem.description}</span></div></template>
                             <template if:true={isComplete}>
                                 <label class="cq-field"><span class="cq-label">What Was Done<span class="cq-req">*</span></span>
                                     <textarea rows="4" value={whatWasDone} oninput={handleDone} placeholder="For example, fitted a new pin to nominal; first-piece check passed on 5 units."></textarea>
@@ -303,7 +303,7 @@
                                         <input class="date" type="date" value={completedOn} max={today} onchange={handleDate}>
                                     </label>
                                     <div class="cq-field"><span class="cq-label">Evidence</span>
-                                        <lightning-file-upload label="" variant="label-hidden" record-id={modalId} accept={acceptTypes} multiple onuploadfinished={handleUploadFinished}></lightning-file-upload>
+                                        <lightning-file-upload class="upl" label="" variant="label-hidden" record-id={modalId} accept={acceptTypes} multiple onuploadfinished={handleUploadFinished}></lightning-file-upload>
                                         <template if:true={hasNewFiles}><ul class="files"><template for:each={files} for:item="f"><li key={f.key}>&#128206; {f.name}</li></template></ul></template>
                                         <span class="cq-hint">Attached to {modalItem.name}.</span>
                                     </div>
