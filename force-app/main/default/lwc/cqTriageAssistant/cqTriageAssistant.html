@@ -131,6 +131,7 @@
                             </section>
                             <!-- CQ.AI Suggests Other Lots to Check: dropped from Impact (Lou, 29 Nov) -->
                             <!-- Other NCs on These Lots (board 11): every other NC with one of these lots; Possibly Related marks one to look at -->
+                            <template if:true={showOthersCard}>
                             <section class="cq-sec others">
                                 <div class="cq-sec-head"><h3 class="cq-step-title nom">Other NCs on These Lots</h3><span class="cq-sec-count">{othersLine}</span>
                                     <template if:true={hasOthers}><button class="smalllink" onclick={handleOthersToggle} aria-expanded={othersOpenText}>{othersToggleText}</button></template></div>
@@ -161,6 +162,7 @@
                                 </template>
                                 <template if:true={relError}><div class="cq-msg crit" role="alert">{relError}</div></template>
                             </section>
+                            </template>
                         </template>
                         </div>
 

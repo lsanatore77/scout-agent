@@ -525,7 +525,8 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
         const lots = (this.imp && this.imp.lots) || [];
         const all = ((this.imp && this.imp.allLots) || []).length > 0;
         const uncontained = all ? 0 : lots.filter((l) => !(l.containments || []).length).length;
-        const ok = this.storedLots.length > 0 && !this.pendingLot && !this.unpickedLot && !uncontained;
+        // board 33 (Lou, 1 Dec): an NC with no lot and nothing half-entered is complete, as the step list already says
+        const ok = !lots.length ? !this.newLot : this.storedLots.length > 0 && !this.pendingLot && !this.unpickedLot && !uncontained;
         return { text: ok ? 'Complete' : 'Pending', cls: 'cq-pill soft ' + (ok ? 'pos' : 'warn'),
             count: this.impactSub + (uncontained ? ' · ' + (uncontained === 1 ? 'containment missing' : uncontained + ' without a containment') : '') };
     }
@@ -781,6 +782,8 @@ export default class CqTriageAssistant extends NavigationMixin(LightningElement)
             rowCls: o.related || o.relatedThere ? 'rel' : '' }));
     }
     get hasOthers() { return this.otherRows.length > 0; }
+    /** Board 33 (Lou, 1 Dec): the card only shows once the NC has a lot (or something to list). */
+    get showOthersCard() { return this.hasOthers || ((this.imp && this.imp.lots) || []).length > 0; }
     get showOthers() { return this.hasOthers && this.othersOpen; }
     get othersToggleText() { return this.othersOpen ? 'Hide' : 'Show'; }
     get othersOpenText() { return String(this.othersOpen); }
