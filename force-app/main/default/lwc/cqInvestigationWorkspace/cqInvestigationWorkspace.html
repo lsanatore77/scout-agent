@@ -73,16 +73,16 @@
                     <!-- 2 What Changed -->
                     <template if:true={showChanged}>
                         <h3 class="cq-step-title">What Changed</h3>
+                        <p class="cq-step-instr">Look for changes around when the problem started, and add any that might explain it as a hypothesis.</p>
                         <template if:true={wcLoading}><div class="cq-spinwrap"><lightning-spinner alternative-text="Reading the changes" size="small" class="cq-spin"></lightning-spinner><span class="cq-muted">Reading the changes CQ holds…</span></div></template>
                         <template if:true={wcReady}>
                             <div class="cq-ai-card">
                                 <div class="cq-ai-head"><lightning-icon icon-name="utility:summary" size="x-small" class="cq-ai-icon" alternative-text="Worded from the records"></lightning-icon> What Stands Out</div>
                                 <div class="cq-ai-says"><span class="wc-lead">{standOutLead}</span>{standOutRest}</div>
                             </div>
-                            <div class="wc-side">
-                                <div class="card wc-chart">
-                                    <div class="wc-chead">
-                                        <div class="cq-card-title">Changes Around the Start Date</div>
+                            <!-- Board 32 (Lou, 1 Dec): the chart and the list in one grey card, Look back in its head, + Add a Change at its foot -->
+                            <section class="cq-sec">
+                            <div class="cq-sec-head"><h3 class="cq-step-title nom">Changes Around the Start Date</h3><span class="cq-sec-count">{chgCount}</span>
                                         <div class="wc-lb" onkeydown={handleLbKey}>
                                             <button class="cq-link" aria-haspopup="menu" aria-expanded={lbExpanded} onclick={toggleLookBack}>Look back {wcDays} days &#9662;</button>
                                             <template if:true={lbOpen}>
@@ -94,7 +94,9 @@
                                                 </div>
                                             </template>
                                         </div>
-                                    </div>
+                            </div>
+                            <div class="wc-side">
+                                <div class="card wc-chart">
                                     <div class="wc-tl" style={timeline.height}>
                                         <span class="wc-shade" style={timeline.shade}></span>
                                         <span class="wc-axis" style={timeline.axis}></span>
@@ -150,7 +152,7 @@
                                                             <td><span class={r.ratingCls}>{r.rating}</span></td>
                                                             <td class="cq-nowrap">
                                                                 <template if:true={r.added}><span class="added">{r.added}</span></template>
-                                                                <template if:true={r.canAdd}><button class="cq-btn-outline" data-key={r.key} onclick={handleHypOpen}>Add as Hypothesis</button></template>
+                                                                <template if:true={r.canAdd}><button class="smalllink plainbtn addhyp" data-key={r.key} onclick={handleHypOpen}>+ Add as Hypothesis</button></template>
                                                             </td>
                                                         </tr>
                                                     </template>
@@ -174,10 +176,9 @@
                             </div>
 
                             <template if:false={changeForm}>
-                                <div class="notincq">
-                                    <span class="cq-strong">Not in CQ:</span>
-                                    <span class="cq-grow cq-muted">fixture maintenance, operator assignments and line moves come from systems not connected to CQ. Add what you find by hand.</span>
-                                    <button class="cq-btn-outline" onclick={handleChangeOpen}>+ Add a Change</button>
+                                <div class="secfoot">
+                                    <span class="cq-muted">Not in CQ: fixture maintenance, operator assignments and line moves come from systems not connected to CQ. Add what you find by hand.</span>
+                                    <button class="smalllink plainbtn addhyp" onclick={handleChangeOpen}>+ Add a Change</button>
                                 </div>
                             </template>
                             <template if:true={changeForm}>
@@ -214,15 +215,18 @@
                                     </div>
                                 </div>
                             </template>
+                            </section>
 
                             <template if:true={hasHyps}>
-                                <div class="card">
-                                    <div class="cq-card-title">Hypotheses So Far</div>
+                                <section class="cq-sec">
+                                    <div class="cq-sec-head"><h3 class="cq-step-title nom">Hypotheses So Far</h3><span class={hypTag.cls}>{hypTag.text}</span><span class="cq-sec-count">{hypTag.count}</span></div>
+                                    <div class="hyplist">
                                     <template for:each={hypRows} for:item="h">
                                         <div key={h.key} class="hyprow"><span class="cq-note sm0 cq-strong">{h.label}</span><span class="cq-grow cq-strong">{h.title}</span><span class={h.statusCls}>{h.status}</span></div>
                                     </template>
+                                    </div>
                                     <div class="cq-note">Each one starts Open. You test them in Find the Cause, where Confirmed hypotheses become CQ root causes.</div>
-                                </div>
+                                </section>
                             </template>
                             <template if:true={wcNotice}><div class="cq-msg pos okbox">{wcNotice}</div></template>
                         </template>
@@ -232,6 +236,7 @@
                     <!-- 3 Check History -->
                     <template if:true={showHistory}>
                         <h3 class="cq-step-title">Check History</h3>
+                        <p class="cq-step-instr">Past records on this part, ranked by how closely they match. Add any that point to a cause as a hypothesis.</p>
                         <template if:true={histLoading}><div class="cq-spinwrap"><lightning-spinner alternative-text="Reading the history" size="small" class="cq-spin"></lightning-spinner><span class="cq-muted">Ranking past records on this part…</span></div></template>
                         <template if:true={histReady}>
                             <div class="cq-ai-card">
@@ -248,13 +253,15 @@
                                     <template if:true={r.noReview}><div class="lh cq-muted">{r.capaName} closed with no effectiveness review on record.</div></template>
                                     <div class="cq-opts tight top8x">
                                         <template if:true={r.added}><span class="added">{r.added}</span></template>
-                                        <template if:true={r.canAdd}><button class="cq-btn-outline" data-key={r.histKey} onclick={handleHistHypOpen}>Add as Hypothesis</button></template>
+                                        <template if:true={r.canAdd}><button class="smalllink plainbtn addhyp" data-key={r.histKey} onclick={handleHistHypOpen}>+ Add as Hypothesis</button></template>
                                         <a class="cq-btn-outline cq-linkbtn" href={r.capaHref} target="_blank">Open {r.capaName}</a>
                                     </div>
                                 </div>
                             </template>
                             <template if:true={hasHistRows}>
-                                <div class="cq-tblwrap cq-mt16">
+                                <section class="cq-sec">
+                                <div class="cq-sec-head"><h3 class="cq-step-title nom">Matching Records</h3><span class={histTag.cls}>{histTag.text}</span><template if:true={histTag.count}><span class="cq-sec-count">{histTag.count}</span></template></div>
+                                <div class="cq-tblwrap">
                                     <table class="cq-tbl">
                                         <thead><tr><template for:each={histHeads} for:item="h"><th key={h.key} scope="col" class={h.thCls} aria-sort={h.aria}><template if:true={h.sortable}><button class="cq-sortbtn" data-t="hist" data-key={h.key} onclick={handleSort} title={h.title}>{h.label}<span class={h.arrowCls} aria-hidden="true"></span></button></template><template if:true={h.plain}>{h.label}</template></th></template></tr></thead>
                                         <tbody>
@@ -276,7 +283,7 @@
                                                     <td class="cq-nowrap">
                                                         <div class="actcol">
                                                             <template if:true={r.added}><span class="added">{r.added}</span></template>
-                                                            <template if:true={r.canAdd}><button class="cq-btn-outline" data-key={r.key} onclick={handleHistHypOpen}>Add as Hypothesis</button></template>
+                                                            <template if:true={r.canAdd}><button class="smalllink plainbtn addhyp" data-key={r.key} onclick={handleHistHypOpen}>+ Add as Hypothesis</button></template>
                                                             <a class="smalllink" data-key={r.key} onclick={handleNotRelevant}>Not Relevant</a>
                                                         </div>
                                                     </td>
@@ -296,6 +303,7 @@
                                         </nav>
                                     </div>
                                 </template>
+                                </section>
                             </template>
                             <template if:true={matchTip}>
                                 <div id="match-card" class="mcard" style={matchTip.style} role="tooltip">
@@ -309,11 +317,9 @@
                             <template if:true={histNotice}><div class="cq-msg pos okbox">{histNotice}</div></template>
 
                             <template if:true={hasOthers}>
-                                <div class="notincq">
-                                    <span class="cq-strong">{otherCount} Other Records</span>
-                                    <span class="cq-grow cq-muted">{othersText}</span>
-                                    <button class="cq-btn-outline" onclick={handleToggleOthers}>{othersLabel}</button>
-                                </div>
+                                <section class="cq-sec">
+                                <div class="cq-sec-head"><h3 class="cq-step-title nom">Other Records</h3><span class="cq-sec-count">{othCount}</span><button class="smalllink plainbtn" onclick={handleToggleOthers}>{othersLabel}</button></div>
+                                <p class="cq-note sm0">{otherCount} records {othersText}</p>
                                 <template if:true={histShowOthers}>
                                     <div class="cq-tblwrap">
                                         <table class="cq-tbl">
@@ -331,14 +337,17 @@
                                         </table>
                                     </div>
                                 </template>
+                                </section>
                             </template>
                             <template if:true={hasDismissed}>
-                                <div class="notincq">
-                                    <span class="cq-strong">Marked Not Relevant</span>
+                                <section class="cq-sec">
+                                    <div class="cq-sec-head"><h3 class="cq-step-title nom">Marked Not Relevant</h3></div>
+                                    <div class="dislist">
                                     <template for:each={dismissedRows} for:item="d">
-                                        <span key={d.key} class="dismissed">{d.name} <button class="cq-btn-outline" data-id={d.id} onclick={handleRestore}>Restore</button></span>
+                                        <span key={d.key} class="dismissed">{d.name} <button class="smalllink plainbtn" data-id={d.id} onclick={handleRestore}>Restore</button></span>
                                     </template>
-                                </div>
+                                    </div>
+                                </section>
                             </template>
                             <div class="cq-card-title cq-mt16">How These Were Found</div>
                             <p class="cq-note sm0 lh">The same relevance ranking as the Product History Review: the part, its bill of materials components and products that share them; the words in the title and description, the defect code and failed inspections; and whether the record is open or recent. Red meets three of these, Yellow two. Records you mark Not Relevant drop off this list for this investigation.</p>
@@ -355,7 +364,10 @@
                     <!-- 5 Actions -->
                     <template if:true={showActions}>
                         <h3 class="cq-step-title">Actions</h3>
-                        <p class="cq-step-intro">Corrections fix what is broken now: rework, re-inspect, quarantine, replace. If the cause itself needs fixing, escalate to a CAPA.</p>
+                        <p class="cq-step-instr">Corrections fix what is broken now: rework, re-inspect, quarantine, replace. If the cause itself needs fixing, escalate to a CAPA.</p>
+                        <!-- Board 32 (Lou, 1 Dec): the corrections in a grey card with a tag; the CAPA question as a white strip with an amber edge -->
+                        <section class="cq-sec first">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Corrections</h3><span class={planTag.cls}>{planTag.text}</span><span class="cq-sec-count">{planTag.count}</span></div>
                         <template if:true={hasPlans}>
                             <div class="cq-tblwrap">
                                 <table class="cq-tbl">
@@ -378,7 +390,8 @@
                         <template if:false={hasPlans}><p class="cq-note">No corrections yet. Add one for each thing to be done.</p></template>
                         <div class="cq-splitline cq-mt16"><button class="cq-btn-outline" onclick={handleAddPlan}>+ Add Correction</button><span class="cq-grow"></span><button class="cq-btn-outline" onclick={handlePlanDoc} title="Build an FDA warning letter response or an 8D customer report from these actions">Create Action Plan Document</button></div>
                         <template if:true={planDocNote}><div class="cq-infobox cq-mt16"><strong>Action Plan Document:</strong> {planDocNote}</div></template>
-                        <div class="capabox cq-mt16">
+                        </section>
+                        <div class="capaedge cq-mt16">
                             <template if:false={hasCapa}>
                                 <span class="capatitle">Does the cause need fixing too?</span>
                                 <span>{causeLine} Stopping it from coming back is a corrective action. That goes to a CAPA, which checks it worked.</span>
@@ -399,6 +412,9 @@
                         <div class="congrid">
                         <div class="conmain">
                         <c-cq-open-dispositions class="opendisp" record-id={v.investigationId} ondispositions={handleOpenDisp}></c-cq-open-dispositions>
+                        <!-- Board 32 (Lou, 1 Dec): the conclusion and summary in a grey card with a tag; the signature stays as it is -->
+                        <section class="cq-sec first">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Conclusion</h3><span class={conTag.cls}>{conTag.text}</span></div>
                         <div class="cq-field concl"><span class="cq-label">Conclusion<span class="cq-req">*</span></span>
                             <div class="conmenu" onkeydown={handleConKey}>
                                 <button class={conBtnCls} aria-haspopup="menu" aria-expanded={conExpanded} aria-label="Conclusion" onclick={toggleCon}><span class="cq-grow">{conLabel}</span><span aria-hidden="true">&#9662;</span></button>
@@ -426,6 +442,7 @@
                             <div class="cq-msg warn sumask"><span class="cq-grow">Replace the summary in the box with a new one from CQ.AI?</span><button class="cq-btn-outline" onclick={handleSumReplace}>Replace It</button><button class="cq-btn-outline" onclick={handleSumKeep}>Keep Mine</button></div>
                         </template>
                         <template if:true={sumError}><div class="cq-msg crit errbox">{sumError}</div></template>
+                        </section>
                         <div class="cq-infobox cq-mt16"><strong>On {completeLabel}:</strong> {onCompleteText}</div>
                         </div>
                         <aside class="signsec">

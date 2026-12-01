@@ -866,6 +866,29 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
             status: h.status, statusCls: h.status === 'Confirmed' ? 'cq-pill soft pos' : h.status === 'Ruled Out' ? 'cq-pill soft neu' : 'cq-pill soft warn', source: h.source }));
     }
     get hasHyps() { return this.hypRows.length > 0; }
+    /** Board 32 (Lou, 1 Dec): the tags and counts beside each card's title. */
+    get hypTag() {
+        const t = this.hypRows.length;
+        const n = this.hypRows.filter((h) => h.status !== 'Confirmed' && h.status !== 'Ruled Out').length;
+        return { text: n ? n + ' Open' : 'All Tested', cls: 'cq-pill soft ' + (n ? 'warn' : 'pos'), count: t + (t === 1 ? ' hypothesis' : ' hypotheses') };
+    }
+    get chgCount() { const n = this.wc ? this.wc.items.length : 0; return n + (n === 1 ? ' change' : ' changes'); }
+    get histTag() {
+        const all = this.histAll;
+        const by = (c) => all.filter((r) => r.matchText.indexOf(c) === 0).length;
+        const red = by('Red'), yel = by('Yellow');
+        return { text: all.length + ' to Review', cls: 'cq-pill soft warn', count: [red ? red + ' red' : '', yel ? yel + ' yellow' : ''].filter(Boolean).join(' · ') };
+    }
+    get othCount() { const n = this.otherCount; return n + (n === 1 ? ' weaker match' : ' weaker matches'); }
+    get planTag() {
+        const n = this.plans.length;
+        const unsaved = this.plans.filter((p) => !p.id).length;
+        return { text: !n ? 'None Yet' : unsaved ? 'Not Saved' : 'Saved', cls: 'cq-pill soft ' + (!n || unsaved ? 'warn' : 'pos'), count: n + (n === 1 ? ' correction' : ' corrections') };
+    }
+    get conTag() {
+        const ok = !!this.conclusion && !!(this.summary || '').trim();
+        return { text: ok ? 'Ready' : 'Not Concluded', cls: 'cq-pill soft ' + (ok ? 'ready' : 'warn') };
+    }
 
     // ---- step 3: Check History
     hist;                  // CqInvestigationHistory.View

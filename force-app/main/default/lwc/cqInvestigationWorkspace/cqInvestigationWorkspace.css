@@ -148,3 +148,21 @@ c-cq-open-dispositions.opendisp { display: block; margin-bottom: 16px; }
 :host(.ro) input, :host(.ro) textarea, :host(.ro) select, :host(.ro) lightning-record-picker { pointer-events: none; }
 :host(.ro) .conbtn { pointer-events: none; }
 :host(.ro) .ropick select { pointer-events: auto; }
+
+/* Board 32 (Lou, 1 Dec): each part of a step in a grey card (cqStyles .cq-sec) with a tag and count; charts, tables and rows stay
+   white inside; + Add as Hypothesis and + Add a Change are plain links; the CAPA question is a white strip with an amber edge */
+.cq-sec .wc-side { margin: 0; }
+.cq-sec .card { background: var(--cq-bg); margin-bottom: 0; }
+.cq-sec-head .wc-lb { margin-left: auto; }
+.secfoot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-top: 12px; }
+.cq-sec .addchange { margin: 12px 0 0; }
+.hyplist, .dislist { display: flex; flex-direction: column; gap: 6px; }
+.dislist { flex-direction: row; flex-wrap: wrap; gap: 8px 16px; }
+.cq-sec .hyprow { background: var(--cq-bg); }
+.cq-sec .cq-note { margin-top: 8px; }
+.cq-sec-head .smalllink { font-size: var(--cq-fs-meta); }
+.addhyp { white-space: nowrap; text-align: left; }
+.plainbtn { cursor: pointer; }
+.capaedge { display: flex; flex-direction: column; gap: var(--cq-s2); padding: 12px 14px; border: 1px solid var(--cq-line); border-left: 4px solid var(--cq-warn-solid); border-radius: var(--cq-r-card); background: var(--cq-bg); }
+.capaedge .capatitle { color: var(--cq-ink); }
+.cq-sec .cq-field.concl { margin-top: 0; }
