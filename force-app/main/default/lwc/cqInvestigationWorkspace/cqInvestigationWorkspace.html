@@ -4,7 +4,8 @@
         <c-cq-ws-shell record-id={v.investigationId} icon="standard:search" object-label="Investigation" record-name={v.investigationName}
             fields={headerFields} show-edit={canEdit} agent-name="CQAI_Quality" placeholder="Ask about this investigation…" ask-step={askStep} ask-suggestions={askSuggestions} pin-label={pinLabel}
             steps={railSteps} progress={progress} error={error}
-            show-foot={notDone} blocker={blocker} back-disabled={cantBack} next-disabled={cantNext} next-outline={cantNext}
+            show-foot={notDone} blocker={blocker} back-disabled={cantBack} next-disabled={cantNext} next-outline={cantNext} next-label={nextLabel}
+            header-link={glanceLink} onheaderlink={handleGlance}
             onstep={handleStep} onback={handleBack} onnext={handleNext} onedit={handleEdit} onopen={handleShellOpen} onaskcqpin={handleAskPin}>
                     <!-- someone other than the investigator: read only (Lou, 29 Nov; mockup "NC Assignments Mockups", board 8) -->
                     <template if:true={readOnly}>
@@ -29,44 +30,58 @@
                         <template if:true={roNote}><div class="cq-msg pos">{roNote}</div></template>
                         <template if:true={roError}><div class="cq-msg crit">{roError}</div></template>
                     </template>
-                    <!-- 1 Investigation at a Glance -->
-                    <template if:true={showGlance}>
-                        <div class="cq-cols wide">
-                            <div class="cq-pcard">
-                                <div class="cq-card-title">The Problem</div>
-                                <p class="cq-prob">{problemText}</p>
-                                <div class="cq-tiles">
-                                    <div class="cq-tile"><div class="cq-tile-k">Risk</div><div class={riskCls}>{riskText}</div></div>
-                                    <div class="cq-tile"><div class="cq-tile-k">Units Affected</div><div class="cq-tile-v">{unitsText}</div></div>
-                                    <div class="cq-tile"><div class="cq-tile-k">Disposition</div><div class="cq-tile-v">{dispTile}</div></div>
-                                    <div class="cq-tile"><div class="cq-tile-k">Approval</div><div class="cq-tile-v">{approvalText}</div></div>
+                    <!-- Investigation at a Glance: not a step (Lou, 1 Dec, board 31). The header link opens it read-only in a pop-up, as on Triage;
+                         The Problem and What We Already Know are grey cards with tags and counts, Where This Stands stays purple. -->
+                    <template if:true={glanceOpen}>
+                        <div class="cq-modal-back" onkeydown={handleGlanceKey}>
+                            <section class="cq-modal glancebox" role="dialog" aria-modal="true" aria-labelledby="glance-head">
+                                <header class="cq-modal-head">
+                                    <h2 id="glance-head" class="cq-modal-title">Investigation at a Glance</h2>
+                                    <button class="cq-modal-x" aria-label="Close" onclick={handleGlanceClose}>&times;</button>
+                                </header>
+                                <div class="cq-modal-body glancebody">
+                                    <div class="cq-cols wide">
+                                        <section class="cq-sec first">
+                                            <div class="cq-sec-head"><h3 class="cq-step-title nom">The Problem</h3><template if:true={v.defective}><span class="cq-sec-count">{unitsText} affected</span></template></div>
+                                            <p class="cq-prob">{problemText}</p>
+                                            <div class="cq-tiles">
+                                                <div class="cq-tile"><div class="cq-tile-k">Risk</div><div class={riskCls}>{riskText}</div></div>
+                                                <div class="cq-tile"><div class="cq-tile-k">Units Affected</div><div class="cq-tile-v">{unitsText}</div></div>
+                                                <div class="cq-tile"><div class="cq-tile-k">Disposition</div><div class="cq-tile-v">{dispTile}</div></div>
+                                                <div class="cq-tile"><div class="cq-tile-k">Approval</div><div class="cq-tile-v">{approvalText}</div></div>
+                                            </div>
+                                        </section>
+                                        <div class="cq-ai-card">
+                                            <div class="cq-ai-head"><lightning-icon icon-name="utility:summary" size="x-small" class="cq-ai-icon" alternative-text="Worded from the records"></lightning-icon> Where This Stands</div>
+                                            <div class="cq-ai-says">{standsText}</div>
+                                            <template if:true={recurGlance}><div class="cq-ai-says redtext">{recurGlance}</div></template>
+                                            <template if:true={gapsText}><div class="cq-ai-says"><strong>Gaps:</strong> {gapsText}</div></template>
+                                            <div class="cq-ai-says"><strong>Next:</strong> {nextText}</div>
+                                        </div>
+                                    </div>
+                                    <section class="cq-sec">
+                                        <div class="cq-sec-head"><h3 class="cq-step-title nom">What We Already Know</h3><span class={knownTag.cls}>{knownTag.text}</span><span class="cq-sec-count">{knownTag.count}</span></div>
+                                        <div class="cq-tblwrap">
+                                            <table class="cq-tbl">
+                                                <thead><tr><template for:each={knownHeads} for:item="h"><th key={h.key} scope="col" class={h.thCls} aria-sort={h.aria}><template if:true={h.sortable}><button class="cq-sortbtn" data-t="known" data-key={h.key} onclick={handleSort} title={h.title}>{h.label}<span class={h.arrowCls} aria-hidden="true"></span></button></template><template if:true={h.plain}>{h.label}</template></th></template></tr></thead>
+                                                <tbody>
+                                                    <template for:each={knownRows} for:item="r">
+                                                        <tr key={r.key}>
+                                                            <td class="cq-strong">
+                                                                <template if:true={r.hasHref}><a class="cq-link" href={r.href} target="_blank">{r.source}</a></template>
+                                                                <template if:false={r.hasHref}>{r.source}</template>
+                                                            </td>
+                                                            <td>{r.says}</td>
+                                                            <td><span class={r.chipCls}>{r.chip}</span></td>
+                                                        </tr>
+                                                    </template>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </section>
                                 </div>
-                            </div>
-                            <div class="cq-ai-card">
-                                <div class="cq-ai-head"><lightning-icon icon-name="utility:summary" size="x-small" class="cq-ai-icon" alternative-text="Worded from the records"></lightning-icon> Where This Stands</div>
-                                <div class="cq-ai-says">{standsText}</div>
-                                <template if:true={recurGlance}><div class="cq-ai-says redtext">{recurGlance}</div></template>
-                                <template if:true={gapsText}><div class="cq-ai-says"><strong>Gaps:</strong> {gapsText}</div></template>
-                                <div class="cq-ai-says"><strong>Next:</strong> {nextText}</div>
-                            </div>
-                        </div>
-                        <div class="cq-card-title cq-mt16">What We Already Know</div>
-                        <div class="cq-tblwrap">
-                            <table class="cq-tbl">
-                                <thead><tr><template for:each={knownHeads} for:item="h"><th key={h.key} scope="col" class={h.thCls} aria-sort={h.aria}><template if:true={h.sortable}><button class="cq-sortbtn" data-t="known" data-key={h.key} onclick={handleSort} title={h.title}>{h.label}<span class={h.arrowCls} aria-hidden="true"></span></button></template><template if:true={h.plain}>{h.label}</template></th></template></tr></thead>
-                                <tbody>
-                                    <template for:each={knownRows} for:item="r">
-                                        <tr key={r.key}>
-                                            <td class="cq-strong">
-                                                <template if:true={r.hasHref}><a class="cq-link" href={r.href} target="_blank">{r.source}</a></template>
-                                                <template if:false={r.hasHref}>{r.source}</template>
-                                            </td>
-                                            <td>{r.says}</td>
-                                            <td><span class={r.chipCls}>{r.chip}</span></td>
-                                        </tr>
-                                    </template>
-                                </tbody>
-                            </table>
+                                <footer class="cq-modal-foot"><button class="cq-btn-outline glanceclose" onclick={handleGlanceClose}>Close</button></footer>
+                            </section>
                         </div>
                     </template>
 

@@ -166,3 +166,12 @@ c-cq-open-dispositions.opendisp { display: block; margin-bottom: 16px; }
 .capaedge { display: flex; flex-direction: column; gap: var(--cq-s2); padding: 12px 14px; border: 1px solid var(--cq-line); border-left: 4px solid var(--cq-warn-solid); border-radius: var(--cq-r-card); background: var(--cq-bg); }
 .capaedge .capatitle { color: var(--cq-ink); }
 .cq-sec .cq-field.concl { margin-top: 0; }
+
+/* Investigation at a Glance in a pop-up from the header link (Lou, 1 Dec, board 31) */
+.cq-modal.glancebox { width: min(980px, 100%); max-width: 980px; }
+.glancebox .glancebody { display: flex; flex-direction: column; gap: 14px; max-height: 70vh; overflow: auto; }
+.glancebox .cq-cols.wide { margin: 0; align-items: start; }
+.glancebox .cq-sec { margin: 0; }
+.cq-sec .cq-tile { background: var(--cq-bg); }
+.cq-sec .cq-prob { margin: 0; }
+:host(.ro) .glanceclose { display: inline-flex; }

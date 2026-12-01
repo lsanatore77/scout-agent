@@ -16,7 +16,9 @@ import changeInvestigator from '@salesforce/apex/CqInvestigationWorkspace.change
 import getInvestigators from '@salesforce/apex/CqTriageNext.investigators';
 import { sortRows, nextSort, heads } from 'c/cqSort';
 
-const STEPS = ['Investigation at a Glance', 'What Changed', 'Check History', 'Find the Cause', 'Actions', 'Conclusion'];
+// Investigation at a Glance is not a step (Lou, 1 Dec, board 31): a header link opens it read-only in a pop-up, as on Triage
+const GLANCE = 'Investigation at a Glance';
+const STEPS = ['What Changed', 'Check History', 'Find the Cause', 'Actions', 'Conclusion'];
 // Ask CQ.AI ready questions for each step (no commas: the popover splits on them)
 const ASK = {
     'Investigation at a Glance': 'What do we already know about this NC?,What is still open on this investigation?,Summarize this nonconformance',
@@ -53,8 +55,8 @@ const CORRECTION = 'Correction';
 const ESCALATE = 'compliancequest__SQX_Nonconformance__c.cqext__cqui_Escalatecapa';   // CQ's own Escalate CAPA action on the NC
 
 /**
- * CQ.AI Investigation workspace: the investigation's record header, then six steps in the page.
- * Built: Investigation at a Glance, What Changed (timeline of changes CQ holds, changes added by hand,
+ * CQ.AI Investigation workspace: the investigation's record header, then five steps in the page; Investigation at a Glance
+ * opens from the header link in a pop-up. Built: What Changed (timeline of changes CQ holds, changes added by hand,
  * Add as Hypothesis), Check History (past records ranked like the Product History Review, and the problem
  * that happened before after a fix), Find the Cause (c-cq-investigation-cause: hypotheses with evidence, Is / Is Not,
  * 5 Why and root causes), Actions and Conclusion with Complete Investigation.
@@ -85,7 +87,7 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
     connected = false;
     keySeq = 0;
 
-    connectedCallback() { this.connected = true; this.load(true); this.loadHistory(); }
+    connectedCallback() { this.connected = true; this.load(true); this.loadHistory(); this.loadChanges(); }
     disconnectedCallback() { this.connected = false; }
 
     async load(first) {
@@ -150,7 +152,16 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
     }
 
     // ---- Ask CQ.AI, told which step is open
-    get askStep() { return this.showDone ? 'Investigation Complete' : STEPS[this.step]; }
+    get askStep() { return this.glanceOpen ? GLANCE : this.showDone ? 'Investigation Complete' : STEPS[this.step]; }
+
+    // ---- Investigation at a Glance: the header link opens it read-only in a pop-up (board 31)
+    glanceOpen = false;
+    get glanceLink() { return GLANCE; }
+    handleGlance() { this.glanceOpen = true; }
+    handleGlanceClose() { this.glanceOpen = false; }
+    handleGlanceKey(event) { if (event.key === 'Escape') { this.glanceOpen = false; } }
+    /** Only the first step names its Next; the others use the arrows. */
+    get nextLabel() { return this.step === 0 ? 'Next: ' + STEPS[1] : 'Next'; }
     get askSuggestions() { return ASK[this.askStep]; }
 
     // ---- what is shown
@@ -182,25 +193,23 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
 
     get isDone() { return !!this.result || this.v.isComplete || this.v.inApproval || this.v.submitted; }
     get showDone() { return this.isDone; }
-    get showGlance() { return !this.isDone && this.step === 0; }
-    get showChanged() { return !this.isDone && this.step === 1; }
-    get showHistory() { return !this.isDone && this.step === 2; }
-    get showCause() { return !this.isDone && this.step === 3; }
-    get showActions() { return !this.isDone && this.step === 4; }
-    get showConclusion() { return !this.isDone && this.step === 5; }
+    get showChanged() { return !this.isDone && this.step === 0; }
+    get showHistory() { return !this.isDone && this.step === 1; }
+    get showCause() { return !this.isDone && this.step === 2; }
+    get showActions() { return !this.isDone && this.step === 3; }
+    get showConclusion() { return !this.isDone && this.step === 4; }
 
     get steps() {
         const done = this.isDone;
         const causes = (this.v.causes || []).length;
         const subs = [
-            done || this.step !== 0 ? 'Reviewed' : 'Start Here',
-            this.changedSub || (this.seen[1] || done ? 'Reviewed' : 'Not Reviewed'),
-            this.historySub || (this.seen[2] || done ? 'Reviewed' : 'Not Reviewed'),
+            this.changedSub || (this.seen[0] || done ? 'Reviewed' : 'Not Reviewed'),
+            this.historySub || (this.seen[1] || done ? 'Reviewed' : 'Not Reviewed'),
             this.causeSub(causes),
             this.plans.length ? this.plural(this.plans.length, 'Action', 'Actions') + (this.plansDirty ? ' · Not Saved' : '') : 'No Actions Yet',
             done ? (this.v.conclusion || this.conclusion || 'Submitted') + ' · ' + this.doneWord : this.conclusion || 'Not Concluded'
         ];
-        const stepDone = [done || this.step !== 0, done || !!this.seen[1], done || !!this.seen[2], done || causes > 0,
+        const stepDone = [done || !!this.seen[0], done || !!this.seen[1], done || causes > 0,
             done || (this.plans.length > 0 && !this.plansDirty), done];
         return STEPS.map((label, i) => ({
             i, n: i + 1, label, sub: subs[i], done: stepDone[i], notDone: !stepDone[i],
@@ -217,7 +226,7 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
     /** The rail as the shared frame draws it. */
     get railSteps() { return this.steps.map((s) => ({ label: s.label, sub: s.sub, done: s.done, active: s.cls.includes('active') })); }
     get notDone() { return !this.showDone; }
-    get progress() { return this.steps.filter((s) => s.done).length + ' of 6 steps complete'; }
+    get progress() { return this.steps.filter((s) => s.done).length + ' of ' + STEPS.length + ' steps complete'; }
     get doneWord() { return this.v.inApproval || (this.result && this.result.needsApproval) ? 'In Approval' : 'Complete'; }
 
     // ---- step 1: Investigation at a Glance
@@ -866,6 +875,12 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
             status: h.status, statusCls: h.status === 'Confirmed' ? 'cq-pill soft pos' : h.status === 'Ruled Out' ? 'cq-pill soft neu' : 'cq-pill soft warn', source: h.source }));
     }
     get hasHyps() { return this.hypRows.length > 0; }
+    /** The glance's What We Already Know tag: how many sources are still open. */
+    get knownTag() {
+        const all = this.knownList;
+        const open = all.filter((r) => r.chipCls.indexOf('warn') > -1).length;
+        return { text: open ? open + ' Open' : 'All Done', cls: 'cq-pill soft ' + (open ? 'warn' : 'pos'), count: all.length + (all.length === 1 ? ' source' : ' sources') };
+    }
     /** Board 32 (Lou, 1 Dec): the tags and counts beside each card's title. */
     get hypTag() {
         const t = this.hypRows.length;
@@ -1094,12 +1109,12 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
     get nextCls() { return this.cantNext ? 'cq-btn-outline' : 'cq-btn-primary'; }
 
     go(i) {
-        if (i === 1 && !this.wc && !this.wcLoading) { this.loadChanges(); }
+        if (i === 0 && !this.wc && !this.wcLoading) { this.loadChanges(); }
         this.step = i;
         this.seen = { ...this.seen, [i]: true };
         this.error = undefined;
         this.notice = undefined;
-        if (i === 5) { this.sumFill = true; } // the value binding alone can leave the box empty when the step opens
+        if (i === 4) { this.sumFill = true; } // the value binding alone can leave the box empty when the step opens
     }
     handleStep(event) { if (!this.isDone) { this.go(Number(event.detail)); } }
     handleBack() { if (this.step > 0) { this.go(this.step - 1); } }
