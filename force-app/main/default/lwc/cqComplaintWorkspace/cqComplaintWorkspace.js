@@ -139,7 +139,7 @@ export default class CqComplaintWorkspace extends LightningElement {
         if (d.fromCq) { tags.push({ k: 'cq', text: '✦ CQ.AI', cls: 'src ai' }); }
         if (d.sameLot) { tags.push({ k: 'lot', text: 'Same lot', cls: 'src' }); }
         if (d.samePart && !d.sameLot) { tags.push({ k: 'part', text: 'Same part', cls: 'src' }); }
-        return { ...d, href: this.href(d.id), tags, on: d.id === this.dupOf, cls: 'drow' + (d.id === this.dupOf ? ' on' : ''), checked: String(d.id === this.dupOf) };
+        return { ...d, href: this.href(d.id), tags, on: d.id === this.dupOf, rowCls: 'relrow' + (d.id === this.dupOf && this.isDuplicate ? ' picked' : ''), checked: String(d.id === this.dupOf) };
     }
     get dupRows() { return (this.v.dups || []).map((d) => this.dupRow(d)); }
     get pickRows() {
@@ -159,10 +159,16 @@ export default class CqComplaintWorkspace extends LightningElement {
         const t = this.dupTerm;
         searchComplaints({ recordId: this.recordId, term: t }).then((r) => { if (t === this.dupTerm) { this.dupFound = r; } }).catch(() => { this.dupFound = []; });
     }
-    handleDupPick(event) { if (!this.readOnly) { this.dupOf = event.currentTarget.dataset.id; this.notice = undefined; } }
+    handleDupPick(event) { if (!this.readOnly && this.isDuplicate) { this.dupOf = event.currentTarget.dataset.id; this.notice = undefined; } }
     get needsType() { return this.resolution === 'Complaint'; }
     get isDuplicate() { return this.resolution === 'Duplicate'; }
     get dupNote() { return this.dupChosen ? 'When you save, this complaint is linked to ' + this.dupChosen + ' as its original.' : 'Pick the original complaint above.'; }
+    get decisionText() {
+        if (!this.resolution) { return 'Choose what this record is.'; }
+        if (this.resolution === 'Complaint') { return 'A complaint' + (this.ctype ? ', ' + this.ctype.toLowerCase() : '') + '.'; }
+        if (this.isDuplicate) { return this.dupChosen ? 'A duplicate of ' + this.dupChosen + '. Saving links it to that complaint.' : 'A duplicate. Pick the original complaint above.'; }
+        return 'Saved as ' + (this.resolution === 'Inquiry' ? 'an inquiry' : 'feedback') + ', not a complaint.';
+    }
     get isNotComplaint() { return this.resolution === 'Inquiry' || this.resolution === 'Feedback'; }
     get resTag() { return this.decided ? { text: 'Decided', cls: 'cq-pill soft pos' } : { text: 'Not Decided', cls: 'cq-pill soft warn' }; }
     get dirty() { return this.resolution !== this.v.resolution || (this.needsType && this.ctype !== this.v.complaintType) || (this.isDuplicate && this.dupOf !== this.v.parentId); }
