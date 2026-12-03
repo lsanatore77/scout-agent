@@ -590,7 +590,11 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
     dn(iso) { const p = iso.split('-'); return Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2])) / 86400000; }
     md(iso) { if (!iso) { return '—'; } const p = iso.split('-'); return MONTHS[Number(p[1]) - 1] + ' ' + Number(p[2]); }
     get startText() { return this.wc ? this.md(this.wc.startDate) : ''; }
-    get startFromText() { return this.wc ? (this.wc.startFrom === 'Occurrence Date' ? "the NC's Occurrence Date" : this.wc.startFrom === 'Aware Date' ? "the NC's Aware Date" : 'the day the NC was created') : ''; }
+    get startFromText() {
+        if (!this.wc) { return ''; }
+        const what = !this.v.ncId && this.v.complaintId ? 'complaint' : 'NC';
+        return this.wc.startFrom === 'Occurrence Date' ? 'the ' + what + "'s Occurrence Date" : this.wc.startFrom === 'Aware Date' ? 'the ' + what + "'s Aware Date" : 'the day the ' + what + ' was created';
+    }
     get changedSub() {
         if (!this.wc) { return null; }
         const could = this.wc.items.filter((i) => i.rating === 'Could Explain It').length;
