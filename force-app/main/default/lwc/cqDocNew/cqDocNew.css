@@ -1,0 +1,11 @@
+@import 'c/cqStyles';
+
+:host { display: block; color: var(--cq-ink); font-size: var(--cq-fs-meta); }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+.stack { display: flex; flex-direction: column; gap: var(--cq-row-gap); min-width: 0; }
+.cq-field textarea.big { min-height: 140px; }
+.bar { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 16px; }
+.sentrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.numrow { display: flex; gap: 8px; align-items: center; }
+.numrow input { flex: 1; min-width: 0; }
+@media (max-width: 760px) { .cols { grid-template-columns: minmax(0, 1fr); } }

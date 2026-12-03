@@ -1,0 +1,92 @@
+<template>
+    <template if:true={loadError}><div class="cq-msg crit">{loadError}</div></template>
+    <template if:true={ready}>
+        <div class="cq-box">
+            <header class="cq-hl">
+                <div class="cq-hl-top">
+                    <div class="cq-hl-who">
+                        <span class="cq-hl-icon"><lightning-icon icon-name="standard:document" size="medium" alternative-text="Controlled Document"></lightning-icon></span>
+                        <div class="cq-hl-name">
+                            <span class="cq-hl-obj">Controlled Document &middot; New</span>
+                            <span class="cq-hl-title">New Document</span>
+                        </div>
+                    </div>
+                </div>
+            </header>
+            <div class="cq-ws-main">
+                <template if:true={isForm}>
+                    <p class="cq-step-intro">A new document starts as a Draft at revision 001. Nothing is released or sent for approval from here.</p>
+                    <div class="cols">
+                        <div class="stack">
+                            <label class="cq-field"><span class="cq-label">Title<span class="cq-req">*</span></span>
+                                <input type="text" maxlength="255" data-f="title" value={title} oninput={handleField} placeholder="What the document is called">
+                            </label>
+                            <label class="cq-field"><span class="cq-label">Category</span>
+                                <select data-f="category" onchange={handleCategory}>
+                                    <option value="">Choose a category</option>
+                                    <template for:each={categories} for:item="c"><option key={c.value} value={c.value} selected={c.selected}>{c.label}</option></template>
+                                </select>
+                            </label>
+                            <div class="cq-field"><span class="cq-label">Document Number<span class="cq-req">*</span></span>
+                                <div class="numrow">
+                                    <input type="text" maxlength="80" data-f="number" value={number} oninput={handleField} aria-label="Document Number">
+                                    <button class="cq-btn-outline" onclick={handleSuggest}>Suggest</button>
+                                </div>
+                                <span class="cq-hint">Suggested from the category (for example POL-000002). CQ adds the revision, so this one is saved as {numberPreview}.</span>
+                            </div>
+                        </div>
+                        <div class="stack">
+                            <label class="cq-field"><span class="cq-label">What Is This Document For?</span>
+                                <textarea class="big" rows="5" data-f="description" value={description} oninput={handleField} placeholder="A sentence or two, so a reader knows when to use it."></textarea>
+                            </label>
+                            <label class="cq-field"><span class="cq-label">Review Every (days)</span>
+                                <input type="number" min="1" data-f="interval" value={interval} oninput={handleField}>
+                                <span class="cq-hint">CQ uses 365 days when this is left alone.</span>
+                            </label>
+                            <label class="cq-field"><span class="cq-label">Who Approves It</span>
+                                <select data-f="matrix" onchange={handleField}>
+                                    <option value="">Choose later</option>
+                                    <template for:each={matrices} for:item="m"><option key={m.value} value={m.value}>{m.label}</option></template>
+                                </select>
+                                <span class="cq-hint">An approval matrix. It can be set or changed on the draft before it is sent for approval.</span>
+                            </label>
+                        </div>
+                    </div>
+                    <template if:true={error}><div class="cq-msg crit cq-mt16">{error}</div></template>
+                    <div class="bar">
+                        <button class="cq-btn-primary" disabled={busy} onclick={handleCreate}>{createLabel}</button>
+                    </div>
+                </template>
+
+                <template if:true={isFile}>
+                    <div class="sentrow">
+                        <span class="cq-okdot">&#10003;</span>
+                        <div class="cq-grow">
+                            <div class="cq-step-title nom">{made.name} created as a Draft</div>
+                            <div class="cq-note">Now add the document's file. It is attached to the draft, not released.</div>
+                        </div>
+                    </div>
+                    <div class="cq-mt16">
+                        <lightning-file-upload label="Document file" name="docfile" record-id={made.id} onuploadfinished={handleUploaded}></lightning-file-upload>
+                    </div>
+                    <template if:true={error}><div class="cq-msg crit cq-mt16">{error}</div></template>
+                    <div class="bar">
+                        <button class="cq-btn-outline" onclick={handleSkip}>Add the File Later</button>
+                    </div>
+                </template>
+
+                <template if:true={isDone}>
+                    <div class="sentrow">
+                        <span class="cq-okdot">&#10003;</span>
+                        <div class="cq-grow">
+                            <div class="cq-step-title nom">{made.name} is ready</div>
+                            <div class="cq-note">{doneNote}</div>
+                        </div>
+                        <button class="cq-btn-outline" onclick={handleAnother}>New Another</button>
+                        <button class="cq-btn-primary" onclick={handleOpen}>Open {made.name}</button>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </template>
+</template>
