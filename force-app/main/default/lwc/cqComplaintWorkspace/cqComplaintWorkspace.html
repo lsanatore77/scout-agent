@@ -49,18 +49,6 @@
                     <template if:true={isNotComplaint}><p class="cq-note">Saved as not a complaint. Closing it from here comes next.</p></template>
                 </section>
 
-                <template if:true={needsType}>
-                    <section class="cq-sec">
-                        <div class="cq-sec-head"><h3 class="cq-step-title nom">What Kind of Problem?</h3><span class="cq-sec-count">CQ's complaint type</span></div>
-                        <div class="radios" role="radiogroup" aria-label="What kind of problem">
-                            <template for:each={typeOpts} for:item="o">
-                                <button key={o.value} class={o.cls} data-v={o.value} onclick={handleType} role="radio" aria-checked={o.checked}>
-                                    <span class="rdot" aria-hidden="true"></span><span class="rt"><template if:true={o.ai}><span class="rstar">&#10022;</span></template>{o.value}</span><span class="rd">{o.desc}</span>
-                                </button>
-                            </template>
-                        </div>
-                    </section>
-                </template>
                 <section class="cq-sec">
                     <div class="cq-sec-head"><h3 class="cq-step-title nom">Possible Duplicates</h3><template if:true={hasDups}><span class="cq-sec-count">{dupCount}</span></template></div>
                     <p class="cq-note">Complaints that look like this one, found by CQ's similar-records search and by our own search of part, lot and wording. <template if:false={isDuplicate}>Choose Duplicate above to pick the original.</template><template if:true={isDuplicate}>Pick the complaint this one duplicates.</template></p>
@@ -76,6 +64,18 @@
                     <template if:true={noPick}><p class="cq-note">No similar complaints found.</p></template>
                 </section>
 
+                <template if:true={needsType}>
+                    <section class="cq-sec">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">What Kind of Problem?</h3><span class="cq-sec-count">CQ's complaint type</span></div>
+                        <div class="radios" role="radiogroup" aria-label="What kind of problem">
+                            <template for:each={typeOpts} for:item="o">
+                                <button key={o.value} class={o.cls} data-v={o.value} onclick={handleType} role="radio" aria-checked={o.checked}>
+                                    <span class="rdot" aria-hidden="true"></span><span class="rt"><template if:true={o.ai}><span class="rstar">&#10022;</span></template>{o.value}</span><span class="rd">{o.desc}</span>
+                                </button>
+                            </template>
+                        </div>
+                    </section>
+                </template>
                 <section class="cq-sec">
                     <div class="cq-sec-head"><h3 class="cq-step-title nom">Your Decision</h3><span class={resTag.cls}>{resTag.text}</span></div>
                     <p class="story">{decisionText}</p>
