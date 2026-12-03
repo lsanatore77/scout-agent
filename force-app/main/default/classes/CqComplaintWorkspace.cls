@@ -239,7 +239,7 @@ public with sharing class CqComplaintWorkspace {
         }
         if (v.related != null && !v.related.isEmpty()) {
             Related r = v.related[0];
-            v.standsOut = 'Lot ' + v.lot + ' already has ' + (r.kind == 'Complaint' ? 'another complaint' : 'a nonconformance') + ' open: '
+            v.standsOut = 'On ' + v.name + ': lot ' + v.lot + ' also has ' + (r.kind == 'Complaint' ? 'another complaint' : 'an open quality record') + ', '
                 + r.name + (String.isBlank(r.title) ? '' : ' (' + r.title + ')') + '.';
         }
         // the investigation: CQ's Investigation task on the complaint names it; else the complaint's Primary Investigation;
@@ -326,7 +326,7 @@ public with sharing class CqComplaintWorkspace {
                 SELECT Id, Name, compliancequest__NC_Title__c, compliancequest__Status__c FROM compliancequest__SQX_Nonconformance__c
                 WHERE compliancequest__Lot_Number__c = :lot AND compliancequest__Status__c NOT IN ('Closed', 'Void')
                 ORDER BY CreatedDate DESC LIMIT 5]) {
-            Related r = new Related(); r.id = n.Id; r.name = n.Name; r.kind = 'Nonconformance';
+            Related r = new Related(); r.id = n.Id; r.name = n.Name; r.kind = 'Quality record';
             r.title = n.compliancequest__NC_Title__c; r.status = n.compliancequest__Status__c; out.add(r);
         }
         for (compliancequest__SQX_Complaint__c c : [
