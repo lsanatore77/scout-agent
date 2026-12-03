@@ -12,7 +12,8 @@ public with sharing class CqEsigBridge implements CqEsigGateway {
         'Field_Action__c' => 'CqFaSignable',
         'compliancequest__SQX_Nonconformance__c' => 'CqNcSignable',
         'compliancequest__SQX_Action__c' => 'CqActionSignable',
-        'compliancequest__SQX_Containment__c' => 'CqContainmentSignable'
+        'compliancequest__SQX_Containment__c' => 'CqContainmentSignable',
+        'compliancequest__SQX_Complaint__c' => 'CqComplaintSignable'
     };
     public static CqSignable signable(Id recordId) {
         String n = recordId == null ? null : SIGNABLE.get(String.valueOf(recordId.getSObjectType()));

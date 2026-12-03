@@ -131,6 +131,10 @@
                         <p class="cq-note">The review's own page has Relevant Records, the Checklist, the PHR Summary and Reports. A Back link there returns here.</p>
                         <button class="cq-btn-primary" onclick={handleOpenPhr}>Open the Product History Review</button>
                     </section>
+                    <section class="cq-sec">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Complete the Review</h3></div>
+                        <c-cq-phr-complete complaint-id={recordId} ondone={load}></c-cq-phr-complete>
+                    </section>
                 </template>
                 <template if:true={noPhr}>
                     <div class="cq-infobox">There is no Product History Review yet. CQ creates it when triage is completed on this complaint.</div>

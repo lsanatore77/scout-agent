@@ -1,0 +1,11 @@
+<template>
+    <template if:true={error}><div class="cq-msg crit" role="alert">{error}</div></template>
+    <template if:true={show}>
+        <template if:true={blocked}><div class="cq-msg warn">{blockText}</div></template>
+        <c-cq-sign-seat record-id={complaintId} policy-key={policyKey} actions={actions}
+            seat="Completed By" person="You" sub={forText} status="Your Signature" tone="you" mine short-meaning
+            meaning="completing the Product History Review of this complaint" comment-hint="Optional"
+            submit={submit} disabled={blocked}>
+        </c-cq-sign-seat>
+    </template>
+</template>
