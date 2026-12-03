@@ -38,20 +38,8 @@
                 </div>
 
                 <section class="cq-sec">
-                    <div class="cq-sec-head"><h3 class="cq-step-title nom">What Is This Record?</h3><span class={resTag.cls}>{resTag.text}</span></div>
-                    <div class="radios" role="radiogroup" aria-label="What is this record">
-                        <template for:each={resOpts} for:item="o">
-                            <button key={o.value} class={o.cls} data-v={o.value} onclick={handleRes} role="radio" aria-checked={o.checked}>
-                                <span class="rdot" aria-hidden="true"></span><span class="rt"><template if:true={o.ai}><span class="rstar">&#10022;</span></template>{o.value}</span><span class="rd">{o.desc}</span>
-                            </button>
-                        </template>
-                    </div>
-                    <template if:true={isNotComplaint}><p class="cq-note">Saved as not a complaint. Closing it from here comes next.</p></template>
-                </section>
-
-                <section class="cq-sec">
                     <div class="cq-sec-head"><h3 class="cq-step-title nom">Possible Duplicates</h3><template if:true={hasDups}><span class="cq-sec-count">{dupCount}</span></template></div>
-                    <p class="cq-note">Complaints that look like this one, found by CQ's similar-records search and by our own search of part, lot and wording. <template if:false={isDuplicate}>Choose Duplicate above to pick the original.</template><template if:true={isDuplicate}>Pick the complaint this one duplicates.</template></p>
+                    <p class="cq-note">Complaints that look like this one, found by CQ's similar-records search and by our own search of part, lot and wording. <template if:false={isDuplicate}>Choose Duplicate below to pick the original.</template><template if:true={isDuplicate}>Pick the complaint this one duplicates.</template></p>
                     <input class="pickin" type="search" placeholder="Search for another complaint by number, lot or wording" value={dupTerm} oninput={handleDupTerm}/>
                     <template for:each={pickRows} for:item="d">
                         <div key={d.id} class={d.rowCls}>
@@ -76,6 +64,19 @@
                         </div>
                     </section>
                 </template>
+                <section class="cq-sec">
+                    <div class="cq-sec-head"><h3 class="cq-step-title nom">What Is This Record?</h3><span class={resTag.cls}>{resTag.text}</span></div>
+                    <div class="radios" role="radiogroup" aria-label="What is this record">
+                        <template for:each={resOpts} for:item="o">
+                            <button key={o.value} class={o.cls} data-v={o.value} onclick={handleRes} role="radio" aria-checked={o.checked}>
+                                <span class="rdot" aria-hidden="true"></span><span class="rt"><template if:true={o.ai}><span class="rstar">&#10022;</span></template>{o.value}</span><span class="rd">{o.desc}</span>
+                            </button>
+                        </template>
+                    </div>
+                    <template if:true={isNotComplaint}><p class="cq-note">Saved as not a complaint. Closing it from here comes next.</p></template>
+                </section>
+
+
                 <section class="cq-sec">
                     <div class="cq-sec-head"><h3 class="cq-step-title nom">Your Decision</h3><span class={resTag.cls}>{resTag.text}</span></div>
                     <p class="story">{decisionText}</p>
