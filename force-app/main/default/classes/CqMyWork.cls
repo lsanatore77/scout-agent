@@ -26,6 +26,7 @@ public with sharing class CqMyWork {
         @AuraEnabled public Date due; @AuraEnabled public Integer dueDays;   // negative = overdue
         @AuraEnabled public String status;
         @AuraEnabled public String part; @AuraEnabled public String ncOwner;   // the Inbox's Assigned to You table (board 9)
+        @AuraEnabled public Boolean complaint = false;   // an investigation on a complaint: ncId, ncName, ncTitle and ncOwner are the complaint's (Lou, 3 Dec)
     }
     public class Counts {
         @AuraEnabled public Integer dispositions = 0; @AuraEnabled public Integer corrections = 0;
@@ -132,6 +133,25 @@ public with sharing class CqMyWork {
             if (mine(i.compliancequest__SQX_Nonconformance__r, me)) { continue; }
             out.add(item(i.Id, i.Name, 'Investigation', null, i.compliancequest__SQX_Nonconformance__c, i.compliancequest__SQX_Nonconformance__r,
                 i.compliancequest__SQX_Nonconformance__r?.compliancequest__Due_Date_Investigation__c, i.compliancequest__Status__c));
+        }
+        // investigations on complaints named to the person (not the ones on a complaint they own: My Records lists those)
+        for (compliancequest__SQX_Investigation__c i : (List<compliancequest__SQX_Investigation__c>) CqRead.rows([
+                SELECT Id, Name, compliancequest__Status__c, compliancequest__SQX_Complaint__c, compliancequest__SQX_Complaint__r.Name,
+                       compliancequest__SQX_Complaint__r.compliancequest__Complaint_Title__c, compliancequest__SQX_Complaint__r.OwnerId,
+                       compliancequest__SQX_Complaint__r.Owner.Name,
+                       compliancequest__SQX_Complaint__r.compliancequest__SQX_Part__r.Name,
+                       compliancequest__SQX_Complaint__r.compliancequest__SQX_Part__r.compliancequest__Part_Number__c
+                FROM compliancequest__SQX_Investigation__c WHERE OwnerId = :me AND compliancequest__SQX_Complaint__c != null
+                AND compliancequest__Status__c NOT IN :ITEM_DONE
+                WITH SYSTEM_MODE ORDER BY CreatedDate LIMIT 200], List<compliancequest__SQX_Investigation__c>.class)) {
+            compliancequest__SQX_Complaint__c c = i.compliancequest__SQX_Complaint__r;
+            if (c != null && c.OwnerId == me) { continue; }
+            Item it = new Item();
+            it.id = i.Id; it.name = i.Name; it.kind = 'Investigation'; it.complaint = true; it.ncId = i.compliancequest__SQX_Complaint__c;
+            it.ncName = c?.Name; it.ncTitle = c?.compliancequest__Complaint_Title__c; it.ncOwner = c?.Owner?.Name; it.status = i.compliancequest__Status__c;
+            String pn = c?.compliancequest__SQX_Part__r?.compliancequest__Part_Number__c;
+            it.part = String.isNotBlank(pn) ? pn : c?.compliancequest__SQX_Part__r?.Name;
+            out.add(it);
         }
         List<ItemSort> s = new List<ItemSort>();
         for (Item x : out) { s.add(new ItemSort(x)); }

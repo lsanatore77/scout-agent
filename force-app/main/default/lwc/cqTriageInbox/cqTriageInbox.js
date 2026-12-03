@@ -185,7 +185,7 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
                 flagList: (r.flags || []).map((f, i) => ({ key: r.id + '-' + i, text: f })),
                 stepLabel: (r.primary || 'Open').replace(/^Continue /, ''),
                 btnCls: (r.primary === 'Continue Triage' ? 'cq-btn-primary' : 'cq-btn-outline') + ' cq-btn-sm next',
-                ticked, rowCls: ticked ? 'ticked' : '', tickLabel: 'Tick ' + r.name
+                ticked, rowCls: ticked ? 'ticked' : '', tickLabel: 'Tick ' + r.name, canTick: !r.complaint
             });
         });
         return groups;
@@ -199,7 +199,7 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
             const due = i.due ? (late ? 'Overdue ' + -i.dueDays + (i.dueDays === -1 ? ' day' : ' days') : i.dueDays === 0 ? 'Due today' : 'Due ' + this.dateText(i.due)) : 'No due date';
             const title = [i.title, i.ncTitle].filter((x) => x).join(' · ');
             return { ...i, url: '/' + i.id, ncUrl: '/' + i.ncId, titleText: title, dueText: due, dueCls: late || i.dueDays === 0 ? 'cq-marktext warn' : '',
-                partText: i.part || '–', ownerText: i.ncOwner || '–', openPart: PART_OF[i.kind] || null,
+                partText: i.part || '–', ownerText: i.ncOwner || '–', openPart: i.complaint ? null : PART_OF[i.kind] || null,
                 btnCls: (late || i.dueDays === 0 ? 'cq-btn-primary' : 'cq-btn-outline') + ' cq-btn-sm next' };
         });
     }
@@ -263,12 +263,12 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
         const mine = (this.data && this.data.mine) || [];
         return [...new Set(mine.filter((r) => this.ticked[r.id]).map((r) => r.id))];
     }
-    get allTicked() { const mine = (this.data && this.data.mine) || []; return mine.length > 0 && mine.every((r) => this.ticked[r.id]); }
+    get allTicked() { const mine = ((this.data && this.data.mine) || []).filter((r) => !r.complaint); return mine.length > 0 && mine.every((r) => this.ticked[r.id]); }
     handleTick(event) { this.ticked = { ...this.ticked, [event.target.dataset.id]: event.target.checked }; }
     handleTickAll(event) {
         const on = event.target.checked;
         const t = {};
-        if (on) { ((this.data && this.data.mine) || []).forEach((r) => { t[r.id] = true; }); }
+        if (on) { ((this.data && this.data.mine) || []).filter((r) => !r.complaint).forEach((r) => { t[r.id] = true; }); }
         this.ticked = t;
     }
     get cantReassignTicked() { return this.tickedIds.length === 0; }

@@ -11,7 +11,6 @@ import CqNcReportModal from 'c/cqNcReportModal';
 const INBOX = 'Triage_Inbox';
 const SUB_MAX = 42;   // the approval detail line: cut at a whole word, then the full text on hover
 const SOON = [
-    { key: 'complaints', name: 'Complaints', desc: 'Customer complaints, reportability and responses.', icon: 'standard:case' },
     { key: 'capa', name: 'CAPA', desc: 'Corrective and preventive actions and effectiveness checks.', icon: 'standard:record_update' },
     { key: 'audits', name: 'Audits', desc: 'Internal and supplier audits and their findings.', icon: 'standard:survey' },
     { key: 'docs', name: 'Controlled Documents', desc: 'Procedures, forms and specifications, with approvals.', icon: 'standard:document' },
@@ -81,6 +80,11 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
     get cardSub() { return !!(this.overdueText || this.reportedText); }
     get cardSubPre() { return ''; }
     get cardSubPost() { return this.overdueText && this.reportedText ? ' · ' + this.reportedText : this.overdueText ? '' : this.reportedText; }
+    // the Complaints card (Lou, 3 Dec): complaints you own and investigations on complaints named to you
+    get complaintsWaiting() { return (this.home && this.home.complaintsWaiting) || 0; }
+    get complaintsUndecided() { return (this.home && this.home.complaintsUndecided) || 0; }
+    get complaintsUndecidedText() { const n = this.complaintsUndecided; return n ? n + (n === 1 ? ' needs a decision' : ' need a decision') : ''; }
+    handleComplaints() { this.go((this.home && this.home.complaintsView) || 'mine'); }
     handleLine(event) { this.go(event.currentTarget.dataset.view); }
     /** Open Inbox: the first view with something in it (CqQmHome.defaultView). */
     handleNc() { this.go((this.home && this.home.defaultView) || 'mine'); }

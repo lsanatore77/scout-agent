@@ -65,7 +65,7 @@
                         <template if:true={hasWaiting}>
                             <div class="cq-tblwrap">
                                 <table class="cq-tbl compact">
-                                    <thead><tr><th scope="col" class="c-nc">NC</th><th scope="col">Title</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-type">Type</th><th scope="col" class="c-when">Waiting</th><th scope="col" class="c-flags">Flags</th><th scope="col" class="c-take"><span class="cq-sr">Actions</span></th></tr></thead>
+                                    <thead><tr><th scope="col" class="c-nc">Record</th><th scope="col">Title</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-type">Type</th><th scope="col" class="c-when">Waiting</th><th scope="col" class="c-flags">Flags</th><th scope="col" class="c-take"><span class="cq-sr">Actions</span></th></tr></thead>
                                     <tbody>
                                         <template for:each={waitingRows} for:item="r">
                                             <tr key={r.id}>
@@ -92,13 +92,13 @@
                         <template if:true={hasMine}>
                             <div class="cq-tblwrap">
                                 <table class="cq-tbl compact">
-                                    <thead><tr><th scope="col" class="c-tick"><input type="checkbox" class="tick" aria-label="Tick every record" checked={allTicked} onchange={handleTickAll}></th><th scope="col" class="c-nc">NC</th><th scope="col">Title</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-type">Type</th><th scope="col" class="c-when">Status</th><th scope="col" class="c-flags">Flags</th><th scope="col" class="c-step"><span class="cq-sr">Actions</span></th></tr></thead>
+                                    <thead><tr><th scope="col" class="c-tick"><input type="checkbox" class="tick" aria-label="Tick every record" checked={allTicked} onchange={handleTickAll}></th><th scope="col" class="c-nc">Record</th><th scope="col">Title</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-type">Type</th><th scope="col" class="c-when">Status</th><th scope="col" class="c-flags">Flags</th><th scope="col" class="c-step"><span class="cq-sr">Actions</span></th></tr></thead>
                                     <template for:each={mineGroups} for:item="g">
                                         <tbody key={g.key}>
                                             <tr class="grp"><td colspan="8">{g.label}</td></tr>
                                             <template for:each={g.rows} for:item="r">
                                                 <tr key={r.key} class={r.rowCls}>
-                                                    <td><input type="checkbox" class="tick" aria-label={r.tickLabel} data-id={r.id} checked={r.ticked} onchange={handleTick}></td>
+                                                    <td><template if:true={r.canTick}><input type="checkbox" class="tick" aria-label={r.tickLabel} data-id={r.id} checked={r.ticked} onchange={handleTick}></template></td>
                                                     <td><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a></td>
                                                     <td class="ttl" title={r.title}>{r.title}</td>
                                                     <td>{r.part}</td>
@@ -121,7 +121,7 @@
                         <template if:true={hasAssigned}>
                             <div class="cq-tblwrap">
                                 <table class="cq-tbl compact">
-                                    <thead><tr><th scope="col" class="c-nc">NC</th><th scope="col">Title</th><th scope="col" class="c-item">Item</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-due">Status</th><th scope="col" class="c-owner">Owner</th><th scope="col" class="c-step"><span class="cq-sr">Actions</span></th></tr></thead>
+                                    <thead><tr><th scope="col" class="c-nc">Record</th><th scope="col">Title</th><th scope="col" class="c-item">Item</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-due">Status</th><th scope="col" class="c-owner">Owner</th><th scope="col" class="c-step"><span class="cq-sr">Actions</span></th></tr></thead>
                                     <template for:each={assignedGroups} for:item="g">
                                         <tbody key={g.key}>
                                             <tr class="grp"><td colspan="7">{g.label}</td></tr>
@@ -149,7 +149,7 @@
                         <template if:true={hasToClose}>
                             <div class="cq-tblwrap">
                                 <table class="cq-tbl compact">
-                                    <thead><tr><th scope="col" class="c-nc">NC</th><th scope="col">Title</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-owner">Owner</th><th scope="col" class="c-type">Asked</th><th scope="col" class="c-close"><span class="cq-sr">Actions</span></th></tr></thead>
+                                    <thead><tr><th scope="col" class="c-nc">Record</th><th scope="col">Title</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-owner">Owner</th><th scope="col" class="c-type">Asked</th><th scope="col" class="c-close"><span class="cq-sr">Actions</span></th></tr></thead>
                                     <tbody>
                                         <template for:each={toCloseRows} for:item="t">
                                             <tr key={t.id}>
@@ -173,7 +173,7 @@
                         <template if:true={hasReported}>
                             <div class="cq-tblwrap">
                                 <table class="cq-tbl compact">
-                                    <thead><tr><th scope="col" class="c-nc">NC</th><th scope="col">Title</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-type">Reported</th><th scope="col" class="c-stage">Stage</th><th scope="col" class="c-owner">Owner</th></tr></thead>
+                                    <thead><tr><th scope="col" class="c-nc">Record</th><th scope="col">Title</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-type">Reported</th><th scope="col" class="c-stage">Stage</th><th scope="col" class="c-owner">Owner</th></tr></thead>
                                     <tbody>
                                         <template for:each={reportedRows} for:item="r">
                                             <tr key={r.id}>

@@ -49,6 +49,7 @@ public with sharing class CqTriageInbox {
         @AuraEnabled public String openPart;              // Disposition / Investigate: which side the NC page opens on (its c__part)
         @AuraEnabled public String closeState;            // Verification (Lou, 29 Nov): ready, sentBack, withCloser or send
         @AuraEnabled public String sentBackBy; @AuraEnabled public String sentBackReason;
+        @AuraEnabled public Boolean complaint = false;    // a complaint the person owns (Lou, 3 Dec): its own group in My Records, no reassign tick
     }
     public class Inbox {
         @AuraEnabled public Boolean triager = false;      // in a triage queue (or an admin) and can own NCs
@@ -144,6 +145,33 @@ public with sharing class CqTriageInbox {
         s.sort();
         out.clear();
         for (RowSort x : s) { out.add(x.r); }
+        out.addAll(complaintRows());
+        return out;
+    }
+
+    /** The open complaints the running user owns, oldest first: one group, Complaints, after the NCs (Lou, 3 Dec). */
+    public static List<Row> complaintRows() {
+        List<Row> out = new List<Row>();
+        for (compliancequest__SQX_Complaint__c c : [
+                SELECT Id, Name, compliancequest__Complaint_Title__c, compliancequest__Resolution__c, compliancequest__Complaint_Record_Type__c,
+                       compliancequest__SQX_Part__r.Name, compliancequest__SQX_Part__r.compliancequest__Part_Number__c, CreatedDate
+                FROM compliancequest__SQX_Complaint__c
+                WHERE OwnerId = :UserInfo.getUserId() AND compliancequest__Status__c NOT IN :MINE_DONE
+                ORDER BY CreatedDate ASC LIMIT 200]) {
+            Row r = new Row();
+            r.id = c.Id; r.name = c.Name; r.title = c.compliancequest__Complaint_Title__c; r.type = c.compliancequest__Complaint_Record_Type__c;
+            r.stage = 'Complaint'; r.stageLabel = 'Complaints'; r.complaint = true;
+            String pn = c.compliancequest__SQX_Part__r?.compliancequest__Part_Number__c;
+            r.part = String.isNotBlank(pn) ? pn : c.compliancequest__SQX_Part__r?.Name;
+            r.waitDays = c.CreatedDate == null ? 0 : c.CreatedDate.date().daysBetween(today());
+            r.waiting = r.waitDays <= 0 ? 'Today' : r.waitDays == 1 ? '1 day' : r.waitDays + ' days';
+            r.old = r.waitDays >= OLD_DAYS;
+            Boolean decided = String.isNotBlank(c.compliancequest__Resolution__c);
+            r.status = decided ? 'Decided: ' + c.compliancequest__Resolution__c : 'Needs a decision';
+            r.statusWarn = !decided && r.old;
+            r.primary = 'Continue Review';
+            out.add(r);
+        }
         return out;
     }
 

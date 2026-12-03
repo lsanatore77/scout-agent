@@ -42,6 +42,10 @@ public with sharing class CqQmHome {
         @AuraEnabled public Integer overdue = 0;
         @AuraEnabled public Integer reportedOpen = 0;
         @AuraEnabled public String defaultView;          // the Inbox view Open Inbox goes to
+        // the Complaints card (Lou, 3 Dec): complaints you own plus investigations on complaints named to you
+        @AuraEnabled public Integer complaintsWaiting = 0;
+        @AuraEnabled public Integer complaintsUndecided = 0;
+        @AuraEnabled public String complaintsView;       // the Inbox view the Complaints card opens
     }
 
     @AuraEnabled
@@ -51,7 +55,14 @@ public with sharing class CqQmHome {
         Boolean canOwn = CqTriageInbox.canOwn(UserInfo.getUserId());
         h.triager = !qs.isEmpty() && canOwn;
         List<CqTriageInbox.Row> waiting = h.triager ? CqTriageInbox.waitingRows(qs) : new List<CqTriageInbox.Row>();
-        List<CqTriageInbox.Row> mine = CqTriageInbox.mineRows();
+        List<CqTriageInbox.Row> mine = new List<CqTriageInbox.Row>();
+        Integer complaintsOwned = 0;
+        for (CqTriageInbox.Row r : CqTriageInbox.mineRows()) {
+            if (r.complaint) {
+                complaintsOwned++;
+                if (r.status == 'Needs a decision') { h.complaintsUndecided++; }
+            } else { mine.add(r); }
+        }
 
         Integer mineTriage = 0, minePast = 0, overdue = 0;
         for (CqTriageInbox.Row r : mine) {
@@ -79,7 +90,11 @@ public with sharing class CqQmHome {
             h.nc.add(l);
         }
         // card 5A: what is waiting on the person, and where Open Inbox goes
-        List<CqMyWork.Item> assigned = CqMyWork.assigned();
+        List<CqMyWork.Item> assigned = new List<CqMyWork.Item>();
+        Integer complaintWork = 0;
+        for (CqMyWork.Item i : CqMyWork.assigned()) { if (i.complaint) { complaintWork++; } else { assigned.add(i); } }
+        h.complaintsWaiting = complaintsOwned + complaintWork;
+        h.complaintsView = complaintsOwned > 0 ? 'mine' : 'assigned';
         CqMyWork.Counts ac = CqMyWork.count(assigned);
         List<CqMyWork.ToClose> toClose = CqMyWork.toClose();
         Set<Id> mineIds = new Set<Id>();

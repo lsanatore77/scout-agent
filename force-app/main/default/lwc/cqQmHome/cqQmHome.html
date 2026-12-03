@@ -30,6 +30,15 @@
                         <template if:true={cardSub}><span class="cq-sub cardsub">{cardSubPre}<span class={overdueCls}>{overdueText}</span>{cardSubPost}</span></template>
                         <button class="cq-btn-outline openbtn" onclick={handleNc}>Open Inbox</button>
                     </section>
+                    <section class="tile" aria-labelledby="t-co">
+                        <div class="thead">
+                            <lightning-icon icon-name="standard:case" size="small" alternative-text=""></lightning-icon>
+                            <button id="t-co" class="tname tlink" onclick={handleComplaints}>Complaints</button>
+                        </div>
+                        <div class="big"><span class="bignum">{complaintsWaiting}</span><span class="biglbl">waiting on you</span></div>
+                        <template if:true={complaintsUndecidedText}><span class="cq-sub cardsub"><span class="cq-marktext warn sn">{complaintsUndecidedText}</span></span></template>
+                        <button class="cq-btn-outline openbtn" onclick={handleComplaints}>Open Inbox</button>
+                    </section>
                     <template for:each={soon} for:item="p">
                         <section key={p.key} class="tile soon" aria-label={p.name}>
                             <div class="thead">
