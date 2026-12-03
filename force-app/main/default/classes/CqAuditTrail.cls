@@ -3,7 +3,7 @@
  * change, every CQ.AI Suggestion with its facts and records, every decision on a suggestion, and every signature;
  * and the signatures on their own, with the committee seats still waiting.
  *
- * Field Action Reviews and Field Actions; other workspaces add their record type here as they move to the workspace model.
+ * Field Action Reviews, Field Actions and Nonconformances (version 1: suggestions, decisions, CQ activity, signatures); other workspaces add their record type here as they move to the workspace model.
  * Every electronic signature (CqEsign) shows here, in the timeline and in the Signatures list (docs/esignature.md).
  * The person must be able to read the record; the entries themselves are read in system mode, as they are written.
  */
@@ -45,6 +45,7 @@ public with sharing class CqAuditTrail {
     @AuraEnabled
     public static Trail get(Id recordId) {
         if (recordId != null && recordId.getSObjectType() == Field_Action__c.SObjectType) { return fieldAction(recordId); }
+        if (recordId != null && recordId.getSObjectType() == compliancequest__SQX_Nonconformance__c.SObjectType) { return nonconformance(recordId); }
         if (recordId == null || recordId.getSObjectType() != Field_Action_Review__c.SObjectType) {
             throw new AuraHandledException('The audit trail is not available for this record yet.');
         }
@@ -128,6 +129,87 @@ public with sharing class CqAuditTrail {
         t.entries.sort();
         t.signLine = t.signatures.isEmpty() ? (fa.Status__c == 'Closed' ? 'Closed without a signature' : 'Waiting for the recall coordinator')
             : t.signatures.size() == 1 ? '1 signature' : t.signatures.size() + ' signatures';
+        return t;
+    }
+
+    /**
+     * A Nonconformance's trail (version 1): CQ.AI Suggestions and the decisions on them (NC_Audit__c), and everything CQ
+     * keeps in the NC's Record Activity: its activity, and its electronic signatures (also listed on their own).
+     */
+    private static Trail nonconformance(Id recordId) {
+        compliancequest__SQX_Nonconformance__c nc;
+        try {
+            nc = [SELECT Id, Name FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId WITH USER_MODE];
+        } catch (QueryException e) {
+            throw new AuraHandledException('You do not have access to this record.');
+        }
+        Trail t = new Trail();
+        t.name = nc.Name;
+        Reader rd = new Reader();
+        List<NC_Audit__c> rows = rd.ncRowsOf(String.valueOf(recordId));
+        Map<Id, NC_Audit__c> lastDecision = new Map<Id, NC_Audit__c>();
+        Map<Id, NC_Audit__c> byId = new Map<Id, NC_Audit__c>(rows);
+        Set<String> newerSuggestion = new Set<String>();
+        Set<Id> replaced = new Set<Id>();
+        for (NC_Audit__c e : rows) {
+            if (e.Suggestion__c != null && !lastDecision.containsKey(e.Suggestion__c)) { lastDecision.put(e.Suggestion__c, e); }
+            if (e.Action__c == CqNcAudit.SUGGESTED) {
+                if (newerSuggestion.contains(e.Suggestion_Key__c)) { replaced.add(e.Id); } else { newerSuggestion.add(e.Suggestion_Key__c); }
+            }
+        }
+        for (NC_Audit__c e : rows) {
+            Entry x = new Entry();
+            x.id = e.Id; x.at = e.CreatedDate; x.who = person(e.Changed_By__c);
+            if (e.Action__c == CqNcAudit.SUGGESTED) {
+                x.kind = 'suggestion'; x.cq = true; x.who = 'CQ';
+                x.title = 'Suggested ' + e.Suggestion_Key__c + ': ' + e.New_Value__c;
+                if (String.isNotBlank(e.Facts__c)) { x.facts = e.Facts__c.split('\n'); }
+                if (String.isNotBlank(e.Sources__c)) {
+                    try { x.sources = (List<Src>) JSON.deserialize(e.Sources__c, List<Src>.class); } catch (Exception ex) { x.sources = new List<Src>(); }
+                }
+                NC_Audit__c d = lastDecision.get(e.Id);
+                if (d != null) {
+                    x.result = d.Action__c == CqNcAudit.CHANGED ? 'Changed' : 'Accepted';
+                    x.changed = d.Action__c == CqNcAudit.CHANGED;
+                    x.resultBy = person(d.Changed_By__c);
+                } else {
+                    x.result = replaced.contains(e.Id) ? 'Replaced' : 'Not Answered Yet';
+                }
+            } else {
+                x.kind = 'decision';
+                x.changed = e.Action__c == CqNcAudit.CHANGED;
+                x.title = (x.changed ? 'Changed CQ.AI Suggestion: ' : 'Accepted CQ.AI Suggestion: ') + e.Suggestion_Key__c;
+                x.cqValue = e.Old_Value__c; x.personValue = e.New_Value__c;
+                x.detail = x.changed ? null : e.New_Value__c;
+                x.reason = e.Reason__c;
+                NC_Audit__c s = e.Suggestion__c == null ? null : byId.get(e.Suggestion__c);
+                if (s != null) { x.suggestionId = s.Id; x.suggestionAt = s.CreatedDate; }
+            }
+            t.entries.add(x);
+        }
+        for (compliancequest__SQX_NC_Record_Activity__c a : rd.ncActivityOf(recordId)) {
+            Boolean signed = a.compliancequest__Type_of_Activity__c == 'E-Signature' || String.isNotBlank(a.compliancequest__Purpose_Of_Signature__c);
+            String who = person(a.compliancequest__Modified_By__c);
+            if (who == 'Unknown') { who = a.CreatedBy.Name; }
+            Entry x = new Entry();
+            x.id = a.Id; x.at = a.CreatedDate; x.who = who;
+            if (signed) {
+                Sign s = new Sign();
+                s.key = a.Id; s.at = a.CreatedDate; s.who = who;
+                s.meaning = String.isNotBlank(a.compliancequest__Purpose_Of_Signature__c) ? a.compliancequest__Purpose_Of_Signature__c : a.compliancequest__Activity_Code2__c;
+                s.comment = a.compliancequest__Comment_Long__c;
+                s.verified = a.compliancequest__Modified_By__c != null && a.compliancequest__Modified_By__c.contains('Password') ? 'Password checked' : 'Recorded by CQ';
+                t.signatures.add(s);
+                x.kind = 'signature'; x.title = 'Signed: ' + s.meaning; x.detail = cut(a.compliancequest__Comment_Long__c, 600);
+            } else {
+                x.kind = 'edit';
+                x.title = String.isBlank(a.compliancequest__Activity_Code2__c) ? 'CQ activity' : 'CQ activity: ' + a.compliancequest__Activity_Code2__c;
+                x.detail = cut(a.compliancequest__Comment_Long__c, 600);
+            }
+            t.entries.add(x);
+        }
+        t.entries.sort();
+        t.signLine = t.signatures.isEmpty() ? 'No signatures yet' : t.signatures.size() == 1 ? '1 signature' : t.signatures.size() + ' signatures';
         return t;
     }
 
@@ -298,6 +380,17 @@ public with sharing class CqAuditTrail {
             return [SELECT Id, Name, CreatedDate, Action__c, Changed_By__c, Field_Name__c, Field_Label__c, Old_Value__c, New_Value__c,
                            Record_Name__c, Suggestion_Key__c, Suggestion__c, Facts__c, Sources__c, Reason__c, Signature__c
                     FROM Field_Action_Review_Audit__c WHERE Record_Id__c = :recordId ORDER BY CreatedDate DESC, Name DESC LIMIT 1000];
+        }
+        List<NC_Audit__c> ncRowsOf(String recordId) {
+            return [SELECT Id, Name, CreatedDate, Action__c, Changed_By__c, Old_Value__c, New_Value__c, Suggestion_Key__c, Suggestion__c,
+                           Facts__c, Sources__c, Reason__c
+                    FROM NC_Audit__c WHERE Record_Id__c = :recordId ORDER BY CreatedDate DESC, Name DESC LIMIT 1000];
+        }
+        List<compliancequest__SQX_NC_Record_Activity__c> ncActivityOf(Id recordId) {
+            return [SELECT Id, CreatedDate, CreatedBy.Name, compliancequest__Activity_Code2__c, compliancequest__Type_of_Activity__c,
+                           compliancequest__Purpose_Of_Signature__c, compliancequest__Comment_Long__c, compliancequest__Modified_By__c
+                    FROM compliancequest__SQX_NC_Record_Activity__c WHERE compliancequest__SQX_Nonconformance__c = :recordId
+                    ORDER BY CreatedDate DESC LIMIT 500];
         }
         List<Field_Action_Record_Activity__c> faSignaturesOf(Id recordId) {
             return [SELECT Id, CreatedDate, CreatedBy.Name, Activity_Code__c, Purpose_Of_Signature__c, Comment__c, Comment_Long__c, Verified_By__c

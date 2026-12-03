@@ -6,7 +6,7 @@
         </c-cq-triage-assistant>
     </template>
     <template if:true={isView}>
-        <c-cq-ws-shell record-id={recordId} icon="standard:incident" object-label="Nonconformance" record-name={viewName} fields={viewFields} hide-details>
+        <c-cq-ws-shell record-id={recordId} icon="standard:incident" object-label="Nonconformance" record-name={viewName} fields={viewFields} hide-details audit-trail>
             <div class="view">
                 <template if:true={note}>
                     <div class="cq-infobox note">
