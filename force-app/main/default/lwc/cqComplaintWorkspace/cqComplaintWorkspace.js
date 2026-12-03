@@ -3,6 +3,7 @@ import { notifyRecordUpdateAvailable } from 'lightning/uiRecordApi';
 import getView from '@salesforce/apex/CqComplaintWorkspace.getView';
 import searchComplaints from '@salesforce/apex/CqComplaintWorkspace.searchComplaints';
 import saveDecision from '@salesforce/apex/CqComplaintWorkspace.saveDecision';
+import setFieldAction from '@salesforce/apex/CqComplaintWorkspace.setFieldAction';
 
 const STEPS = ['Is It a Complaint?', 'Product History', 'Investigate', 'Respond to Customer', 'Close'];
 const GLANCE = 'Complaint at a Glance';
@@ -42,6 +43,10 @@ export default class CqComplaintWorkspace extends LightningElement {
     dupOf;
     dupTerm = '';
     dupFound = [];
+    faAsking = false;
+    faReason = '';
+    faBusy = false;
+    faError;
 
     connectedCallback() { this.load(); }
     async load() {
@@ -139,6 +144,53 @@ export default class CqComplaintWorkspace extends LightningElement {
     get hasInvStands() { return !!this.v.standsOut; }
     handleOpenInv() { window.location.assign(this.href(this.v.invId)); }
     get laterTitle() { return STEPS[this.step]; }
+
+    // step 1: Field Action Review, the same card as on a nonconformance (the complaint is another source of the same review)
+    get fa() { return this.v.fa || {}; }
+    get faOff() { return this.fa.enabled !== true; }
+    get faCls() { return 'kard' + (this.faOff ? ' off' : ''); }
+    get faHasReview() { return !this.faOff && !!this.fa.reviewId; }
+    get faState() {
+        if (this.faOff) { return 'Turned off'; }
+        if (this.faAsking) { return 'Sending for review'; }
+        return this.fa.status || (this.fa.reviewId ? 'Review opened' : 'Not set');
+    }
+    get faDecided() { return this.fa.reviewStatus === 'Decided' || (this.fa.reviewStatus === 'Withdrawn' && !!this.fa.reviewOutcome); }
+    get faLocked() { return this.faBusy || this.faOff || this.readOnly || (this.fa.status === 'Sent for Review' && this.faDecided); }
+    get faOpts() {
+        const sug = this.fa.suggestion;
+        return [['Not Needed', 'Not Needed'], ['Sent for Review', 'Send for Review']].map(([id, label]) => ({
+            id, label, cls: 'cq-chip' + (sug === label ? ' ai' : ''),
+            pressed: String(this.faAsking ? id === 'Sent for Review' : this.fa.status === id), off: this.faLocked
+        }));
+    }
+    get faCannotSend() { return this.faBusy || !this.faReason.trim(); }
+    get faReviewLine() { return this.fa.reviewName + (this.fa.reviewStatus ? ' · ' + (this.faDecided && this.fa.reviewOutcome ? 'Decided: ' + this.fa.reviewOutcome : this.fa.reviewStatus) : ''); }
+    get faDoneNote() {
+        if (!this.fa.status || this.faOff) { return null; }
+        const who = this.fa.setBy ? ' by ' + this.fa.setBy : '';
+        return this.fa.status === 'Sent for Review' ? 'Sent for review' + who + '. Reason: ' + (this.fa.reason || '') : 'Set to Not Needed' + who + '.';
+    }
+    handleFaOpen(event) { window.open(this.href(event.currentTarget.dataset.id), '_blank'); }
+    handleFaPick(event) {
+        const id = event.currentTarget.dataset.id;
+        if (this.faLocked || id === this.fa.status) { return; }
+        if (id === 'Sent for Review') { this.faAsking = true; this.faReason = ''; this.faError = undefined; }
+        else { this.saveFa('Not Needed', null); }
+    }
+    handleFaCancel() { this.faAsking = false; this.faError = undefined; }
+    handleFaKey(event) { if (event.key === 'Escape') { this.handleFaCancel(); } }
+    handleFaReason(event) { this.faReason = event.target.value; }
+    handleFaSend() { if (!this.faCannotSend) { this.saveFa('Sent for Review', this.faReason); } }
+    async saveFa(decision, reason) {
+        this.faBusy = true; this.faError = undefined;
+        try {
+            this.v = await setFieldAction({ recordId: this.recordId, decision, reason });
+            this.faAsking = false;
+            try { await notifyRecordUpdateAvailable([{ recordId: this.recordId }]); } catch (e) { /* refreshes later */ }
+        } catch (e) { this.faError = this.msg(e, 'The choice was not saved.'); }
+        this.faBusy = false;
+    }
 
     // step 1
     get reportedLine() { return this.dash(this.v.accountName) + (this.v.awareDate ? ' · ' + new Date(this.v.awareDate + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''); }

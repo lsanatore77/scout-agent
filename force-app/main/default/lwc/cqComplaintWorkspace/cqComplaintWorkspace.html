@@ -78,6 +78,26 @@
 
 
                 <section class="cq-sec">
+                    <div class="cq-sec-head"><h3 class="cq-step-title nom">Field Action Review</h3><span class="cq-sec-count">Optional</span></div>
+                    <div class={faCls} aria-disabled={faOff}>
+                        <div>
+                            <div class="cq-dcard-name">Field Action Review</div>
+                            <div class="cq-dcard-state">{faState}<template if:true={faHasReview}> &middot; <button class="cq-link" data-id={fa.reviewId} onclick={handleFaOpen}>{faReviewLine}</button></template></div>
+                        </div>
+                        <div class="cq-dcard-sug">
+                            <c-cq-ai-why variant="label" text="CQ.AI Suggests:" subject={fa.suggestion}></c-cq-ai-why> <strong>{fa.suggestion}.</strong> {fa.suggestionWhy}
+                        </div>
+                        <div class="cq-dcard-chips">
+                            <template for:each={faOpts} for:item="o">
+                                <button key={o.id} class={o.cls} data-id={o.id} aria-pressed={o.pressed} disabled={o.off} onclick={handleFaPick}>{o.label}</button>
+                            </template>
+                        </div>
+                        <template if:true={faDoneNote}><p class="cq-note">{faDoneNote}</p></template>
+                        <template if:true={faError}><div class="cq-msg crit">{faError}</div></template>
+                    </div>
+                </section>
+
+                <section class="cq-sec">
                     <div class="cq-sec-head"><h3 class="cq-step-title nom">Your Decision</h3><span class={resTag.cls}>{resTag.text}</span></div>
                     <p class="story">{decisionText}</p>
                     <template if:true={notice}><div class="cq-msg pos okbox">{notice}</div></template>
@@ -147,6 +167,29 @@
             </template>
 
             <template if:true={showSave}><button slot="foot" class="cq-btn-primary" onclick={handleSave} disabled={cantSave}>{saveLabel}</button></template>
+
+            <!-- Send for Field Action Review: the reason, as on a nonconformance -->
+            <template if:true={faAsking}>
+                <div class="cq-modal-back" onkeydown={handleFaKey}>
+                    <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="far-head">
+                        <header class="cq-modal-head">
+                            <h2 id="far-head" class="cq-modal-title">Send for Field Action Review</h2>
+                            <button class="cq-modal-x" aria-label="Close" onclick={handleFaCancel}>&times;</button>
+                        </header>
+                        <div class="cq-modal-body">
+                            <label class="cq-field"><span class="cq-label">Why Does This Need Field Action Review?<span class="cq-req">*</span></span>
+                                <textarea class="pickin" rows="4" oninput={handleFaReason} placeholder="For example: the same lot reached more than one customer"></textarea>
+                                <span class="cq-hint">The reviewer sees this reason. Sending opens a Field Action Review for this complaint.</span>
+                            </label>
+                            <template if:true={faError}><div class="cq-msg crit">{faError}</div></template>
+                        </div>
+                        <footer class="cq-modal-foot">
+                            <button class="cq-btn-outline" onclick={handleFaCancel}>Cancel</button>
+                            <button class="cq-btn-primary" onclick={handleFaSend} disabled={faCannotSend}>Send for Review</button>
+                        </footer>
+                    </section>
+                </div>
+            </template>
 
             <!-- Complaint at a Glance: the header link, read-only in a pop-up -->
             <template if:true={glanceOpen}>
