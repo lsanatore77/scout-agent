@@ -14,8 +14,8 @@ public without sharing class CqComplaintAudit {
     public static final String CHANGED = 'Changed';
     public static final String CQ_AI = 'CQ.AI';
 
-    public static final String RESOLUTION = 'Resolution';
-    public static final String TYPE = 'Complaint Type';
+    public static final String KEY_RESOLUTION = 'Resolution';
+    public static final String KEY_TYPE = 'Complaint Type';
     public static final String FIELD_ACTION = 'Field Action Review';
 
     @TestVisible static Boolean enabled = true;
@@ -63,11 +63,11 @@ public without sharing class CqComplaintAudit {
         if (!enabled || sugResolution == null) { return; }
         try {
             List<String> facts = String.isBlank(why) ? null : new List<String>{ why };
-            Id r = suggest(complaintId, name, RESOLUTION, sugResolution, sugResolution, facts);
-            decide(complaintId, name, RESOLUTION, r, sugResolution, resolution, reason);
+            Id r = suggest(complaintId, name, KEY_RESOLUTION, sugResolution, sugResolution, facts);
+            decide(complaintId, name, KEY_RESOLUTION, r, sugResolution, resolution, reason);
             if (sugResolution == 'Complaint' && sugType != null && resolution == 'Complaint') {
-                Id t = suggest(complaintId, name, TYPE, sugType, sugType, facts);
-                decide(complaintId, name, TYPE, t, sugType, type, reason);
+                Id t = suggest(complaintId, name, KEY_TYPE, sugType, sugType, facts);
+                decide(complaintId, name, KEY_TYPE, t, sugType, type, reason);
             }
         } catch (Exception e) { /* never blocks the work */ }
     }

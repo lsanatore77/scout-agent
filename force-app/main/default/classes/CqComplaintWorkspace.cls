@@ -130,13 +130,9 @@ public with sharing class CqComplaintWorkspace {
         if (!CqTriageController.reviewOn()) { throw new AuraHandledException('Field Action Review is turned off in triage.'); }
         View now = getView(recordId);
         if (!now.canWork) { throw new AuraHandledException('Only the complaint\'s owner, or an administrator, can decide this.'); }
-        // choosing differently from CQ.AI needs a reason (Lou, 3 Dec): Not Needed where CQ.AI suggested a review
-        if (decision == 'Not Needed' && now.fa.suggestion == 'Send for Review' && String.isBlank(reason)) {
-            throw new AuraHandledException('Give a reason for choosing differently from CQ.AI: it suggested sending this for review.');
-        }
         try {
             update new compliancequest__SQX_Complaint__c(Id = recordId, Field_Action_Review__c = decision,
-                Field_Action_Review_Reason__c = String.isBlank(reason) ? null : reason,
+                Field_Action_Review_Reason__c = decision == 'Sent for Review' ? reason : null,
                 Field_Action_Review_By__c = decision == null ? null : UserInfo.getUserId(),
                 Field_Action_Review_On__c = decision == null ? null : Datetime.now());
         } catch (DmlException e) {
@@ -159,7 +155,6 @@ public with sharing class CqComplaintWorkspace {
             for (Field_Action_Review__c r : open) { r.Status__c = 'Withdrawn'; r.Outcome_Rationale__c = 'Withdrawn from the complaint before a decision.'; }
             update as system open;
         }
-        CqComplaintAudit.fieldAction(recordId, now.name, now.fa.suggestion, now.fa.suggestionWhy, decision, reason);
         return getView(recordId);
     }
 
@@ -346,16 +341,12 @@ public with sharing class CqComplaintWorkspace {
 
     /** Saves step 1: CQ's Resolution and Complaint Type on the complaint. */
     @AuraEnabled
-    public static View saveDecision(Id recordId, String resolution, String complaintType, Id duplicateOf, String reason) {
+    public static View saveDecision(Id recordId, String resolution, String complaintType, Id duplicateOf) {
         if (!RESOLUTIONS.contains(resolution)) { throw new AuraHandledException('Choose what this record is.'); }
         if (resolution == 'Complaint' && !TYPES.contains(complaintType)) { throw new AuraHandledException('Choose what kind of problem it is.'); }
         if (resolution == 'Duplicate' && (duplicateOf == null || duplicateOf == recordId)) { throw new AuraHandledException('Choose which complaint this is a duplicate of.'); }
         View now = getView(recordId);
         if (!now.canWork) { throw new AuraHandledException('Only the complaint\'s owner, or an administrator, can decide this.'); }
-        // choosing differently from CQ.AI needs a reason (Lou, 3 Dec)
-        Boolean differs = now.suggestResolution != null && (resolution != now.suggestResolution
-            || (resolution == 'Complaint' && now.suggestType != null && complaintType != now.suggestType));
-        if (differs && String.isBlank(reason)) { throw new AuraHandledException('Give a reason for choosing differently from CQ.AI.'); }
         compliancequest__SQX_Complaint__c c = new compliancequest__SQX_Complaint__c(Id = recordId,
             compliancequest__Resolution__c = resolution,
             compliancequest__Complaint_Record_Type__c = resolution == 'Complaint' ? complaintType : null,
@@ -365,7 +356,6 @@ public with sharing class CqComplaintWorkspace {
         } catch (DmlException e) {
             throw new AuraHandledException('CQ did not save it: ' + e.getDmlMessage(0));
         }
-        CqComplaintAudit.resolution(recordId, now.name, now.suggestResolution, now.suggestType, now.suggestWhy, resolution, complaintType, reason);
         return getView(recordId);
     }
 }
