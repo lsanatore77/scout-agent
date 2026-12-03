@@ -81,4 +81,11 @@ private class CqComplaintWorkspaceTest {
         CqComplaintWorkspace.View s = CqComplaintWorkspace.saveDecision(a, 'Duplicate', null, v.dups[0].id);
         System.assertEquals(v.dups[0].id, s.parentId);
     }
+
+    @isTest static void noInvestigationYetIsReadAsNone() {
+        CqComplaintWorkspace.View v = CqComplaintWorkspace.getView(first());
+        System.assertEquals(null, v.invId);
+        System.assertEquals(0, v.invCount);
+        System.assertEquals(false, v.invComplete);
+    }
 }

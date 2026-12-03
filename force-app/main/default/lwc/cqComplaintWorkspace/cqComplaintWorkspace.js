@@ -126,12 +126,16 @@ export default class CqComplaintWorkspace extends LightningElement {
     get invTag() { return this.v.invComplete ? { text: 'Complete', cls: 'cq-pill soft pos' } : { text: this.v.invStatus || 'In Progress', cls: 'cq-pill soft warn' }; }
     get invLines() {
         return [
+            { key: 'it', label: 'Investigation Task', value: this.dash(this.v.invTaskStatus) },
             { key: 'iw', label: 'Investigator', value: this.dash(this.v.invOwner) },
             { key: 'ic', label: 'Root Causes', value: this.v.invCauses + ' found' },
             { key: 'ia', label: 'Action Plans', value: this.v.invPlans + ' planned' },
             { key: 'in', label: 'Conclusion', value: this.dash(this.v.invConclusion) }
         ];
     }
+    get manyInv() { return this.v.invCount > 1; }
+    get invMany() { return this.v.invCount + ' investigations are linked to this complaint. This is the one CQ names on its Investigation task.'; }
+    get undecided() { return !this.decided; }
     get hasInvStands() { return !!this.v.standsOut; }
     handleOpenInv() { window.location.assign(this.href(this.v.invId)); }
     get laterTitle() { return STEPS[this.step]; }

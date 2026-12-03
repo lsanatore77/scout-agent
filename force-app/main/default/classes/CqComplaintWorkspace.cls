@@ -38,6 +38,7 @@ public with sharing class CqComplaintWorkspace {
         @AuraEnabled public Id invId; @AuraEnabled public String invName; @AuraEnabled public String invStatus;
         @AuraEnabled public String invOwner; @AuraEnabled public String invConclusion; @AuraEnabled public Integer invCauses = 0;
         @AuraEnabled public Integer invPlans = 0; @AuraEnabled public Boolean invComplete = false;
+        @AuraEnabled public String invTaskStatus; @AuraEnabled public Integer invCount = 0;
     }
 
     @AuraEnabled
@@ -155,19 +156,36 @@ public with sharing class CqComplaintWorkspace {
             v.standsOut = 'Lot ' + v.lot + ' already has ' + (r.kind == 'Complaint' ? 'another complaint' : 'a nonconformance') + ' open: '
                 + r.name + (String.isBlank(r.title) ? '' : ' (' + r.title + ')') + '.';
         }
-        for (compliancequest__SQX_Complaint__c c : [
-                SELECT compliancequest__SQX_Primary_Investigation__c, compliancequest__SQX_Primary_Investigation__r.Name,
-                    compliancequest__SQX_Primary_Investigation__r.compliancequest__Status__c
-                FROM compliancequest__SQX_Complaint__c WHERE Id = :v.complaintId LIMIT 1]) {
-            v.invId = c.compliancequest__SQX_Primary_Investigation__c;
-            v.invName = c.compliancequest__SQX_Primary_Investigation__r?.Name;
-            v.invStatus = c.compliancequest__SQX_Primary_Investigation__r?.compliancequest__Status__c;
+        // the investigation: CQ's Investigation task on the complaint names it; else the complaint's Primary Investigation;
+        // else the newest Complaint Investigation linked to the complaint
+        for (compliancequest__SQX_Complaint_Task__c t : [
+                SELECT Id, compliancequest__Status__c, compliancequest__SQX_Investigation__c FROM compliancequest__SQX_Complaint_Task__c
+                WHERE compliancequest__SQX_Complaint__c = :v.complaintId AND compliancequest__Task_Type__c = 'Investigation'
+                ORDER BY CreatedDate DESC LIMIT 1]) {
+            v.invTaskStatus = t.compliancequest__Status__c; v.invId = t.compliancequest__SQX_Investigation__c;
         }
         if (v.invId == null) {
-            // CQ links the investigation on the complaint's Investigation task (or on the investigation itself) before it sets Primary
-            for (compliancequest__SQX_Investigation__c i : [SELECT Id, Name, compliancequest__Status__c FROM compliancequest__SQX_Investigation__c
-                                                            WHERE compliancequest__SQX_Complaint__c = :v.complaintId ORDER BY CreatedDate DESC LIMIT 1]) {
-                v.invId = i.Id; v.invName = i.Name; v.invStatus = i.compliancequest__Status__c;
+            for (compliancequest__SQX_Complaint__c c : [
+                    SELECT compliancequest__SQX_Primary_Investigation__c FROM compliancequest__SQX_Complaint__c WHERE Id = :v.complaintId LIMIT 1]) {
+                v.invId = c.compliancequest__SQX_Primary_Investigation__c;
+            }
+        }
+        List<compliancequest__SQX_Investigation__c> linked = [
+            SELECT Id, Name, compliancequest__Status__c, RecordType.DeveloperName FROM compliancequest__SQX_Investigation__c
+            WHERE compliancequest__SQX_Complaint__c = :v.complaintId ORDER BY CreatedDate DESC];
+        v.invCount = linked.size();
+        if (v.invId == null) {
+            for (compliancequest__SQX_Investigation__c i : linked) {
+                if (i.RecordType.DeveloperName == 'Complaint_Investigation') { v.invId = i.Id; break; }
+            }
+            if (v.invId == null && !linked.isEmpty()) { v.invId = linked[0].Id; }
+        }
+        for (compliancequest__SQX_Investigation__c i : linked) {
+            if (i.Id == v.invId) { v.invName = i.Name; v.invStatus = i.compliancequest__Status__c; }
+        }
+        if (v.invId != null && v.invName == null) {
+            for (compliancequest__SQX_Investigation__c i : [SELECT Name, compliancequest__Status__c FROM compliancequest__SQX_Investigation__c WHERE Id = :v.invId LIMIT 1]) {
+                v.invName = i.Name; v.invStatus = i.compliancequest__Status__c;
             }
         }
         if (v.invId != null) {

@@ -121,6 +121,7 @@
                         <div class="cq-ai-says">{v.standsOut}</div>
                     </div>
                 </template>
+                <template if:true={undecided}><div class="cq-infobox">Is It a Complaint? is not decided yet. Decide it in step 1 before you investigate.</div></template>
                 <template if:true={hasInv}>
                     <section class="cq-sec">
                         <div class="cq-sec-head"><h3 class="cq-step-title nom">Investigation {v.invName}</h3><span class={invTag.cls}>{invTag.text}</span></div>
@@ -129,6 +130,7 @@
                                 <div key={l.key} style="display:contents"><span class="k">{l.label}</span><span>{l.value}</span></div>
                             </template>
                         </div>
+                        <template if:true={manyInv}><p class="cq-note">{invMany}</p></template>
                         <p class="cq-note">The investigation's own page has the root causes, actions and conclusion. Completing it there completes the Investigation task on this complaint.</p>
                         <button class="cq-btn-primary" onclick={handleOpenInv}>Open the Investigation</button>
                     </section>
