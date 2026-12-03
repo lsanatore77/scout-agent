@@ -30,7 +30,7 @@ div[role="presentation"] + div[role="presentation"] .vhead { border-top: 1px sol
 .cq-tbl { table-layout: fixed; }
 .cq-tbl td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .c-tick { width: 2.25rem; }
-.c-nc { width: 6.5rem; }
+.c-nc { width: 8.25rem; white-space: nowrap; }
 .c-part { width: 6.5rem; }
 .c-type { width: 5.5rem; }
 .c-item { width: 6.5rem; }
