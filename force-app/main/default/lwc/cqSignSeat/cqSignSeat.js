@@ -62,9 +62,11 @@ export default class CqSignSeat extends LightningElement {
 
     /** The seat waits for CQ's answer, so a button never goes without the password box when one is needed. */
     async loadPolicies(fresh) {
-        this._asked = true;
         const list = (this.actions || []).map((a) => a.action);
-        if (!list.length) { return; }
+        if (!list.length) { this._asked = true; return; }
+        // nothing to sign on (a complaint's investigation has no NC): no policy to ask, so a plain button, never a held one
+        if (!this.recordId) { this.signs = {}; return; }
+        this._asked = true;
         this.loading = true;
         try { this.signs = (await askPolicies(this.recordId, list, this.policyKey, fresh)) || {}; }
         catch (e) { this.signs = list.reduce((o, a) => ({ ...o, [a]: { unknown: true } }), {}); }
