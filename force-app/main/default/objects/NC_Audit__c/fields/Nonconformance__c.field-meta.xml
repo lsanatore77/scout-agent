@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Nonconformance__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The NC this entry belongs to. Cleared if the NC is deleted; Record Id and Record Name keep the link.</description>
+    <label>Nonconformance</label>
+    <referenceTo>compliancequest__SQX_Nonconformance__c</referenceTo>
+    <relationshipLabel>CQ.AI Audit Entries</relationshipLabel>
+    <relationshipName>CQAI_Audit_Entries</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>
