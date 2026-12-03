@@ -80,7 +80,7 @@
                         <div class="cq-sec-head"><h3 class="cq-step-title nom">Product History Review {v.phrName}</h3><span class={phrTag.cls}>{phrTag.text}</span></div>
                         <div class="facts">
                             <template for:each={phrLines} for:item="l">
-                                <template key={l.key}><span class="k">{l.label}</span><span>{l.value}</span></template>
+                                <div key={l.key} style="display:contents"><span class="k">{l.label}</span><span>{l.value}</span></div>
                             </template>
                         </div>
                         <p class="cq-note">The review's own page has Relevant Records, the Checklist, the PHR Summary and Reports. A Back link there returns here.</p>
