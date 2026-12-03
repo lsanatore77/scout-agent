@@ -7,6 +7,9 @@
             show-foot={notDone} blocker={blocker} back-disabled={cantBack} next-disabled={cantNext} next-outline={cantNext} next-label={nextLabel}
             header-link={glanceLink} onheaderlink={handleGlance}
             onstep={handleStep} onback={handleBack} onnext={handleNext} onedit={handleEdit} onopen={handleShellOpen} onaskcqpin={handleAskPin}>
+            <!-- the investigation has no audit trail of its own: it shows the trail of the NC or complaint it belongs to -->
+            <template if:true={v.ncId}><c-cq-audit-trail slot="actions" record-id={v.ncId}></c-cq-audit-trail></template>
+            <template if:false={v.ncId}><template if:true={v.complaintId}><c-cq-audit-trail slot="actions" record-id={v.complaintId}></c-cq-audit-trail></template></template>
                     <!-- someone other than the investigator: read only (Lou, 29 Nov; mockup "NC Assignments Mockups", board 8) -->
                     <template if:true={readOnly}>
                         <div class="cq-msg info robanner" role="status">
