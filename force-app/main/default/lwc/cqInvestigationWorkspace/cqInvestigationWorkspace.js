@@ -11,6 +11,7 @@ import addHypothesis from '@salesforce/apex/CqInvestigationChanges.addHypothesis
 import getHistory from '@salesforce/apex/CqInvestigationHistory.getHistory';
 import markNotRelevant from '@salesforce/apex/CqInvestigationHistory.markNotRelevant';
 import restoreRecord from '@salesforce/apex/CqInvestigationHistory.restore';
+import phrNote from '@salesforce/apex/CqComplaintInvNote.phrNote';
 import remindInvestigator from '@salesforce/apex/CqInvestigationWorkspace.remindInvestigator';
 import changeInvestigator from '@salesforce/apex/CqInvestigationWorkspace.changeInvestigator';
 import getInvestigators from '@salesforce/apex/CqTriageNext.investigators';
@@ -82,6 +83,7 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
     saving = false;
     _seatActions;          // the seat's action, kept so the seat is not handed a new list on every render
     result;                // what Complete Investigation did
+    phrStill;              // a complaint: the Product History Review that is still open when the investigation is done
     waiting = false;       // CQ finishes the submission a few seconds later
     opening = false;       // complete: about to open the NC's Implement workspace
     connected = false;
@@ -1185,6 +1187,9 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
             if (this.v && (this.v.isComplete || this.v.inApproval)) { break; }
         }
         this.waiting = false;
+        if (this.v.isComplete && !this.v.ncId && this.v.complaintId) {
+            try { this.phrStill = (await phrNote({ investigationId: this.v.investigationId })) || undefined; } catch (e) { this.phrStill = undefined; }
+        }
         const ids = [{ recordId: this.v.investigationId }];
         if (this.v.ncId) { ids.push({ recordId: this.v.ncId }); }
         try { await notifyRecordUpdateAvailable(ids); } catch (e) { /* the page refreshes on its own later */ }
@@ -1232,8 +1237,9 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
         if (v.isComplete) {
             rows.push({ key: 'by', k: 'Completed By', v: [v.completedBy, v.completedOn ? this.dateText(v.completedOn) : null].filter((x) => x).join(' · ') || '—' });
             rows.push({ key: 'n', k: 'Next', v: !v.ncId && v.complaintId
-                ? (v.complaintName || 'The complaint') + ': the Investigation task is complete. Carry on with the complaint.'
+                ? (v.complaintName || 'The complaint') + ': the Investigation task is complete.' + (this.phrStill ? ' The Product History Review is not.' : ' Carry on with the complaint.')
                 : (v.ncName || 'The NC') + ' is in ' + this.dash(v.ncStage) + (v.openActions ? ': ' + this.plural(v.openActions, 'action is', 'actions are') + ' open.' : '.') });
+            if (this.phrStill) { rows.push({ key: 'phr', k: 'Still Open', v: this.phrStill }); }
         } else if (v.inApproval) {
             rows.push({ key: 'n', k: 'Next', v: 'The approvers review it; once approved, ' + (v.ncName || 'the NC') + ' moves to Implement.' });
         }
