@@ -67,6 +67,7 @@ public with sharing class CqInvestigationWorkspace {
         @AuraEnabled public Boolean canWork = false; @AuraEnabled public String workBlocker;   // whether the running user may, and if not, why
         @AuraEnabled public Id investigatorId;
         @AuraEnabled public Boolean canManage = false;   // the NC owner or an administrator: remind or change the investigator (board 8)
+        @AuraEnabled public Id complaintId; @AuraEnabled public String complaintName;   // set when the investigation is on a complaint, not an NC
     }
     public class Result {
         @AuraEnabled public String responseName; @AuraEnabled public Boolean needsApproval = false;
@@ -98,9 +99,16 @@ public with sharing class CqInvestigationWorkspace {
         return invId;
     }
     public static void requireInvestigator(Id invId) {
-        List<compliancequest__SQX_Investigation__c> inv = [SELECT OwnerId, compliancequest__SQX_Nonconformance__c FROM compliancequest__SQX_Investigation__c
-                                                           WHERE Id = :invId WITH SYSTEM_MODE];
-        if (inv.isEmpty() || inv[0].compliancequest__SQX_Nonconformance__c == null) { return; }   // CQ's own rules apply
+        List<compliancequest__SQX_Investigation__c> inv = [SELECT OwnerId, compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Complaint__c
+                                                           FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH SYSTEM_MODE];
+        if (inv.isEmpty()) { return; }
+        if (inv[0].compliancequest__SQX_Nonconformance__c == null) {
+            // a complaint investigation: its owner or an administrator works on it; CQ's own rules apply on top
+            if (inv[0].compliancequest__SQX_Complaint__c != null && !CqAccess.isAdmin() && inv[0].OwnerId != UserInfo.getUserId()) {
+                fail('Only the investigator, or an administrator, can change this investigation.');
+            }
+            return;
+        }
         CqGuard.require(CqGuard.INVESTIGATE, inv[0].compliancequest__SQX_Nonconformance__c, investigatorIds(inv[0].OwnerId));
     }
     /** The person named for INVESTIGATE: the owner when it is a person (a queue names nobody, so any analyst may). */
@@ -114,7 +122,7 @@ public with sharing class CqInvestigationWorkspace {
         compliancequest__SQX_Investigation__c inv = (compliancequest__SQX_Investigation__c) CqRead.first([
             SELECT Id, Name, compliancequest__Status__c, toLabel(compliancequest__Record_Stage__c), compliancequest__Conclusion__c,
                    compliancequest__Investigation_Summary__c, compliancequest__Completed_By__c, compliancequest__Completed_On__c,
-                   compliancequest__SQX_Nonconformance__c, LastModifiedDate, OwnerId, Owner.Name
+                   compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Complaint__c, LastModifiedDate, OwnerId, Owner.Name
             FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH SYSTEM_MODE], List<compliancequest__SQX_Investigation__c>.class);
         if (inv == null) { throw new AuraHandledException('This investigation could not be found, or it is not shared with you.'); }
         View v = new View();
@@ -132,6 +140,26 @@ public with sharing class CqInvestigationWorkspace {
         }
 
         Id ncId = inv.compliancequest__SQX_Nonconformance__c;
+        v.investigator = inv.Owner == null ? null : inv.Owner.Name;
+        v.investigatorId = inv.OwnerId != null && inv.OwnerId.getSObjectType() == User.SObjectType ? inv.OwnerId : null;
+        if (ncId == null && inv.compliancequest__SQX_Complaint__c != null) {
+            // an investigation on a complaint: the complaint's facts, and the investigation's owner or an administrator works on it
+            compliancequest__SQX_Complaint__c c = (compliancequest__SQX_Complaint__c) CqRead.first([
+                SELECT Id, Name, compliancequest__Complaint_Title__c, compliancequest__Description__c, compliancequest__SQX_Part__c,
+                       compliancequest__SQX_Part__r.compliancequest__Part_Number__c, compliancequest__Lot_Number__c,
+                       compliancequest__Record_Stage__c, OwnerId, Owner.Name
+                FROM compliancequest__SQX_Complaint__c WHERE Id = :inv.compliancequest__SQX_Complaint__c WITH SYSTEM_MODE], List<compliancequest__SQX_Complaint__c>.class);
+            if (c != null) {
+                v.complaintId = c.Id; v.complaintName = c.Name; v.title = c.compliancequest__Complaint_Title__c; v.description = c.compliancequest__Description__c;
+                v.partId = c.compliancequest__SQX_Part__c; v.lot = c.compliancequest__Lot_Number__c;
+                v.partNumber = c.compliancequest__SQX_Part__r == null ? null : c.compliancequest__SQX_Part__r.compliancequest__Part_Number__c;
+                v.ncStage = c.compliancequest__Record_Stage__c; v.owner = c.Owner == null ? null : c.Owner.Name;
+                Boolean open = !v.isComplete && !v.inApproval && inv.compliancequest__Status__c != 'Void';
+                v.canWork = open && (CqAccess.isAdmin() || inv.OwnerId == UserInfo.getUserId());
+                v.workBlocker = v.canWork ? null : (open ? 'Only the investigator, or an administrator, can change this investigation.' : 'This investigation is ' + inv.compliancequest__Status__c + '.');
+                v.canManage = CqAccess.isAdmin() || c.OwnerId == UserInfo.getUserId();
+            }
+        }
         if (ncId != null) {
             compliancequest__SQX_Nonconformance__c nc = (compliancequest__SQX_Nonconformance__c) CqRead.first([
                 SELECT Id, Name, compliancequest__NC_Title__c, compliancequest__Description__c, compliancequest__SQX_Part__c,
@@ -319,7 +347,9 @@ public with sharing class CqInvestigationWorkspace {
             SELECT Id, compliancequest__Status__c, compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Nonconformance__r.Name,
                    compliancequest__SQX_Nonconformance__r.compliancequest__Investigation_Approval__c
             FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH USER_MODE];
-        if (inv.compliancequest__SQX_Nonconformance__c == null) { throw new AuraHandledException('This investigation is not on a nonconformance.'); }
+        if (inv.compliancequest__SQX_Nonconformance__c == null) {
+            throw new AuraHandledException('Completing a complaint investigation is not built in this workspace yet. Your root causes and actions are saved; complete the Investigation task on the complaint in CQ.');
+        }
         refuseWhileDispositionsOpen(inv.compliancequest__SQX_Nonconformance__c, inv.compliancequest__SQX_Nonconformance__r.Name);
 
         Result res = new Result();
