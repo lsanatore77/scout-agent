@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Close_Asked_By__c</fullName>
+    <label>Close Asked By</label>
+    <referenceTo>User</referenceTo>
+    <relationshipName>Complaint_Close_Askers</relationshipName>
+    <relationshipLabel>Complaint Close Askers</relationshipLabel>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

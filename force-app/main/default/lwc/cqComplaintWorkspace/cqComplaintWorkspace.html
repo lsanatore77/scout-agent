@@ -160,10 +160,128 @@
                 </template>
             </template>
 
-            <!-- 4 and 5: next to build -->
-            <template if:true={showLater}>
-                <h3 class="cq-step-title">{laterTitle}</h3>
-                <div class="cq-infobox">This step is not built yet. Is It a Complaint? is the first step built.</div>
+            <!-- 4 Respond to Customer (board 39) -->
+            <template if:true={showRespond}>
+                <h3 class="cq-step-title">Respond to Customer</h3>
+                <p class="cq-step-instr">CQ.AI wrote a reply from the complaint and its investigation. Read it, change anything, then send it.</p>
+                <template if:true={notice}><div class="cq-msg pos" role="status">{notice}</div></template>
+                <section class="cq-sec first">
+                    <div class="cq-sec-head"><h3 class="cq-step-title nom">{replyTitle}</h3><span class={replyTag.cls}>{replyTag.text}</span><span class="cq-sec-count">{draftNote}</span></div>
+                    <div class="facts wide">
+                        <span class="k">To</span><span>{toLine}</span>
+                    </div>
+                    <template if:false={cs.contactId}><div class="cq-msg warn">This complaint has no contact. Add one on the complaint to send a reply, or choose No Reply Needed.</div></template>
+                    <label class="cq-field"><span class="cq-label">Subject<span class="cq-req">*</span></span>
+                        <input class="pickin wideinput" type="text" value={subj} oninput={handleSubj} disabled={replyLocked}/>
+                    </label>
+                    <label class="cq-field"><span class="cq-label">Letter<span class="cq-req">*</span></span>
+                        <textarea class="pickin wideinput letter" rows="16" value={body} oninput={handleBody} disabled={replyLocked}></textarea>
+                    </label>
+                    <p class="cq-note">Written by CQ.AI from the complaint, the investigation's conclusion and its actions. Nothing is sent until you click Send Reply.</p>
+                    <template if:true={rewriteAsk}>
+                        <div class="cq-msg warn">You changed the letter. Writing it again replaces your changes.
+                            <button class="cq-btn-outline cq-btn-sm" onclick={handleRewriteCancel}>Keep Mine</button>
+                            <button class="cq-btn-primary cq-btn-sm" onclick={handleWriteAgain}>Replace It</button></div>
+                    </template>
+                    <template if:true={replyOpen}>
+                        <div class="actrow">
+                            <button class="cq-btn-outline" onclick={handleWriteAgain} disabled={replyLocked}>&#10022; Write It Again</button>
+                            <button class="cq-btn-outline" onclick={handleSaveReply} disabled={cantSaveReply}>Save Draft</button>
+                            <span class="cq-grow"></span>
+                            <button class="cq-btn-outline" onclick={handleNoReply} disabled={replyLocked}>No Reply Needed</button>
+                            <button class="cq-btn-primary" onclick={handleSendReply} disabled={cantSendReply}>Send Reply</button>
+                        </div>
+                    </template>
+                    <template if:true={sentNote}><div class="cq-infobox">{sentNote}</div></template>
+                    <template if:true={noReplyNote}>
+                        <div class="cq-infobox">{noReplyNote}
+                            <template if:true={canReopenReply}> <button class="cq-link" onclick={handleReopenReply}>Write a reply instead</button></template></div>
+                    </template>
+                </section>
+            </template>
+
+            <!-- 5 Close (board 40): CQ's own Close -->
+            <template if:true={showClose}>
+                <h3 class="cq-step-title">Close</h3>
+                <template if:true={notice}><div class="cq-msg pos" role="status">{notice}</div></template>
+                <template if:true={cs.closed}>
+                    <p class="cq-step-instr">This complaint is closed. What was written when it closed is kept below.</p>
+                    <section class="cq-sec first">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Closing Summary</h3><span class="cq-pill soft pos">Closed</span></div>
+                        <p class="story">{cs.summary}</p>
+                        <div class="facts wide">
+                            <template for:each={closedLines} for:item="l">
+                                <div key={l.key} style="display:contents"><span class="k">{l.label}</span><span>{l.value}</span></div>
+                            </template>
+                        </div>
+                    </section>
+                </template>
+                <template if:true={showCloseForm}>
+                    <p class="cq-step-instr">Check that every step is done, write the closing summary, and close the complaint.</p>
+                    <section class="cq-sec first">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Before You Close</h3><span class={doneTag.cls}>{doneTag.text}</span></div>
+                        <template for:each={checkRows} for:item="k">
+                            <div key={k.key} class={k.cls}>
+                                <span class="mk" aria-hidden="true">{k.mark}</span>
+                                <span class="cl">{k.label}</span>
+                                <span class="cd">{k.detail}</span>
+                                <template if:false={k.done}><button class="cq-link" data-step={k.step} onclick={handleCheckGo}>Go to step</button></template>
+                            </div>
+                        </template>
+                    </section>
+                    <section class="cq-sec">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Closing Summary</h3><span class="cq-sec-count">Goes in CQ's closure comment</span></div>
+                        <textarea class="pickin wideinput" rows="5" value={summary} oninput={handleSummary} disabled={closeBusy}></textarea>
+                        <p class="cq-note">&#10022; Written by CQ.AI from steps 1 to 4. Edit it before you close.</p>
+                        <label class="cq-field"><span class="cq-label">Conclusion Code<span class="cq-req">*</span></span>
+                            <select class="pickin" onchange={handleCode} disabled={closeBusy}>
+                                <option value="">Choose a code</option>
+                                <template for:each={codeOpts} for:item="c"><option key={c.value} value={c.value} selected={c.selected}>{c.label}</option></template>
+                            </select>
+                            <span class="cq-hint">{codeHint}</span>
+                        </label>
+                    </section>
+                    <template if:true={showAsked}>
+                        <div class="cq-infobox">{askedLine}</div>
+                        <div class="actrow">
+                            <template if:true={canTakeBack}><button class="cq-btn-outline" onclick={handleTakeBack} disabled={closeBusy}>Take It Back</button></template>
+                            <span class="cq-grow"></span>
+                            <template if:true={canSendBack}><button class="cq-btn-outline" onclick={handleBackAsk} disabled={closeBusy}>Send Back</button></template>
+                            <template if:true={cs.iAmApprover}><button class="cq-btn-primary" onclick={handleCloseNow} disabled={cantClose}>Close Complaint</button></template>
+                        </div>
+                    </template>
+                    <template if:true={showWho}>
+                        <section class="cq-sec">
+                            <div class="cq-sec-head"><h3 class="cq-step-title nom">Who Closes It</h3></div>
+                            <div class="radios">
+                                <template for:each={whoOpts} for:item="o">
+                                    <button key={o.value} class={o.cls} role="radio" aria-checked={o.checked} data-v={o.value} onclick={handleWho}>
+                                        <span class="rdot"></span><span class="rt">{o.label}</span><span class="rd">{o.desc}</span>
+                                    </button>
+                                </template>
+                            </div>
+                            <template if:true={showSendBtn}>
+                                <template if:true={noApprovers}><div class="cq-msg warn">Nobody else is on the approver list yet. Close it yourself, or ask an administrator to give someone the Approver role.</div></template>
+                                <template if:false={noApprovers}>
+                                    <label class="cq-field"><span class="cq-label">Approver<span class="cq-req">*</span></span>
+                                        <select class="pickin" onchange={handleApprover} disabled={closeBusy}>
+                                            <template for:each={approverOpts} for:item="a"><option key={a.value} value={a.value} selected={a.selected}>{a.label}</option></template>
+                                        </select>
+                                    </label>
+                                </template>
+                            </template>
+                        </section>
+                        <div class="actrow">
+                            <template if:true={closeBlock}><span class="cq-hint">{closeBlock}</span></template>
+                            <span class="cq-grow"></span>
+                            <template if:true={showSendBtn}><button class="cq-btn-primary" onclick={handleSendApprover} disabled={cantSend}>Send to Approver</button></template>
+                            <template if:false={showSendBtn}><button class="cq-btn-primary" onclick={handleCloseNow} disabled={cantClose}>Close Complaint</button></template>
+                        </div>
+                    </template>
+                    <template if:false={cs.canWork}>
+                        <template if:false={cs.iAmApprover}><div class="cq-msg info">Only the complaint's owner, or an administrator, can close it.</div></template>
+                    </template>
+                </template>
             </template>
 
             <template if:true={showSave}><button slot="foot" class="cq-btn-primary" onclick={handleSave} disabled={cantSave}>{saveLabel}</button></template>
@@ -187,6 +305,53 @@
                             <button class="cq-btn-outline" onclick={handleFaCancel}>Cancel</button>
                             <button class="cq-btn-primary" onclick={handleFaSend} disabled={faCannotSend}>Send for Review</button>
                         </footer>
+                    </section>
+                </div>
+            </template>
+
+            <!-- No reply needed: the reason -->
+            <template if:true={nrAsking}>
+                <div class="cq-modal-back" onkeydown={handleNrKey}>
+                    <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="nr-head">
+                        <header class="cq-modal-head"><h2 id="nr-head" class="cq-modal-title">No Reply Needed</h2><button class="cq-modal-x" aria-label="Close" onclick={handleNrCancel}>&times;</button></header>
+                        <div class="cq-modal-body">
+                            <label class="cq-field"><span class="cq-label">Why Is No Reply Needed?<span class="cq-req">*</span></span>
+                                <textarea class="pickin wideinput" rows="3" oninput={handleNrReason} placeholder="For example: the customer asked not to be contacted, or was answered by phone"></textarea>
+                            </label>
+                        </div>
+                        <footer class="cq-modal-foot"><button class="cq-btn-outline" onclick={handleNrCancel}>Cancel</button><button class="cq-btn-primary" onclick={handleNrSave} disabled={cantNr}>Save</button></footer>
+                    </section>
+                </div>
+            </template>
+
+            <!-- Send back to the owner: the reason -->
+            <template if:true={backAsking}>
+                <div class="cq-modal-back" onkeydown={handleBackKey}>
+                    <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="bk-head">
+                        <header class="cq-modal-head"><h2 id="bk-head" class="cq-modal-title">Send Back</h2><button class="cq-modal-x" aria-label="Close" onclick={handleBackCancel}>&times;</button></header>
+                        <div class="cq-modal-body">
+                            <label class="cq-field"><span class="cq-label">What Needs More Work?<span class="cq-req">*</span></span>
+                                <textarea class="pickin wideinput" rows="3" oninput={handleBackReason}></textarea>
+                            </label>
+                        </div>
+                        <footer class="cq-modal-foot"><button class="cq-btn-outline" onclick={handleBackCancel}>Cancel</button><button class="cq-btn-primary" onclick={handleBackSend} disabled={cantBack2}>Send Back</button></footer>
+                    </section>
+                </div>
+            </template>
+
+            <!-- Sign to close, when CQ's policy asks for a signature -->
+            <template if:true={signOpen}>
+                <div class="cq-modal-back" onkeydown={handleSignKey}>
+                    <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="sg-head">
+                        <header class="cq-modal-head"><h2 id="sg-head" class="cq-modal-title">Sign to Close</h2><span class="cq-sub block">{signMeaning}</span><button class="cq-modal-x" aria-label="Close" onclick={handleSignCancel}>&times;</button></header>
+                        <div class="cq-modal-body">
+                            <template if:true={cs.signComment}>
+                                <label class="cq-field"><span class="cq-label">Comment<span class="cq-req">*</span></span><textarea class="pickin wideinput" rows="2" oninput={handleSignComment}></textarea></label>
+                            </template>
+                            <label class="cq-field"><span class="cq-label">Your Password<span class="cq-req">*</span></span><input class="pickin" type="password" autocomplete="current-password" oninput={handleSignPass}/></label>
+                            <template if:true={error}><div class="cq-msg crit">{error}</div></template>
+                        </div>
+                        <footer class="cq-modal-foot"><button class="cq-btn-outline" onclick={handleSignCancel}>Cancel</button><button class="cq-btn-primary" onclick={handleSignGo} disabled={cantSign}>Sign and Close</button></footer>
                     </section>
                 </div>
             </template>

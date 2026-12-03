@@ -4,6 +4,16 @@ import getView from '@salesforce/apex/CqComplaintWorkspace.getView';
 import searchComplaints from '@salesforce/apex/CqComplaintWorkspace.searchComplaints';
 import saveDecision from '@salesforce/apex/CqComplaintWorkspace.saveDecision';
 import setFieldAction from '@salesforce/apex/CqComplaintWorkspace.setFieldAction';
+import getState from '@salesforce/apex/CqComplaintClose.getState';
+import saveReply from '@salesforce/apex/CqComplaintClose.saveReply';
+import writeAgain from '@salesforce/apex/CqComplaintClose.writeAgain';
+import sendReply from '@salesforce/apex/CqComplaintClose.sendReply';
+import noReply from '@salesforce/apex/CqComplaintClose.noReply';
+import reopenReply from '@salesforce/apex/CqComplaintClose.reopenReply';
+import closeComplaint from '@salesforce/apex/CqComplaintClose.closeComplaint';
+import sendToApprover from '@salesforce/apex/CqComplaintClose.sendToApprover';
+import sendBack from '@salesforce/apex/CqComplaintClose.sendBack';
+import takeBack from '@salesforce/apex/CqComplaintClose.takeBack';
 
 const STEPS = ['Is It a Complaint?', 'Product History', 'Investigate', 'Respond to Customer', 'Close'];
 const GLANCE = 'Complaint at a Glance';
@@ -47,8 +57,49 @@ export default class CqComplaintWorkspace extends LightningElement {
     faReason = '';
     faBusy = false;
     faError;
+    // steps 4 and 5
+    cs;
+    subj = '';
+    body = '';
+    replyBusy = false;
+    rewriteAsk = false;
+    nrAsking = false;
+    nrReason = '';
+    summary = '';
+    codeId;
+    who = 'me';
+    approverId;
+    closeBusy = false;
+    signOpen = false;
+    signPass = '';
+    signComment = '';
+    backAsking = false;
+    backReason = '';
 
     connectedCallback() { this.load(); }
+    // A textarea's value is set here: binding value={...} on a textarea can leave it blank when the text arrives after first paint.
+    renderedCallback() {
+        const put = (el, text) => {
+            if (el && el.value !== (text || '') && this.template.activeElement !== el) { el.value = text || ''; }
+        };
+        put(this.template.querySelector('textarea.letter'), this.body);
+        put(Array.from(this.template.querySelectorAll('textarea')).find((t) => t.rows === 5), this.summary);
+    }
+    async loadState() {
+        try {
+            this.cs = await getState({ recordId: this.recordId });
+            this.takeState(this.cs);
+        } catch (e) { this.error = this.msg(e, 'Could not read the reply and close details.'); }
+    }
+    takeState(cs) {
+        this.cs = cs;
+        this.subj = cs.subject || '';
+        this.body = cs.body || '';
+        this.summary = cs.summary || '';
+        this.codeId = cs.codeId;
+        this.approverId = cs.approverId || (cs.approvers && cs.approvers.length ? cs.approvers[0].id : undefined);
+        this.who = cs.asked ? 'approver' : this.who;
+    }
     async load() {
         try {
             this.v = await getView({ recordId: this.recordId });
@@ -56,6 +107,7 @@ export default class CqComplaintWorkspace extends LightningElement {
             this.resolution = this.v.resolution || this.v.suggestResolution;
             this.ctype = this.v.complaintType || this.v.suggestType;
             this.dupOf = this.v.parentId;
+            if (!this.cs) { this.loadState(); }
         } catch (e) { this.loadError = this.msg(e, 'Could not read this complaint.'); }
     }
     msg(e, f) { return (e && e.body && e.body.message) || (e && e.message) || f; }
@@ -80,11 +132,11 @@ export default class CqComplaintWorkspace extends LightningElement {
     get decided() { return !!this.v.resolution && (this.v.resolution !== 'Complaint' || !!this.v.complaintType); }
     get railSteps() {
         const subs = [this.decided ? this.v.resolution + (this.v.complaintType ? ' · ' + this.v.complaintType : '') : 'Not Decided',
-            this.phrSub, this.invSub, 'Not Built Yet', 'Not Built Yet'];
-        return STEPS.map((label, i) => ({ label, sub: subs[i], done: (i === 0 && this.decided) || (i === 1 && !!this.v.phrComplete) || (i === 2 && !!this.v.invComplete), active: i === this.step }));
+            this.phrSub, this.invSub, this.replySub, this.closeSub];
+        return STEPS.map((label, i) => ({ label, sub: subs[i], done: (i === 0 && this.decided) || (i === 1 && !!this.v.phrComplete) || (i === 2 && !!this.v.invComplete) || (i === 3 && this.replyDone) || (i === 4 && this.isClosed), active: i === this.step }));
     }
     get decidedText() { return this.railSteps[0].sub; }
-    get progress() { return ((this.decided ? 1 : 0) + (this.v.phrComplete ? 1 : 0) + (this.v.invComplete ? 1 : 0)) + ' of ' + STEPS.length + ' steps complete'; }
+    get progress() { return ((this.decided ? 1 : 0) + (this.v.phrComplete ? 1 : 0) + (this.v.invComplete ? 1 : 0) + (this.replyDone ? 1 : 0) + (this.isClosed ? 1 : 0)) + ' of ' + STEPS.length + ' steps complete'; }
     // step 2: Product History
     get phrSub() {
         if (!this.v.phrId) { return 'No Review Yet'; }
@@ -119,7 +171,6 @@ export default class CqComplaintWorkspace extends LightningElement {
     handleBack() { if (this.step > 0) { this.go(this.step - 1); } }
     handleNext() { if (this.step < STEPS.length - 1) { this.go(this.step + 1); } }
     get showDecide() { return this.step === 0; }
-    get showLater() { return this.step > 2; }
     // step 3: Investigate
     get invSub() {
         if (!this.v.invId) { return 'No Investigation Yet'; }
@@ -143,7 +194,6 @@ export default class CqComplaintWorkspace extends LightningElement {
     get undecided() { return !this.decided; }
     get hasInvStands() { return !!this.v.standsOut; }
     handleOpenInv() { window.location.assign(this.href(this.v.invId)); }
-    get laterTitle() { return STEPS[this.step]; }
 
     // step 1: Field Action Review, the same card as on a nonconformance (the complaint is another source of the same review)
     get fa() { return this.v.fa || {}; }
@@ -268,5 +318,170 @@ export default class CqComplaintWorkspace extends LightningElement {
             try { await notifyRecordUpdateAvailable([{ recordId: this.recordId }]); } catch (e) { /* refreshes later */ }
         } catch (e) { this.error = this.msg(e, 'The decision was not saved.'); }
         this.saving = false;
+    }
+
+    // ---------------------------------------------------------------- step 4: Respond to Customer
+    get hasCs() { return !!this.cs; }
+    get replyDone() { return !!this.cs && (this.cs.replyStatus === 'Sent' || this.cs.replyStatus === 'No Reply'); }
+    get replySub() {
+        if (!this.cs) { return '…'; }
+        if (this.cs.replyStatus === 'Sent') { return 'Sent' + (this.cs.sentOn ? ' ' + new Date(this.cs.sentOn).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' }) : ''); }
+        if (this.cs.replyStatus === 'No Reply') { return 'No Reply Needed'; }
+        return this.cs.saved ? 'Draft Saved' : 'Draft · Not Sent';
+    }
+    get showRespond() { return this.step === 3 && !!this.cs; }
+    get replyTag() {
+        const st = this.cs.replyStatus;
+        if (st === 'Sent') { return { text: 'Sent ' + (this.cs.sentOn ? new Date(this.cs.sentOn).toLocaleDateString() : ''), cls: 'cq-pill soft pos' }; }
+        if (st === 'No Reply') { return { text: 'No Reply Needed', cls: 'cq-pill soft neu' }; }
+        return { text: 'Not Sent', cls: 'cq-pill soft warn' };
+    }
+    get replySettled() { return this.replyDone; }
+    get replyOpen() { return !this.replyDone && !this.readOnly && this.cs.status !== 'Closed'; }
+    get replyLocked() { return !this.replyOpen || this.replyBusy; }
+    get toLine() { return this.cs.contactName ? this.cs.contactName + (this.cs.contactTitle ? ', ' + this.cs.contactTitle : '') + (this.cs.contactEmail ? ' <' + this.cs.contactEmail + '>' : '') : 'No contact on this complaint'; }
+    get draftNote() { return this.cs.draftedFrom ? 'Drafted from ' + this.cs.draftedFrom + '.' : 'Drafted from the complaint.'; }
+    get replyTitle() { return 'Reply to ' + (this.cs.contactName || 'the Customer'); }
+    get isEdited() { return this.body !== (this.cs.body || '') || this.subj !== (this.cs.subject || ''); }
+    get cantSendReply() { return this.replyLocked || !this.subj.trim() || !this.body.trim() || !this.cs.contactId; }
+    get cantSaveReply() { return this.replyLocked || !this.isEdited; }
+    get sentNote() { return this.cs.replyStatus === 'Sent' ? 'Sent' + (this.cs.sentBy ? ' by ' + this.cs.sentBy : '') + (this.cs.sentOn ? ' on ' + new Date(this.cs.sentOn).toLocaleString() : '') + '. The letter is kept on the complaint.' : null; }
+    get noReplyNote() { return this.cs.replyStatus === 'No Reply' ? 'No reply needed: ' + this.cs.noReplyReason : null; }
+    get canReopenReply() { return this.cs.replyStatus === 'No Reply' && !this.readOnly && this.cs.status !== 'Closed'; }
+    handleSubj(event) { this.subj = event.target.value; }
+    handleBody(event) { this.body = event.target.value; }
+    async runReply(fn, okText) {
+        this.replyBusy = true; this.error = undefined; this.notice = undefined;
+        try {
+            const r = await fn();
+            const cs = r && r.state ? r.state : r;
+            this.takeState(cs);
+            this.notice = okText || (r && r.message);
+            try { await notifyRecordUpdateAvailable([{ recordId: this.recordId }]); } catch (e) { /* refreshes later */ }
+        } catch (e) { this.error = this.msg(e, 'That did not work.'); }
+        this.replyBusy = false;
+    }
+    handleSaveReply() { if (!this.cantSaveReply) { this.runReply(() => saveReply({ recordId: this.recordId, subject: this.subj, body: this.body }), 'Draft saved on ' + this.cs.complaintName + '.'); } }
+    handleWriteAgain() {
+        if (this.replyLocked) { return; }
+        if (this.isEdited && !this.rewriteAsk) { this.rewriteAsk = true; return; }
+        this.rewriteAsk = false;
+        this.runReply(() => writeAgain({ recordId: this.recordId }), 'The letter was written again from the complaint.');
+    }
+    handleRewriteCancel() { this.rewriteAsk = false; }
+    handleSendReply() {
+        if (this.cantSendReply) { return; }
+        this.runReply(() => sendReply({ recordId: this.recordId, subject: this.subj, body: this.body }));
+    }
+    handleNoReply() { if (!this.replyLocked) { this.nrAsking = true; this.nrReason = ''; } }
+    handleNrReason(event) { this.nrReason = event.target.value; }
+    handleNrCancel() { this.nrAsking = false; }
+    handleNrKey(event) { if (event.key === 'Escape') { this.nrAsking = false; } }
+    get cantNr() { return this.replyBusy || !this.nrReason.trim(); }
+    async handleNrSave() {
+        if (this.cantNr) { return; }
+        await this.runReply(() => noReply({ recordId: this.recordId, reason: this.nrReason }), 'Marked No Reply Needed.');
+        this.nrAsking = false;
+    }
+    handleReopenReply() { this.runReply(() => reopenReply({ recordId: this.recordId }), 'The reply is open again.'); }
+
+    // ---------------------------------------------------------------- step 5: Close
+    get isClosed() { return !!this.cs && this.cs.closed; }
+    get closeSub() {
+        if (!this.cs) { return '…'; }
+        if (this.cs.closed) { return 'Closed' + (this.cs.closedOn ? ' ' + new Date(this.cs.closedOn + 'T00:00:00').toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' }) : ''); }
+        if (this.cs.asked) { return 'With ' + (this.cs.approverName || 'Approver'); }
+        return this.cs.allDone ? 'Ready to Close' : 'Not Ready';
+    }
+    get showClose() { return this.step === 4 && !!this.cs; }
+    get showCloseForm() { return !this.cs.closed; }
+    get checkRows() {
+        return this.cs.checks.map((k) => ({ ...k, key: k.label, cls: 'chk' + (k.done ? ' ok' : ' todo'), mark: k.done ? '✓' : '!' }));
+    }
+    get doneCount() { return this.cs.checks.filter((k) => k.done).length; }
+    get doneTag() {
+        return this.cs.allDone ? { text: 'All Done ' + this.doneCount + ' of ' + this.cs.checks.length, cls: 'cq-pill soft pos' }
+            : { text: this.doneCount + ' of ' + this.cs.checks.length + ' Done', cls: 'cq-pill soft warn' };
+    }
+    handleCheckGo(event) { this.go(Number(event.currentTarget.dataset.step)); }
+    get codeOpts() { return (this.cs.codes || []).map((c) => ({ value: c.id, label: c.name + (c.category ? ' · ' + c.category : ''), selected: c.id === this.codeId })); }
+    get approverOpts() { return (this.cs.approvers || []).map((a) => ({ value: a.id, label: a.name, selected: a.id === this.approverId })); }
+    get noApprovers() { return !this.cs.approvers || this.cs.approvers.length === 0; }
+    get codeHint() { return this.cs.codeSuggested && this.codeId === this.cs.codeId ? '✦ CQ.AI picked this from the report and the investigation. Change it if it is not right.' : 'CQ will not close a complaint without a Conclusion Code.'; }
+    get closeLocked() { return !this.cs.canClose && !this.cs.canWork || this.closeBusy; }
+    get closeIsMe() { return this.who === 'me'; }
+    get whoOpts() {
+        return [
+            { value: 'me', label: this.cs.iAmApprover ? 'I’ll Close It' : 'I’ll Close It', desc: 'Close it now with CQ’s Close.', on: this.who === 'me' },
+            { value: 'approver', label: 'Send to an Approver', desc: 'The approver closes it, or sends it back to you.', on: this.who === 'approver' }
+        ].map((o) => ({ ...o, cls: 'rrow' + (o.on ? ' on' : ''), checked: String(o.on) }));
+    }
+    get showWho() { return this.cs.canWork && !this.cs.asked; }
+    get showAsked() { return this.cs.asked; }
+    get askedLine() { return this.cs.iAmApprover ? (this.cs.askedBy || 'The owner') + ' sent you ' + this.cs.complaintName + ' to close. Close it, or send it back with a reason.'
+        : 'Sent to ' + this.cs.approverName + ' to close' + (this.cs.askedBy ? ' by ' + this.cs.askedBy : '') + '. They close it, or send it back to you.'; }
+    get canTakeBack() { return this.cs.asked && !this.cs.iAmApprover && this.cs.canWork; }
+    get canSendBack() { return this.cs.asked && (this.cs.iAmApprover || this.cs.canWork); }
+    get showCloseBtn() { return this.cs.canClose && (this.who === 'me' || this.cs.asked); }
+    get showSendBtn() { return this.cs.canWork && !this.cs.asked && this.who === 'approver'; }
+    get cantClose() { return this.closeBusy || !this.cs.allDone || !this.summary.trim() || !this.codeId; }
+    get cantSend() { return this.closeBusy || !this.cs.allDone || !this.approverId || this.noApprovers; }
+    get closeBlock() {
+        if (!this.cs.allDone) { return 'Finish the steps marked above first.'; }
+        if (!this.summary.trim()) { return 'Write the closing summary.'; }
+        if (!this.codeId) { return 'Choose a Conclusion Code.'; }
+        return null;
+    }
+    handleSummary(event) { this.summary = event.target.value; }
+    handleCode(event) { this.codeId = event.target.value; }
+    handleWho(event) { if (this.cs.canWork) { this.who = event.currentTarget.dataset.v; } }
+    handleApprover(event) { this.approverId = event.target.value; }
+    async runClose(fn) {
+        this.closeBusy = true; this.error = undefined; this.notice = undefined;
+        try {
+            const r = await fn();
+            this.takeState(r && r.state ? r.state : r);
+            this.notice = r && r.message ? r.message : undefined;
+            this.signOpen = false; this.signPass = '';
+            try { await notifyRecordUpdateAvailable([{ recordId: this.recordId }]); } catch (e) { /* refreshes later */ }
+            this.v = await getView({ recordId: this.recordId });
+        } catch (e) { this.error = this.msg(e, 'That did not work.'); this.signOpen = this.signOpen && !!this.signPass; }
+        this.closeBusy = false;
+    }
+    handleCloseNow() {
+        if (this.cantClose) { return; }
+        if (this.cs.signRequired) { this.signOpen = true; this.signPass = ''; this.signComment = ''; return; }
+        this.doClose();
+    }
+    doClose() { return this.runClose(() => closeComplaint({ recordId: this.recordId, summary: this.summary, codeId: this.codeId, password: this.signPass, comment: this.signComment })); }
+    handleSignPass(event) { this.signPass = event.target.value; }
+    handleSignComment(event) { this.signComment = event.target.value; }
+    get signMeaning() { return this.cs.signPurpose || 'Closing ' + this.cs.complaintName; }
+    get cantSign() { return this.closeBusy || !this.signPass || (this.cs.signComment && !this.signComment.trim()); }
+    handleSignGo() { if (!this.cantSign) { this.doClose(); } }
+    handleSignCancel() { this.signOpen = false; this.signPass = ''; }
+    handleSignKey(event) { if (event.key === 'Escape') { this.handleSignCancel(); } }
+    handleSendApprover() {
+        if (this.cantSend) { return; }
+        this.runClose(() => sendToApprover({ recordId: this.recordId, approverId: this.approverId, summary: this.summary, codeId: this.codeId, note: null }));
+    }
+    handleTakeBack() { this.runClose(() => takeBack({ recordId: this.recordId })); }
+    handleBackAsk() { this.backAsking = true; this.backReason = ''; }
+    handleBackReason(event) { this.backReason = event.target.value; }
+    handleBackCancel() { this.backAsking = false; }
+    handleBackKey(event) { if (event.key === 'Escape') { this.backAsking = false; } }
+    get cantBack2() { return this.closeBusy || !this.backReason.trim(); }
+    async handleBackSend() {
+        if (this.cantBack2) { return; }
+        await this.runClose(() => sendBack({ recordId: this.recordId, reason: this.backReason }));
+        this.backAsking = false;
+    }
+    get closedLines() {
+        return [
+            { key: 'cb', label: 'Closed By', value: this.dash(this.cs.closedBy) },
+            { key: 'co', label: 'Closed On', value: this.cs.closedOn ? new Date(this.cs.closedOn + 'T00:00:00').toLocaleDateString() : '—' },
+            { key: 'cc', label: 'Conclusion Code', value: this.dash(this.cs.codeName) },
+            { key: 'cr', label: 'Customer Reply', value: this.cs.replyStatus === 'Sent' ? 'Sent' : this.cs.replyStatus === 'No Reply' ? 'No reply needed' : '—' }
+        ];
     }
 }

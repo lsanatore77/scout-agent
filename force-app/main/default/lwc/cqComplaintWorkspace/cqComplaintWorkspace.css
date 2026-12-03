@@ -44,3 +44,16 @@
 .kard { display: flex; flex-direction: column; gap: 8px; min-width: 0; box-sizing: border-box; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--cq-line); background: var(--cq-bg); }
 .kard.off { opacity: .5; pointer-events: none; user-select: none; background: var(--cq-surface); }
 .cq-chip:disabled { opacity: 0.6; }
+/* steps 4 and 5: the reply and the close checklist */
+.facts.wide { grid-template-columns: 5rem 1fr; margin-bottom: 8px; }
+.wideinput { max-width: none; }
+.letter { font-family: inherit; line-height: 1.45; resize: vertical; }
+.actrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.chk { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; padding: 7px 0; border-top: 1px solid var(--cq-line); }
+.chk:first-of-type { border-top: none; }
+.chk .mk { width: 1.2rem; font-weight: 700; }
+.chk.ok .mk { color: var(--cq-pos, #2e844a); }
+.chk.todo .mk { color: var(--cq-warn, #b45309); }
+.chk .cl { flex: 0 0 11rem; font-weight: 700; }
+.chk .cd { flex: 1 1 14rem; min-width: 0; color: var(--cq-muted); }
+.chk.todo .cd { color: var(--cq-warn, #b45309); }

@@ -256,13 +256,15 @@ public with sharing class CqComplaintWorkspace {
                 v.invId = c.compliancequest__SQX_Primary_Investigation__c;
             }
         }
+        Schema.RecordTypeInfo rti = Schema.SObjectType.compliancequest__SQX_Investigation__c.getRecordTypeInfosByDeveloperName().get('Complaint_Investigation');
+        Id complaintInvType = rti == null ? null : rti.getRecordTypeId();
         List<compliancequest__SQX_Investigation__c> linked = [
-            SELECT Id, Name, compliancequest__Status__c, RecordType.DeveloperName FROM compliancequest__SQX_Investigation__c
+            SELECT Id, Name, compliancequest__Status__c, RecordTypeId FROM compliancequest__SQX_Investigation__c
             WHERE compliancequest__SQX_Complaint__c = :v.complaintId ORDER BY CreatedDate DESC];
         v.invCount = linked.size();
         if (v.invId == null) {
             for (compliancequest__SQX_Investigation__c i : linked) {
-                if (i.RecordType.DeveloperName == 'Complaint_Investigation') { v.invId = i.Id; break; }
+                if (complaintInvType != null && i.RecordTypeId == complaintInvType) { v.invId = i.Id; break; }
             }
             if (v.invId == null && !linked.isEmpty()) { v.invId = linked[0].Id; }
         }
