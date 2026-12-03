@@ -48,6 +48,7 @@
                         <button class="cq-btn-outline" onclick={handleOpenRecord}>Open {v.name}</button>
                     </div>
                 </section>
+                <template if:true={v.hasFile}><c-cq-file-viewer document-id={v.fileId}></c-cq-file-viewer></template>
                 <template if:true={hasPrev}>
                     <section class="cq-sec">
                         <div class="cq-sec-head"><h3 class="cq-step-title nom">Compare With</h3></div>

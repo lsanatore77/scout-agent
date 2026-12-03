@@ -1,0 +1,21 @@
+<template>
+    <template if:true={hasFile}>
+        <div class="viewer">
+            <div class="vbar">
+                <span class="cq-strong">{title}</span>
+                <span class="cq-grow"></span>
+                <button class="cq-btn-outline" onclick={handlePreview}>Open Full Preview</button>
+            </div>
+            <template if:true={waiting}><div class="pad cq-sub">Getting the pages ready&hellip;</div></template>
+            <template if:true={error}><div class="cq-msg crit">{error}</div></template>
+            <template if:true={note}><div class="pad cq-note">{note}</div></template>
+            <template if:true={hasPages}>
+                <div class="pages">
+                    <template for:each={pages} for:item="p">
+                        <img key={p.key} class="pg" src={p.src} alt={p.label} data-n={p.n} onload={handleLoaded} onerror={handleMissing}>
+                    </template>
+                </div>
+            </template>
+        </div>
+    </template>
+</template>
