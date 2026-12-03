@@ -1220,9 +1220,9 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
         const rows = [
             { key: 'c', k: 'Conclusion', v: this.dash(v.conclusion || this.conclusion) },
             { key: 'rc', k: 'Root Causes', v: causes.length ? causes.map((c) => [c.code || c.category, c.description].filter((x) => x).join(': ')).join(' · ') : 'None recorded' },
-            { key: 'a', k: 'Actions', v: this.plans.length ? this.planMix : 'None' },
-            { key: 'r', k: 'Response', v: this.dash((this.result && this.result.responseName) || v.responseName) }
+            { key: 'a', k: 'Actions', v: this.plans.length ? this.planMix : 'None' }
         ];
+        if (v.ncId) { rows.push({ key: 'r', k: 'Response', v: this.dash((this.result && this.result.responseName) || v.responseName) }); }
         if (this.result && this.result.signed) {
             rows.push({ key: 'sig', k: 'Signature', v: 'Signed by you for Submitting Investigation' });
         }
@@ -1231,7 +1231,9 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
         }
         if (v.isComplete) {
             rows.push({ key: 'by', k: 'Completed By', v: [v.completedBy, v.completedOn ? this.dateText(v.completedOn) : null].filter((x) => x).join(' · ') || '—' });
-            rows.push({ key: 'n', k: 'Next', v: (v.ncName || 'The NC') + ' is in ' + this.dash(v.ncStage) + (v.openActions ? ': ' + this.plural(v.openActions, 'action is', 'actions are') + ' open.' : '.') });
+            rows.push({ key: 'n', k: 'Next', v: !v.ncId && v.complaintId
+                ? (v.complaintName || 'The complaint') + ': the Investigation task is complete. Carry on with the complaint.'
+                : (v.ncName || 'The NC') + ' is in ' + this.dash(v.ncStage) + (v.openActions ? ': ' + this.plural(v.openActions, 'action is', 'actions are') + ' open.' : '.') });
         } else if (v.inApproval) {
             rows.push({ key: 'n', k: 'Next', v: 'The approvers review it; once approved, ' + (v.ncName || 'the NC') + ' moves to Implement.' });
         }

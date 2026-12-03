@@ -5,7 +5,8 @@
  * action plans and analysis tools, and whether it is complete or waiting for approval.
  *
  * A complaint investigation (Lou, 3 Dec: identical except the source is a complaint) reads the complaint's facts instead of the NC's,
- * is worked on by the investigation's owner or an administrator, and has no dispositions. Completing it from here is not built yet.
+ * is worked on by the investigation's owner or an administrator, and has no dispositions. Completing it (completeForComplaint)
+ * needs no response and no approval: CQ completes the investigation and the complaint's Investigation task in the same request.
  *
  * saveActions() saves the Actions step as CQ action plans on the investigation. On an NC the workspace adds corrections
  * only (Lou, 27 Nov): removing the cause is a corrective or preventive action, and those go to a CAPA, where CQ checks they
@@ -352,9 +353,7 @@ public with sharing class CqInvestigationWorkspace {
             SELECT Id, compliancequest__Status__c, compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Nonconformance__r.Name,
                    compliancequest__SQX_Nonconformance__r.compliancequest__Investigation_Approval__c
             FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH USER_MODE];
-        if (inv.compliancequest__SQX_Nonconformance__c == null) {
-            throw new AuraHandledException('Completing a complaint investigation is not built in this workspace yet. Your root causes and actions are saved; complete the Investigation task on the complaint in CQ.');
-        }
+        if (inv.compliancequest__SQX_Nonconformance__c == null) { return completeForComplaint(invId, inv.compliancequest__Status__c, conclusion, summary, actionsPayload); }
         refuseWhileDispositionsOpen(inv.compliancequest__SQX_Nonconformance__c, inv.compliancequest__SQX_Nonconformance__r.Name);
 
         Result res = new Result();
@@ -399,6 +398,39 @@ public with sharing class CqInvestigationWorkspace {
         } catch (SecurityException e) {
             Database.rollback(sp);
             throw new AuraHandledException('The investigation was not submitted: ' + CqSave.DENIED);
+        }
+        return res;
+    }
+
+    /**
+     * A complaint investigation (probed on a real complaint, 3 Dec): no response and no approval. CQ completes it in the same
+     * request: the investigation goes to Completed, its Investigation task on the complaint to Complete, and the complaint's
+     * Primary Investigation is set. Same order as for an NC: initiate a Draft, save conclusion and summary, close open tools, complete.
+     */
+    static Result completeForComplaint(Id invId, String status, String conclusion, String summary, String actionsPayload) {
+        Result res = new Result();
+        Savepoint sp = Database.setSavepoint();
+        try {
+            if (actionsPayload != null) { saveActions(invId, actionsPayload); }
+            if (status == 'Draft') {
+                update as user new compliancequest__SQX_Investigation__c(Id = invId, compliancequest__Activity_Code__c = INITIATE);
+            }
+            update as user new compliancequest__SQX_Investigation__c(Id = invId, compliancequest__Conclusion__c = conclusion,
+                compliancequest__Investigation_Summary__c = CqInvestigationSummary.toHtml(summary));
+            for (compliancequest__SQX_Investigation_Tool__c t : [
+                    SELECT Id, Name FROM compliancequest__SQX_Investigation_Tool__c
+                    WHERE compliancequest__SQX_Investigation__c = :invId AND compliancequest__Status__c != 'Complete' WITH USER_MODE]) {
+                update as user new compliancequest__SQX_Investigation_Tool__c(Id = t.Id, compliancequest__Activity_Code__c = COMPLETE);
+                res.toolsCompleted.add(t.Name);
+            }
+            update as user new compliancequest__SQX_Investigation__c(Id = invId, compliancequest__Activity_Code__c = COMPLETE,
+                compliancequest__Activity_Comment__c = 'Completed from the CQ.AI Investigation workspace');
+        } catch (DmlException e) {
+            Database.rollback(sp);
+            throw new AuraHandledException('The investigation was not completed: ' + e.getDmlMessage(0));
+        } catch (SecurityException e) {
+            Database.rollback(sp);
+            throw new AuraHandledException('The investigation was not completed: ' + CqSave.DENIED);
         }
         return res;
     }

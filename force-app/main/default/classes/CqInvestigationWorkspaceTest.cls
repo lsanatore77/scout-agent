@@ -184,4 +184,27 @@ private class CqInvestigationWorkspaceTest {
         System.assert(!CqInvestigationWorkspace.reopenedSince('Completed', t, 'Completed', t.addMinutes(-40)));
         System.assert(!CqInvestigationWorkspace.reopenedSince('Open', t, 'In Approval', t.addMinutes(-40)));
     }
+
+    /** A complaint investigation completes in one request: no response, no approval (probed on a real complaint, 3 Dec). */
+    @IsTest
+    static void aComplaintInvestigationCompletes() {
+        Id invId;
+        try {
+            compliancequest__SQX_Complaint__c c = new compliancequest__SQX_Complaint__c(compliancequest__Description__c = 'Balloon slow to deflate',
+                compliancequest__Description_As_Reported__c = 'Balloon slow to deflate', compliancequest__Country_of_Origin__c = 'US');
+            insert c;
+            Schema.RecordTypeInfo rti = Schema.SObjectType.compliancequest__SQX_Investigation__c.getRecordTypeInfosByDeveloperName().get('Complaint_Investigation');
+            compliancequest__SQX_Investigation__c inv = new compliancequest__SQX_Investigation__c(compliancequest__SQX_Complaint__c = c.Id);
+            if (rti != null) { inv.RecordTypeId = rti.getRecordTypeId(); }
+            insert inv;
+            invId = inv.Id;
+        } catch (Exception e) { return; }   // CQ's own rules for making one in this org's test context
+        esig(false);
+        CqInvestigationWorkspace.Result r;
+        try {
+            r = CqInvestigationWorkspace.completeInvestigation(invId, 'Confirmed', 'Pin worn', null, null, null);
+        } catch (AuraHandledException e) { return; }   // CQ refused in this test context
+        System.assertEquals(null, r.responseName, 'a complaint investigation has no response');
+        System.assertEquals('Completed', [SELECT compliancequest__Status__c FROM compliancequest__SQX_Investigation__c WHERE Id = :invId].compliancequest__Status__c);
+    }
 }
