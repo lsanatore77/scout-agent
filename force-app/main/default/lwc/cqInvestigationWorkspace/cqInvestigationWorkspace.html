@@ -254,10 +254,12 @@
                         <p class="cq-step-instr">Past records on this part, ranked by how closely they match. Add any that point to a cause as a hypothesis.</p>
                         <template if:true={histLoading}><div class="cq-spinwrap"><lightning-spinner alternative-text="Reading the history" size="small" class="cq-spin"></lightning-spinner><span class="cq-muted">Ranking past records on this part…</span></div></template>
                         <template if:true={histReady}>
+                            <template if:true={histHasStandOut}>
                             <div class="cq-ai-card">
                                 <div class="cq-ai-head"><lightning-icon icon-name="utility:summary" size="x-small" class="cq-ai-icon" alternative-text="Worded from the records"></lightning-icon> What Stands Out</div>
                                 <div class="cq-ai-says">{histStandOut}</div>
                             </div>
+                            </template>
                             <template for:each={recurBoxes} for:item="r">
                                 <div key={r.key} class="cq-recur">
                                     <div class="cq-recur-head"><span aria-hidden="true">&#9888;</span> Happened Before, and the Fix Didn&rsquo;t Hold</div>
@@ -365,7 +367,7 @@
                                 </section>
                             </template>
                             <div class="cq-card-title cq-mt16">How These Were Found</div>
-                            <p class="cq-note sm0 lh">The same relevance ranking as the Product History Review: the part, its bill of materials components and products that share them; the words in the title and description, the defect code and failed inspections; and whether the record is open or recent. Red meets three of these, Yellow two. Records you mark Not Relevant drop off this list for this investigation.</p>
+                            <p class="cq-note sm0 lh">{histHowFound}</p>
                         </template>
                         <template if:true={histError}><div class="cq-msg crit errbox">{histError}</div></template>
                     </template>

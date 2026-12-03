@@ -36,6 +36,7 @@ public with sharing class CqInvestigationHistory {
         @AuraEnabled public List<Item> recurrences = new List<Item>();  // happened before, and the fix did not hold
         @AuraEnabled public List<Dismissed> dismissed = new List<Dismissed>();
         @AuraEnabled public List<String> categories = new List<String>();
+        @AuraEnabled public Boolean bomRead = false;   // false when the person cannot read CQ's PLM objects: only the part itself was searched
     }
 
     @AuraEnabled
@@ -119,6 +120,8 @@ public with sharing class CqInvestigationHistory {
         PhrQmsRelevance.Input inp = new PhrQmsRelevance.Input();
         inp.ownPartId = src.partId;
         inp.componentIds = components(src.partId);
+        v.bomRead = Schema.sObjectType.cqext__CQPLM_Part_Revision__c.isAccessible() && Schema.sObjectType.cqext__CQPLM_Assembly__c.isAccessible()
+            && Schema.sObjectType.cqext__CQPLM_Assembly_line_Item__c.isAccessible();
         if (String.isNotBlank(src.lot)) { inp.lots.add(src.lot); }
         inp.symptomText = src.text;
         inp.complaintCodeId = src.codeId;

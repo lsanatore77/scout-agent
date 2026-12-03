@@ -959,8 +959,14 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
         if (open.length) { lines.push(this.joinAnd(open.map((i) => i.name)) + (open.length === 1 ? ' is' : ' are') + ' still open on a similar problem.'); }
         const ins = h.items.filter((i) => i.type === 'Inspection');
         if (ins.length) { lines.push(ins.length + (ins.length === 1 ? ' inspection' : ' inspections') + ' on this part failed.'); }
-        if (!lines.length) { lines.push(h.items.length ? h.items.length + ' past records match this problem.' : 'Nothing in CQ matches this problem on this part.'); }
+        // nothing found: the note under the list already says so, so this box stays empty rather than repeat it
+        if (!lines.length) { if (!h.items.length) { return null; } lines.push(h.items.length + ' past records match this problem.'); }
         return lines.join(' ');
+    }
+    get histHasStandOut() { return !!this.histStandOut; }
+    get histHowFound() {
+        const bom = this.hist && this.hist.bomRead;
+        return 'The same relevance ranking as the Product History Review: the part' + (bom ? ', its bill of materials components and products that share them' : '') + '; the words in the title and description, the defect code and failed inspections; and whether the record is open or recent. Red meets three of these, Yellow two. Records you mark Not Relevant drop off this list for this investigation.' + (bom ? '' : ' Your access does not include CQ\'s bill of materials, so only the part itself was searched.');
     }
     get recurBoxes() {
         return (this.hist ? this.hist.recurrences : []).map((r) => ({
