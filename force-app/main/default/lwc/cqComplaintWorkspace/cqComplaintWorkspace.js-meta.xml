@@ -3,7 +3,7 @@
     <apiVersion>62.0</apiVersion>
     <isExposed>true</isExposed>
     <masterLabel>CQ.AI Complaint Workspace</masterLabel>
-    <description>On a CQ Complaint: the complaint workspace (board 36). Step 1, Is It a Complaint?, sets CQ's Resolution and Complaint Type.</description>
+    <description>On a CQ Complaint: the complaint workspace (boards 36 to 40). Step 1, Is It a Complaint?, sets CQ's Resolution and Complaint Type; step 2 shows the Product History Review.</description>
     <targets>
         <target>lightning__RecordPage</target>
     </targets>
