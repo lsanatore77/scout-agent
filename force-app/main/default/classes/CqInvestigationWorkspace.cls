@@ -1,8 +1,11 @@
 /**
- * CqInvestigationWorkspace: the CQ.AI Investigation workspace on an NC's Investigation (or on the NC itself).
+ * CqInvestigationWorkspace: the CQ.AI Investigation workspace on an NC's Investigation (or on the NC itself), and on a complaint's Investigation.
  *
- * getView() gives what the steps show: the investigation, its NC (problem, triage, disposition), root causes,
+ * getView() gives what the steps show: the investigation, its NC (problem, triage, disposition) or its complaint, root causes,
  * action plans and analysis tools, and whether it is complete or waiting for approval.
+ *
+ * A complaint investigation (Lou, 3 Dec: identical except the source is a complaint) reads the complaint's facts instead of the NC's,
+ * is worked on by the investigation's owner or an administrator, and has no dispositions. Completing it from here is not built yet.
  *
  * saveActions() saves the Actions step as CQ action plans on the investigation. On an NC the workspace adds corrections
  * only (Lou, 27 Nov): removing the cause is a corrective or preventive action, and those go to a CAPA, where CQ checks they
@@ -266,6 +269,8 @@ public with sharing class CqInvestigationWorkspace {
         List<Object> raw = String.isBlank(payload) ? new List<Object>() : (List<Object>) JSON.deserializeUntyped(payload);
         Set<String> types = new Set<String>();
         for (Schema.PicklistEntry p : compliancequest__SQX_Action_Plan__c.compliancequest__Plan_Type__c.getDescribe().getPicklistValues()) { types.add(p.getValue()); }
+        // a complaint investigation may add any plan type (Lou, 3 Dec): corrective and preventive actions have no CAPA to go to here
+        Boolean onNc = [SELECT COUNT() FROM compliancequest__SQX_Investigation__c WHERE Id = :invId AND compliancequest__SQX_Nonconformance__c != null WITH SYSTEM_MODE] > 0;
         // CQ approves the plans when the investigation is first completed (they became actions) and refuses changes to them after a reopen
         Map<Id, compliancequest__SQX_Action_Plan__c> approved = new Map<Id, compliancequest__SQX_Action_Plan__c>();
         for (compliancequest__SQX_Action_Plan__c a : [
@@ -285,7 +290,7 @@ public with sharing class CqInvestigationWorkspace {
             String label = 'Action ' + n + ': ';
             if (String.isBlank(title)) { throw new AuraHandledException(label + 'enter what is to be done.'); }
             if (!types.contains(type)) { throw new AuraHandledException(label + 'choose Correction, Corrective or Preventive.'); }
-            if (String.isBlank(str(m.get('id'))) && type != CORRECTION) {
+            if (onNc && String.isBlank(str(m.get('id'))) && type != CORRECTION) {
                 throw new AuraHandledException(label + 'only corrections can be added on a nonconformance. To remove the cause, escalate to a CAPA.');
             }
             if (String.isBlank(due)) { throw new AuraHandledException(label + 'enter a due date.'); }

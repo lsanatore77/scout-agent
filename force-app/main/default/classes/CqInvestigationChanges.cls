@@ -53,8 +53,9 @@ public with sharing class CqInvestigationChanges {
         for (Schema.PicklistEntry p : Investigation_Hypothesis__c.Category__c.getDescribe().getPicklistValues()) { if (p.isActive()) { v.categories.add(p.getValue()); } }
         for (Schema.PicklistEntry p : Investigation_Change__c.Category__c.getDescribe().getPicklistValues()) { if (p.isActive()) { v.changeCategories.add(p.getValue()); } }
 
-        compliancequest__SQX_Investigation__c inv = [SELECT compliancequest__SQX_Nonconformance__c FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH USER_MODE];
+        compliancequest__SQX_Investigation__c inv = [SELECT compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Complaint__c FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH USER_MODE];
         Id ncId = inv.compliancequest__SQX_Nonconformance__c;
+        Id complaintId = inv.compliancequest__SQX_Complaint__c;
         Id partId; Id equipmentId; Set<String> lots = new Set<String>();
         if (ncId != null) {
             compliancequest__SQX_Nonconformance__c nc = [
@@ -72,6 +73,18 @@ public with sharing class CqInvestigationChanges {
                     WHERE compliancequest__SQX_Nonconformance__c = :ncId AND compliancequest__Lot_Number__c != null WITH USER_MODE]) {
                 lots.add(ip.compliancequest__Lot_Number__c);
             }
+        } else if (complaintId != null) {
+            // an investigation on a complaint: the same window, from the complaint's own dates, part and lot (Lou, 3 Dec)
+            compliancequest__SQX_Complaint__c c = [
+                SELECT compliancequest__Occurrence_Date__c, compliancequest__Aware_Date__c, CreatedDate, compliancequest__SQX_Part__c,
+                       compliancequest__SQX_Part__r.compliancequest__Part_Number__c, compliancequest__Lot_Number__c
+                FROM compliancequest__SQX_Complaint__c WHERE Id = :complaintId WITH USER_MODE];
+            if (c.compliancequest__Occurrence_Date__c != null) { v.startDate = toDate(c.compliancequest__Occurrence_Date__c); v.startFrom = 'Occurrence Date'; }
+            else if (c.compliancequest__Aware_Date__c != null) { v.startDate = toDate(c.compliancequest__Aware_Date__c); v.startFrom = 'Aware Date'; }
+            else { v.startDate = c.CreatedDate.date(); v.startFrom = 'Created Date'; }
+            partId = c.compliancequest__SQX_Part__c;
+            v.partNumber = c.compliancequest__SQX_Part__r == null ? null : c.compliancequest__SQX_Part__r.compliancequest__Part_Number__c;
+            if (String.isNotBlank(c.compliancequest__Lot_Number__c)) { lots.add(c.compliancequest__Lot_Number__c); }
         } else {
             v.startDate = Date.today(); v.startFrom = 'Today';
         }

@@ -132,12 +132,15 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
     /** The header fields the shared frame (c-cq-ws-shell) draws; the risk level in its colour. */
     get headerFields() {
         const tone = { low: 'pos', medium: 'warn', high: 'crit' }[(this.v.risk || '').toLowerCase()];
+        // an investigation on a complaint: the complaint in place of the NC, and no risk level (Lou, 3 Dec)
+        const onComplaint = !this.v.ncId && !!this.v.complaintId;
         return [
-            { key: 'nc', label: 'Nonconformance', value: this.v.ncName, id: this.v.ncId },
+            onComplaint ? { key: 'nc', label: 'Complaint', value: this.v.complaintName, id: this.v.complaintId }
+                : { key: 'nc', label: 'Nonconformance', value: this.v.ncName, id: this.v.ncId },
             { key: 'part', label: 'Part', value: this.v.partNumber, id: this.v.partId },
             { key: 'lot', label: 'Lot', value: this.lotText },
             { key: 'status', label: 'Status', value: this.statusText },
-            { key: 'risk', label: 'Risk', value: this.riskText, tone },
+            ...(onComplaint ? [] : [{ key: 'risk', label: 'Risk', value: this.riskText, tone }]),
             { key: 'due', label: 'Investigation Due', value: this.dueText },
             { key: 'owner', label: 'Owner', value: this.ownerText },
             // who the step is with (Lou 29 Nov): the investigator, who owns the investigation
@@ -230,12 +233,13 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
     get doneWord() { return this.v.inApproval || (this.result && this.result.needsApproval) ? 'In Approval' : 'Complete'; }
 
     // ---- step 1: Investigation at a Glance
-    get problemText() { return this.v.description || this.v.title || 'No description on this NC.'; }
+    get problemText() { return this.v.description || this.v.title || 'No description on this record.'; }
     get unitsText() { return this.v.defective ? this.plural(this.v.defective, 'Unit', 'Units') : '—'; }
     get dispTile() { return !this.v.dispositionRequired ? 'Not Required' : this.v.dispositionComplete ? 'Complete' : 'Open'; }
     get approvalText() { return this.v.needsApproval ? 'Required' : 'Not Required'; }
     get standsText() {
         const bits = [];
+        if (!this.v.ncId && this.v.complaintId) { return 'The complaint ' + (this.v.complaintName || '') + ' is being investigated.'; }
         bits.push(this.v.risk ? 'The NC was triaged ' + this.v.risk + ' risk' : 'The NC has been triaged');
         if (this.v.dispositionRequired) {
             bits.push(this.v.dispositionComplete ? 'and its disposition is complete' + (this.v.dispositionText ? ' (' + this.v.dispositionText + ')' : '')
@@ -283,7 +287,11 @@ export default class CqInvestigationWorkspace extends NavigationMixin(LightningE
         const causes = v.causes || [];
         const tools = v.tools || [];
         const openTools = tools.filter((t) => t.status !== 'Complete').length;
-        const rows = [
+        const onComplaint = !v.ncId && !!v.complaintId;
+        const rows = onComplaint ? [
+            { key: 'tri', source: (v.complaintName || 'The complaint') + ' Triage', href: this.href(v.complaintId), says: v.title || 'Reported',
+                chip: 'Reported', chipCls: 'cq-pill soft pos' }
+        ] : [
             { key: 'tri', source: v.ncName + ' Triage', href: this.ncHref, says: [v.risk ? 'Risk ' + v.risk : null, v.path].filter((x) => x).join('; ') || 'Triaged',
                 chip: 'Triaged', chipCls: 'cq-pill soft pos' }
         ];

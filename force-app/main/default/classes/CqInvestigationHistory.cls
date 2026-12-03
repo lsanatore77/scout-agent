@@ -41,9 +41,10 @@ public with sharing class CqInvestigationHistory {
     @AuraEnabled
     public static View getHistory(Id recordId) {
         Id invId = CqInvestigationWorkspace.investigationFor(recordId);
-        compliancequest__SQX_Investigation__c inv = [SELECT compliancequest__SQX_Nonconformance__c FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH USER_MODE];
-        if (inv.compliancequest__SQX_Nonconformance__c == null) { View v = new View(); v.categories = categories(); return v; }
-        return rank(inv.compliancequest__SQX_Nonconformance__c, invId);
+        compliancequest__SQX_Investigation__c inv = [SELECT compliancequest__SQX_Nonconformance__c, compliancequest__SQX_Complaint__c FROM compliancequest__SQX_Investigation__c WHERE Id = :invId WITH USER_MODE];
+        if (inv.compliancequest__SQX_Nonconformance__c != null) { return rank(inv.compliancequest__SQX_Nonconformance__c, invId); }
+        if (inv.compliancequest__SQX_Complaint__c != null) { return rank(complaintSource(inv.compliancequest__SQX_Complaint__c), invId); }
+        View v = new View(); v.categories = categories(); return v;
     }
 
     /** The same ranking for an NC that has no investigation yet (triage). */
@@ -55,21 +56,55 @@ public with sharing class CqInvestigationHistory {
         return out;
     }
 
+    /** What the ranking reads from the record the investigation is about: an NC or a complaint (Lou, 3 Dec: the same, with a complaint as the source). */
+    class Src {
+        Id selfId; Id ncId; Id partId; String partNumber; String lot; String text; Id codeId; Date startDate;
+    }
+    static Src complaintSource(Id complaintId) {
+        compliancequest__SQX_Complaint__c c = [
+            SELECT Id, compliancequest__SQX_Part__c, compliancequest__SQX_Part__r.compliancequest__Part_Number__c, compliancequest__Lot_Number__c,
+                   compliancequest__Complaint_Title__c, compliancequest__Description__c, compliancequest__Occurrence_Date__c, compliancequest__Aware_Date__c, CreatedDate
+            FROM compliancequest__SQX_Complaint__c WHERE Id = :complaintId WITH USER_MODE];
+        Src s = new Src();
+        s.selfId = c.Id; s.partId = c.compliancequest__SQX_Part__c;
+        s.partNumber = c.compliancequest__SQX_Part__r == null ? null : c.compliancequest__SQX_Part__r.compliancequest__Part_Number__c;
+        s.lot = c.compliancequest__Lot_Number__c;
+        s.text = (c.compliancequest__Complaint_Title__c == null ? '' : c.compliancequest__Complaint_Title__c) + ' ' + (c.compliancequest__Description__c == null ? '' : c.compliancequest__Description__c);
+        s.startDate = c.compliancequest__Occurrence_Date__c != null ? toDate(c.compliancequest__Occurrence_Date__c)
+            : c.compliancequest__Aware_Date__c != null ? toDate(c.compliancequest__Aware_Date__c) : c.CreatedDate.date();
+        return s;
+    }
+
     static View rank(Id ncId, Id invId) {
-        View v = new View();
-        v.categories = categories();
         compliancequest__SQX_Nonconformance__c nc = [
             SELECT Id, compliancequest__SQX_Part__c, compliancequest__SQX_Part__r.compliancequest__Part_Number__c, compliancequest__Lot_Number__c,
                    compliancequest__NC_Title__c, compliancequest__Description__c, compliancequest__SQX_Defect_Code__c,
                    compliancequest__Occurrence_Date__c, compliancequest__Aware_Date__c, CreatedDate
             FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ncId WITH USER_MODE];
-        v.partNumber = nc.compliancequest__SQX_Part__r == null ? null : nc.compliancequest__SQX_Part__r.compliancequest__Part_Number__c;
-        v.startDate = nc.compliancequest__Occurrence_Date__c != null ? toDate(nc.compliancequest__Occurrence_Date__c)
+        Src s = new Src();
+        s.selfId = nc.Id; s.ncId = ncId; s.partId = nc.compliancequest__SQX_Part__c;
+        s.partNumber = nc.compliancequest__SQX_Part__r == null ? null : nc.compliancequest__SQX_Part__r.compliancequest__Part_Number__c;
+        s.lot = nc.compliancequest__Lot_Number__c;
+        s.text = (nc.compliancequest__NC_Title__c == null ? '' : nc.compliancequest__NC_Title__c) + ' ' + (nc.compliancequest__Description__c == null ? '' : nc.compliancequest__Description__c);
+        s.codeId = nc.compliancequest__SQX_Defect_Code__c;
+        s.startDate = nc.compliancequest__Occurrence_Date__c != null ? toDate(nc.compliancequest__Occurrence_Date__c)
             : nc.compliancequest__Aware_Date__c != null ? toDate(nc.compliancequest__Aware_Date__c) : nc.CreatedDate.date();
+        return rank(s, invId);
+    }
+
+    static View rank(Src src, Id invId) {
+        Id ncId = src.ncId;
+        View v = new View();
+        v.categories = categories();
+        v.partNumber = src.partNumber;
+        v.startDate = src.startDate;
 
         // what the user marked Not Relevant on this investigation, or Not the Same Problem in this NC's triage
         Set<String> gone = new Set<String>();
-        List<Investigation_Not_Relevant__c> marked = invId == null
+        List<Investigation_Not_Relevant__c> marked = ncId == null
+            ? [SELECT Id, Record_Id__c, Record_Name__c, Reason__c, Nonconformance__c FROM Investigation_Not_Relevant__c
+               WHERE Investigation__c = :invId AND Investigation__c != null WITH USER_MODE ORDER BY CreatedDate]
+            : invId == null
             ? [SELECT Id, Record_Id__c, Record_Name__c, Reason__c, Nonconformance__c FROM Investigation_Not_Relevant__c WHERE Nonconformance__c = :ncId WITH USER_MODE ORDER BY CreatedDate]
             : [SELECT Id, Record_Id__c, Record_Name__c, Reason__c, Nonconformance__c FROM Investigation_Not_Relevant__c
                WHERE Investigation__c = :invId OR Nonconformance__c = :ncId WITH USER_MODE ORDER BY CreatedDate];
@@ -82,11 +117,11 @@ public with sharing class CqInvestigationHistory {
 
         // rank with the Product History Review model
         PhrQmsRelevance.Input inp = new PhrQmsRelevance.Input();
-        inp.ownPartId = nc.compliancequest__SQX_Part__c;
-        inp.componentIds = components(nc.compliancequest__SQX_Part__c);
-        if (String.isNotBlank(nc.compliancequest__Lot_Number__c)) { inp.lots.add(nc.compliancequest__Lot_Number__c); }
-        inp.symptomText = (nc.compliancequest__NC_Title__c == null ? '' : nc.compliancequest__NC_Title__c) + ' ' + (nc.compliancequest__Description__c == null ? '' : nc.compliancequest__Description__c);
-        inp.complaintCodeId = nc.compliancequest__SQX_Defect_Code__c;
+        inp.ownPartId = src.partId;
+        inp.componentIds = components(src.partId);
+        if (String.isNotBlank(src.lot)) { inp.lots.add(src.lot); }
+        inp.symptomText = src.text;
+        inp.complaintCodeId = src.codeId;
         inp.occurrenceDate = v.startDate;
         PhrQmsPanelController.PanelData d = new PhrQmsPanelController.PanelData();
         if (inp.ownPartId != null) { PhrQmsRelevance.populate(inp, d); }
@@ -96,7 +131,7 @@ public with sharing class CqInvestigationHistory {
         Map<Id, Item> byId = new Map<Id, Item>();
         Set<Id> ncIds = new Set<Id>(); Set<Id> capaIds = new Set<Id>(); Set<Id> insIds = new Set<Id>();
         for (PhrQmsPanelController.Row r : rows) {
-            if (r.id == null || r.id == nc.Id || byId.containsKey(r.id)) { continue; }
+            if (r.id == null || r.id == src.selfId || byId.containsKey(r.id)) { continue; }
             if (r.recordType == PhrQmsRelevance.TYPE_CO) { continue; }
             if (gone.contains(String.valueOf(r.id).left(15))) { continue; }
             Item it = new Item();
