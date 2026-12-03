@@ -43,6 +43,10 @@
                                 <input type="number" min="1" data-f="interval" value={interval} oninput={handleField}>
                                 <span class="cq-hint">CQ uses 365 days when this is left alone.</span>
                             </label>
+                            <div class="cq-field"><span class="cq-label">Document File<span class="cq-req">*</span></span>
+                                <input type="file" accept=".pdf,.docx" onchange={handleFile}>
+                                <span class="cq-hint">{fileLine} A PDF or a Word (.docx) file, up to 4 MB.</span>
+                            </div>
                             <label class="cq-field"><span class="cq-label">Who Approves It</span>
                                 <select data-f="matrix" onchange={handleField}>
                                     <option value="">Choose later</option>
@@ -55,24 +59,7 @@
                     <template if:true={error}><div class="cq-msg crit cq-mt16">{error}</div></template>
                     <div class="bar">
                         <template if:true={embedded}><button class="cq-btn-outline" onclick={handleBack}>Back to Inbox</button></template>
-                        <button class="cq-btn-primary" disabled={busy} onclick={handleCreate}>{createLabel}</button>
-                    </div>
-                </template>
-
-                <template if:true={isFile}>
-                    <div class="sentrow">
-                        <span class="cq-okdot">&#10003;</span>
-                        <div class="cq-grow">
-                            <div class="cq-step-title nom">{made.name} created as a Draft</div>
-                            <div class="cq-note">Now add the document's file. It is attached to the draft, not released.</div>
-                        </div>
-                    </div>
-                    <div class="cq-mt16">
-                        <lightning-file-upload label="Document file" name="docfile" record-id={made.id} onuploadfinished={handleUploaded}></lightning-file-upload>
-                    </div>
-                    <template if:true={error}><div class="cq-msg crit cq-mt16">{error}</div></template>
-                    <div class="bar">
-                        <button class="cq-btn-outline" onclick={handleSkip}>Add the File Later</button>
+                        <button class="cq-btn-primary" disabled={cantCreate} onclick={handleCreate}>{createLabel}</button>
                     </div>
                 </template>
 

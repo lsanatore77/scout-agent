@@ -5,8 +5,9 @@
  * create() makes a Controlled Document (record type Controlled Document) as a Draft. CQ itself sets revision 001, the name
  * Number[001], the 365-day review interval and Secondary Content Disabled when it is given a document number, so the screen
  * always gives one (CQ refuses a blank number: it matches an existing draft). The number is suggested from the category
- * (POL-000001 style) and can be changed. The file is attached after the record exists (the upload needs a record to
- * belong to): attachFile() points the document's Content Reference at it, as the documents already in the org do.
+ * (POL-000001 style) and can be changed. The file (PDF or Word .docx, required, as the Controlled Document Agent takes) comes
+ * with the details and is attached in the same transaction, so a draft never exists without it (Lou, 3 Dec 2026).
+ * The document's Content Reference points at it, as the documents already in the org do.
  * Nothing here releases, approves or signs anything.
  */
 public with sharing class CqDocNew {
@@ -57,9 +58,35 @@ public with sharing class CqDocNew {
         return pre + '-' + String.valueOf(top + 1).leftPad(6, '0');
     }
 
+    /** Largest file taken here (bytes): the Word reader the agent uses stops at 4 MB, so does this. */
+    public static final Integer MAX_BYTES = 4 * 1024 * 1024;
+
+    /** The file type from its name: pdf or docx are taken, the older .doc gets its own message. */
+    static void checkFile(String fileName, String fileBase64) {
+        if (String.isBlank(fileName) || String.isBlank(fileBase64)) { throw new AuraHandledException('Add the document\'s file. A new document needs its PDF or Word (.docx) file.'); }
+        String n = fileName.trim().toLowerCase();
+        if (n.endsWith('.doc')) { throw new AuraHandledException(fileName + ' is an older Word file (.doc). Open it in Word, save it as .docx, and add that.'); }
+        if (!n.endsWith('.pdf') && !n.endsWith('.docx')) { throw new AuraHandledException(fileName + ' is not a PDF or a Word (.docx) file. Add a PDF or a .docx file.'); }
+        if (fileBase64.length() > MAX_BYTES * 4 / 3 + 8) { throw new AuraHandledException(fileName + ' is larger than 4 MB. Add a smaller file.'); }
+    }
+
+    /** Makes the draft and attaches its file in one step: if either fails, neither is kept. */
     @AuraEnabled
-    public static Made create(String title, String category, String documentNumber, String description, Decimal reviewIntervalDays, Id approvalMatrixId) {
+    public static Made create(String title, String category, String documentNumber, String description, Decimal reviewIntervalDays, Id approvalMatrixId,
+                              String fileName, String fileBase64) {
         if (String.isBlank(title)) { throw new AuraHandledException('Give the document a title.'); }
+        checkFile(fileName, fileBase64);
+        Savepoint sp = Database.setSavepoint();
+        try { return make(title, category, documentNumber, description, reviewIntervalDays, approvalMatrixId, fileName, fileBase64); }
+        catch (Exception e) {
+            Database.rollback(sp);
+            if (e instanceof AuraHandledException) { throw e; }
+            throw new AuraHandledException(e.getMessage());
+        }
+    }
+
+    static Made make(String title, String category, String documentNumber, String description, Decimal reviewIntervalDays, Id approvalMatrixId,
+                     String fileName, String fileBase64) {
         String num = String.isBlank(documentNumber) ? nextNumber(category) : documentNumber.trim();
         if (num.length() > 80) { throw new AuraHandledException('The document number is too long.'); }
         if ([SELECT COUNT() FROM compliancequest__SQX_Controlled_Document__c WHERE compliancequest__Document_Number__c = :num] > 0) {
@@ -76,6 +103,14 @@ public with sharing class CqDocNew {
         if (reviewIntervalDays != null && reviewIntervalDays > 0) { d.compliancequest__Review_Interval__c = reviewIntervalDays; }
         try { insert as user d; }
         catch (DmlException e) { throw new AuraHandledException(e.getDmlMessage(0)); }
+        ContentVersion cv = new ContentVersion(Title = fileName.substringBeforeLast('.'), PathOnClient = fileName, VersionData = EncodingUtil.base64Decode(fileBase64), FirstPublishLocationId = d.Id);
+        try { insert as user cv; }
+        catch (DmlException e) { throw new AuraHandledException(e.getDmlMessage(0)); }
+        Id cdId = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :cv.Id].ContentDocumentId;
+        try {
+            update as user new compliancequest__SQX_Controlled_Document__c(
+                Id = d.Id, compliancequest__Content_Reference__c = cdId, compliancequest__Primary_Content_Check_In_Method__c = 'Manual');
+        } catch (DmlException e) { throw new AuraHandledException(e.getDmlMessage(0)); }
         compliancequest__SQX_Controlled_Document__c r = [
             SELECT Id, Name, compliancequest__Document_Number__c, compliancequest__Revision__c
             FROM compliancequest__SQX_Controlled_Document__c WHERE Id = :d.Id];
