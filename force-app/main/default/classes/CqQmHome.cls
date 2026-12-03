@@ -46,6 +46,9 @@ public with sharing class CqQmHome {
         @AuraEnabled public Integer complaintsWaiting = 0;
         @AuraEnabled public Integer complaintsUndecided = 0;
         @AuraEnabled public String complaintsView;       // the Inbox view the Complaints card opens
+        // the Field Action card (Lou, 3 Dec): reviews named to the person that are not decided yet
+        @AuraEnabled public Integer faWaiting = 0;
+        @AuraEnabled public Integer faOverdue = 0;
     }
 
     @AuraEnabled
@@ -93,6 +96,13 @@ public with sharing class CqQmHome {
         List<CqMyWork.Item> assigned = new List<CqMyWork.Item>();
         Integer complaintWork = 0;
         for (CqMyWork.Item i : CqMyWork.assigned()) { if (i.complaint) { complaintWork++; } else { assigned.add(i); } }
+        if (Schema.sObjectType.Field_Action_Review__c.isAccessible()) {
+            for (Field_Action_Review__c fr : [SELECT Overdue__c FROM Field_Action_Review__c
+                                              WHERE Reviewer__c = :UserInfo.getUserId() AND Status__c IN ('New', 'In Review', 'Escalated', 'With Committee')]) {
+                h.faWaiting++;
+                if (fr.Overdue__c == true) { h.faOverdue++; }
+            }
+        }
         h.complaintsWaiting = complaintsOwned + complaintWork;
         h.complaintsView = complaintsOwned > 0 ? 'mine' : 'assigned';
         CqMyWork.Counts ac = CqMyWork.count(assigned);

@@ -84,6 +84,10 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
     get complaintsWaiting() { return (this.home && this.home.complaintsWaiting) || 0; }
     get complaintsUndecided() { return (this.home && this.home.complaintsUndecided) || 0; }
     get complaintsUndecidedText() { const n = this.complaintsUndecided; return n ? n + (n === 1 ? ' needs a decision' : ' need a decision') : ''; }
+    // the Field Action card (Lou, 3 Dec): reviews waiting on you
+    get faWaiting() { return (this.home && this.home.faWaiting) || 0; }
+    get faOverdueText() { const n = (this.home && this.home.faOverdue) || 0; return n ? n + ' overdue' : ''; }
+    handleFieldAction() { this[NavigationMixin.Navigate]({ type: 'standard__objectPage', attributes: { objectApiName: 'Field_Action_Review__c', actionName: 'list' }, state: { filterName: '__Recent' } }); }
     handleComplaints() { this.go((this.home && this.home.complaintsView) || 'mine'); }
     handleLine(event) { this.go(event.currentTarget.dataset.view); }
     /** Open Inbox: the first view with something in it (CqQmHome.defaultView). */

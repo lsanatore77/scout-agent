@@ -39,6 +39,15 @@
                         <template if:true={complaintsUndecidedText}><span class="cq-sub cardsub"><span class="cq-marktext warn sn">{complaintsUndecidedText}</span></span></template>
                         <button class="cq-btn-outline openbtn" onclick={handleComplaints}>Open Inbox</button>
                     </section>
+                    <section class="tile" aria-labelledby="t-fa">
+                        <div class="thead">
+                            <lightning-icon icon-name="standard:recent" size="small" alternative-text=""></lightning-icon>
+                            <button id="t-fa" class="tname tlink" onclick={handleFieldAction}>Field Action</button>
+                        </div>
+                        <div class="big"><span class="bignum">{faWaiting}</span><span class="biglbl">reviews waiting on you</span></div>
+                        <template if:true={faOverdueText}><span class="cq-sub cardsub"><span class="cq-marktext warn sn">{faOverdueText}</span></span></template>
+                        <button class="cq-btn-outline openbtn" onclick={handleFieldAction}>Open Reviews</button>
+                    </section>
                     <template for:each={soon} for:item="p">
                         <section key={p.key} class="tile soon" aria-label={p.name}>
                             <div class="thead">
