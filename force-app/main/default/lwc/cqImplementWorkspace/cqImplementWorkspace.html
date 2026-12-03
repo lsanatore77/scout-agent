@@ -2,7 +2,7 @@
     <template if:true={loadError}><div class="cq-msg crit">{loadError}</div></template>
     <template if:true={ready}>
         <c-cq-ws-shell record-id={recordId} icon="standard:task" object-label="Nonconformance" record-name={v.ncName}
-            fields={headerFields} agent-name="CQAI_Quality" placeholder="Ask about these corrections…" ask-step="Implement" ask-suggestions={askSuggestions}
+            fields={headerFields} audit-trail agent-name="CQAI_Quality" placeholder="Ask about these corrections…" ask-step="Implement" ask-suggestions={askSuggestions}
             error={error}>
             <!-- Board 18 (Lou, 29 Nov): the header and page card stay full width like the other workspaces; the content sits in a centred column -->
             <div class="inner">
