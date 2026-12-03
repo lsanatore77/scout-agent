@@ -1,0 +1,134 @@
+import { LightningElement, api } from 'lwc';
+import { notifyRecordUpdateAvailable } from 'lightning/uiRecordApi';
+import getView from '@salesforce/apex/CqComplaintWorkspace.getView';
+import saveDecision from '@salesforce/apex/CqComplaintWorkspace.saveDecision';
+
+const STEPS = ['Is It a Complaint?', 'Product History', 'Investigate', 'Respond to Customer', 'Close'];
+const GLANCE = 'Complaint at a Glance';
+const ASK = {
+    'Is It a Complaint?': 'Is this a complaint or an inquiry?,What kind of problem is this?,What else is open on this lot?',
+    'Complaint at a Glance': 'Summarize this complaint,What else is open on this lot?'
+};
+const RES = [
+    { v: 'Complaint', d: 'A product did not meet its claims for quality, safety or performance after release.' },
+    { v: 'Inquiry', d: 'A question, not a problem with the product.' },
+    { v: 'Feedback', d: 'A suggestion or comment; nothing failed.' },
+    { v: 'Duplicate', d: 'Already reported on another complaint.' }
+];
+const TYPES = [
+    { v: 'Product Quality', d: 'The device failed or did not work as intended.' },
+    { v: 'Adverse Event', d: 'Someone was hurt, or could have been.' },
+    { v: 'Customer Dissatisfaction', d: 'Delivery, service or packaging, not the device working.' }
+];
+
+/**
+ * CQ.AI Complaint workspace (board 36, Lou 2 Dec). Five steps in the shared frame (c-cq-ws-shell); step 1, Is It a
+ * Complaint?, is built: what was reported beside CQ.AI's suggestion, then CQ's Resolution and Complaint Type as radio rows.
+ * The other steps are next. Complaint at a Glance is the header link (read-only pop-up), as on Triage.
+ */
+export default class CqComplaintWorkspace extends LightningElement {
+    @api recordId;
+    v;
+    loadError;
+    error;
+    notice;
+    step = 0;
+    seen = { 0: true };
+    resolution;
+    ctype;
+    saving = false;
+    glanceOpen = false;
+
+    connectedCallback() { this.load(); }
+    async load() {
+        try {
+            this.v = await getView({ recordId: this.recordId });
+            this.loadError = undefined;
+            this.resolution = this.v.resolution || this.v.suggestResolution;
+            this.ctype = this.v.complaintType || this.v.suggestType;
+        } catch (e) { this.loadError = this.msg(e, 'Could not read this complaint.'); }
+    }
+    msg(e, f) { return (e && e.body && e.body.message) || (e && e.message) || f; }
+    dash(x) { return x === undefined || x === null || x === '' ? '—' : String(x); }
+    href(id) { return '/lightning/r/' + id + '/view'; }
+
+    get ready() { return !!this.v; }
+    get readOnly() { return !this.v.canWork; }
+    get headerFields() {
+        return [
+            { key: 'part', label: 'Part', value: this.v.partNumber || this.v.partName, id: this.v.partId },
+            { key: 'lot', label: 'Lot', value: this.dash(this.v.lot) },
+            { key: 'cust', label: 'Customer', value: this.dash(this.v.accountName), id: this.v.accountId },
+            { key: 'stage', label: 'Stage', value: this.dash(this.v.stage) },
+            { key: 'aware', label: 'Aware', value: this.v.awareDate ? new Date(this.v.awareDate + 'T00:00:00').toLocaleDateString() : '—' },
+            { key: 'owner', label: 'Owner', value: this.dash(this.v.owner) }
+        ];
+    }
+    handleShellOpen(event) { window.open(this.href(event.detail), '_blank'); }
+
+    // rail and footer
+    get decided() { return !!this.v.resolution && (this.v.resolution !== 'Complaint' || !!this.v.complaintType); }
+    get railSteps() {
+        const subs = [this.decided ? this.v.resolution + (this.v.complaintType ? ' · ' + this.v.complaintType : '') : 'Not Decided',
+            'Not Built Yet', 'Not Built Yet', 'Not Built Yet', 'Not Built Yet'];
+        return STEPS.map((label, i) => ({ label, sub: subs[i], done: i === 0 && this.decided, active: i === this.step }));
+    }
+    get decidedText() { return this.railSteps[0].sub; }
+    get progress() { return (this.decided ? 1 : 0) + ' of ' + STEPS.length + ' steps complete'; }
+    get nextLabel() { return this.step === 0 ? 'Next: ' + STEPS[1] : 'Next'; }
+    get cantBack() { return this.step === 0; }
+    get cantNext() { return this.step >= STEPS.length - 1; }
+    get askStep() { return this.glanceOpen ? GLANCE : STEPS[this.step]; }
+    get askSuggestions() { return ASK[this.askStep]; }
+    get glanceLink() { return GLANCE; }
+    handleGlance() { this.glanceOpen = true; }
+    handleGlanceClose() { this.glanceOpen = false; }
+    handleGlanceKey(event) { if (event.key === 'Escape') { this.glanceOpen = false; } }
+    go(i) { this.step = i; this.seen = { ...this.seen, [i]: true }; this.error = undefined; this.notice = undefined; }
+    handleStep(event) { this.go(Number(event.detail)); }
+    handleBack() { if (this.step > 0) { this.go(this.step - 1); } }
+    handleNext() { if (this.step < STEPS.length - 1) { this.go(this.step + 1); } }
+    get showDecide() { return this.step === 0; }
+    get showLater() { return this.step > 0; }
+    get laterTitle() { return STEPS[this.step]; }
+
+    // step 1
+    get reportedLine() { return this.dash(this.v.accountName) + (this.v.awareDate ? ' · ' + new Date(this.v.awareDate + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''); }
+    get hasRelated() { return this.v.related && this.v.related.length > 0; }
+    get relatedRows() { return (this.v.related || []).map((r) => ({ ...r, href: this.href(r.id), line: r.kind + (r.title ? ': ' + r.title : '') })); }
+    get sugLine() {
+        if (!this.v.suggestResolution) { return null; }
+        return this.v.suggestResolution === 'Complaint' ? 'A complaint, ' + (this.v.suggestType || '').toLowerCase() + '.' : 'An ' + this.v.suggestResolution.toLowerCase() + '.';
+    }
+    opts(list, chosen, sug) {
+        return list.map((o) => ({ value: o.v, desc: o.d, ai: o.v === sug, checked: String(o.v === chosen), cls: 'rrow' + (o.v === chosen ? ' on' : '') }));
+    }
+    get resOpts() { return this.opts(RES, this.resolution, this.v.suggestResolution); }
+    get typeOpts() { return this.opts(TYPES, this.ctype, this.v.suggestType); }
+    get needsType() { return this.resolution === 'Complaint'; }
+    get isDuplicate() { return this.resolution === 'Duplicate'; }
+    get isNotComplaint() { return this.resolution === 'Inquiry' || this.resolution === 'Feedback'; }
+    get resTag() { return this.decided ? { text: 'Decided', cls: 'cq-pill soft pos' } : { text: 'Not Decided', cls: 'cq-pill soft warn' }; }
+    get dirty() { return this.resolution !== this.v.resolution || (this.needsType && this.ctype !== this.v.complaintType); }
+    get blocker() {
+        if (this.readOnly || this.step !== 0) { return null; }
+        if (!this.resolution) { return 'Choose what this record is'; }
+        if (this.needsType && !this.ctype) { return 'Choose what kind of problem it is'; }
+        return null;
+    }
+    get cantSave() { return this.saving || !!this.blocker || !this.dirty; }
+    get saveLabel() { return this.saving ? 'Saving…' : 'Save Decision'; }
+    get showSave() { return this.step === 0 && !this.readOnly; }
+    handleRes(event) { if (!this.readOnly) { this.resolution = event.currentTarget.dataset.v; this.notice = undefined; } }
+    handleType(event) { if (!this.readOnly) { this.ctype = event.currentTarget.dataset.v; this.notice = undefined; } }
+    async handleSave() {
+        if (this.cantSave) { return; }
+        this.saving = true; this.error = undefined;
+        try {
+            this.v = await saveDecision({ recordId: this.recordId, resolution: this.resolution, complaintType: this.needsType ? this.ctype : null });
+            this.notice = 'Saved on ' + this.v.name + ': ' + this.v.resolution + (this.v.complaintType ? ', ' + this.v.complaintType : '') + '.';
+            try { await notifyRecordUpdateAvailable([{ recordId: this.recordId }]); } catch (e) { /* refreshes later */ }
+        } catch (e) { this.error = this.msg(e, 'The decision was not saved.'); }
+        this.saving = false;
+    }
+}

@@ -1,0 +1,109 @@
+<template>
+    <template if:true={loadError}><div class="cq-msg crit">{loadError}</div></template>
+    <template if:true={ready}>
+        <c-cq-ws-shell record-id={v.complaintId} icon="standard:case" object-label="Complaint" record-name={v.name}
+            fields={headerFields} agent-name="CQAI_Quality" placeholder="Ask about this complaint…" ask-step={askStep} ask-suggestions={askSuggestions}
+            steps={railSteps} progress={progress} error={error}
+            show-foot blocker={blocker} back-disabled={cantBack} next-disabled={cantNext} next-outline={cantNext} next-label={nextLabel}
+            header-link={glanceLink} onheaderlink={handleGlance}
+            onstep={handleStep} onback={handleBack} onnext={handleNext} onopen={handleShellOpen}>
+
+            <template if:true={readOnly}>
+                <div class="cq-msg info">{v.owner} owns this complaint. You can read it; only {v.owner}, or an administrator, can decide it.</div>
+            </template>
+
+            <!-- 1 Is It a Complaint? (board 36) -->
+            <template if:true={showDecide}>
+                <h3 class="cq-step-title">Is It a Complaint?</h3>
+                <p class="cq-step-instr">Read what the customer reported, then decide what this record is and what kind of problem it describes.</p>
+                <div class="two">
+                    <section class="cq-sec first">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">What Was Reported</h3><span class="cq-sec-count">{reportedLine}</span></div>
+                        <p class="story"><strong>{v.title}</strong> {v.description}</p>
+                        <div class="facts">
+                            <span class="k">Part</span><span>{v.partName}</span>
+                            <span class="k">Lot</span><span>{v.lot}</span>
+                        </div>
+                    </section>
+                    <div class="cq-ai-card">
+                        <div class="cq-ai-head"><span class="star" aria-hidden="true">&#10022;</span> CQ.AI Suggests</div>
+                        <div class="cq-ai-says"><template if:true={sugLine}><strong>{sugLine}</strong> </template>{v.suggestWhy}</div>
+                        <template if:true={hasRelated}>
+                            <div class="cq-ai-says">Also open on lot {v.lot}:</div>
+                            <template for:each={relatedRows} for:item="r">
+                                <div key={r.id} class="cq-ai-says rel"><a class="cq-link" href={r.href} target="_blank">{r.name}</a> {r.line}</div>
+                            </template>
+                        </template>
+                    </div>
+                </div>
+
+                <section class="cq-sec">
+                    <div class="cq-sec-head"><h3 class="cq-step-title nom">What Is This Record?</h3><span class={resTag.cls}>{resTag.text}</span></div>
+                    <div class="radios" role="radiogroup" aria-label="What is this record">
+                        <template for:each={resOpts} for:item="o">
+                            <button key={o.value} class={o.cls} data-v={o.value} onclick={handleRes} role="radio" aria-checked={o.checked}>
+                                <span class="rdot" aria-hidden="true"></span><span class="rt"><template if:true={o.ai}><span class="rstar">&#10022;</span></template>{o.value}</span><span class="rd">{o.desc}</span>
+                            </button>
+                        </template>
+                    </div>
+                    <template if:true={isDuplicate}><p class="cq-note">Saved as a duplicate. Linking it to the other complaint comes next; for now, say which one in CQ's own record.</p></template>
+                    <template if:true={isNotComplaint}><p class="cq-note">Saved as not a complaint. Closing it from here comes next.</p></template>
+                </section>
+
+                <template if:true={needsType}>
+                    <section class="cq-sec">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">What Kind of Problem?</h3><span class="cq-sec-count">CQ's complaint type</span></div>
+                        <div class="radios" role="radiogroup" aria-label="What kind of problem">
+                            <template for:each={typeOpts} for:item="o">
+                                <button key={o.value} class={o.cls} data-v={o.value} onclick={handleType} role="radio" aria-checked={o.checked}>
+                                    <span class="rdot" aria-hidden="true"></span><span class="rt"><template if:true={o.ai}><span class="rstar">&#10022;</span></template>{o.value}</span><span class="rd">{o.desc}</span>
+                                </button>
+                            </template>
+                        </div>
+                    </section>
+                </template>
+                <template if:true={notice}><div class="cq-msg pos okbox">{notice}</div></template>
+            </template>
+
+            <!-- 2 to 5: next to build -->
+            <template if:true={showLater}>
+                <h3 class="cq-step-title">{laterTitle}</h3>
+                <div class="cq-infobox">This step is not built yet. Is It a Complaint? is the first step built.</div>
+            </template>
+
+            <template if:true={showSave}><button slot="foot" class="cq-btn-primary" onclick={handleSave} disabled={cantSave}>{saveLabel}</button></template>
+
+            <!-- Complaint at a Glance: the header link, read-only in a pop-up -->
+            <template if:true={glanceOpen}>
+                <div class="cq-modal-back" onkeydown={handleGlanceKey}>
+                    <section class="cq-modal glancebox" role="dialog" aria-modal="true" aria-labelledby="cg-head">
+                        <header class="cq-modal-head">
+                            <h2 id="cg-head" class="cq-modal-title">Complaint at a Glance</h2>
+                            <button class="cq-modal-x" aria-label="Close" onclick={handleGlanceClose}>&times;</button>
+                        </header>
+                        <div class="cq-modal-body glancebody">
+                            <section class="cq-sec first">
+                                <div class="cq-sec-head"><h3 class="cq-step-title nom">What Was Reported</h3><span class="cq-sec-count">{reportedLine}</span></div>
+                                <p class="story"><strong>{v.title}</strong> {v.description}</p>
+                                <div class="facts">
+                                    <span class="k">Part</span><span>{v.partName}</span>
+                                    <span class="k">Lot</span><span>{v.lot}</span>
+                                    <span class="k">Decided</span><span>{decidedText}</span>
+                                </div>
+                            </section>
+                            <template if:true={hasRelated}>
+                                <section class="cq-sec">
+                                    <div class="cq-sec-head"><h3 class="cq-step-title nom">Also Open on This Lot</h3></div>
+                                    <template for:each={relatedRows} for:item="r">
+                                        <div key={r.id} class="relrow"><a class="cq-link" href={r.href} target="_blank">{r.name}</a><span>{r.line}</span><span class="cq-pill soft neu">{r.status}</span></div>
+                                    </template>
+                                </section>
+                            </template>
+                        </div>
+                        <footer class="cq-modal-foot"><button class="cq-btn-outline" onclick={handleGlanceClose}>Close</button></footer>
+                    </section>
+                </div>
+            </template>
+        </c-cq-ws-shell>
+    </template>
+</template>

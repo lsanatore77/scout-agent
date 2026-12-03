@@ -1,0 +1,33 @@
+@import 'c/cqStyles';
+
+:host { display: block; color: var(--cq-ink); font-size: var(--cq-fs-meta); }
+.nom { margin: 0; }
+/* step 1: what was reported beside CQ.AI's suggestion (board 36) */
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); } }
+.two .cq-sec { margin-top: 0; }
+.story { margin: 10px 0; font-size: var(--cq-fs-para); line-height: 1.45; }
+.facts { display: grid; grid-template-columns: 7rem 1fr; row-gap: 4px; }
+.facts .k { color: var(--cq-muted); }
+.cq-ai-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 14px; }
+.star { color: var(--cq-accent); }
+.rel { padding-left: 12px; }
+/* radio rows, as on Triage Next Steps (board 27) */
+.radios { display: flex; flex-direction: column; margin-top: 10px; border: 1px solid var(--cq-line-field); border-radius: var(--cq-r-card); background: var(--cq-bg); overflow: hidden; }
+.rrow { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; border: none; border-top: 1px solid var(--cq-line); background: var(--cq-bg); font: inherit; font-size: var(--cq-fs-meta); text-align: left; cursor: pointer; color: var(--cq-ink); }
+.rrow:first-child { border-top: none; }
+.rrow:focus-visible { outline: 2px solid var(--cq-link); outline-offset: -2px; }
+.rrow.on { background: var(--cq-link-soft); }
+.rdot { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 1.5px solid var(--cq-faint); position: relative; top: 2px; box-sizing: border-box; }
+.rrow.on .rdot { border: 4px solid var(--cq-link); }
+.rt { flex: 0 0 190px; font-weight: 700; white-space: nowrap; }
+.rrow.on .rt { color: var(--cq-link); }
+.rstar { margin-right: 4px; color: var(--cq-accent); }
+.rd { color: var(--cq-muted); }
+.okbox { margin-top: 12px; }
+/* Complaint at a Glance pop-up */
+.cq-modal.glancebox { width: min(860px, 100%); max-width: 860px; }
+.glancebody { display: flex; flex-direction: column; gap: 14px; max-height: 70vh; overflow: auto; }
+.glancebody .cq-sec { margin: 0; }
+.relrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--cq-line); }
+.relrow:first-of-type { border-top: none; }
