@@ -75,11 +75,11 @@ export default class CqComplaintWorkspace extends LightningElement {
     get decided() { return !!this.v.resolution && (this.v.resolution !== 'Complaint' || !!this.v.complaintType); }
     get railSteps() {
         const subs = [this.decided ? this.v.resolution + (this.v.complaintType ? ' · ' + this.v.complaintType : '') : 'Not Decided',
-            this.phrSub, 'Not Built Yet', 'Not Built Yet', 'Not Built Yet'];
-        return STEPS.map((label, i) => ({ label, sub: subs[i], done: (i === 0 && this.decided) || (i === 1 && !!this.v.phrComplete), active: i === this.step }));
+            this.phrSub, this.invSub, 'Not Built Yet', 'Not Built Yet'];
+        return STEPS.map((label, i) => ({ label, sub: subs[i], done: (i === 0 && this.decided) || (i === 1 && !!this.v.phrComplete) || (i === 2 && !!this.v.invComplete), active: i === this.step }));
     }
     get decidedText() { return this.railSteps[0].sub; }
-    get progress() { return ((this.decided ? 1 : 0) + (this.v.phrComplete ? 1 : 0)) + ' of ' + STEPS.length + ' steps complete'; }
+    get progress() { return ((this.decided ? 1 : 0) + (this.v.phrComplete ? 1 : 0) + (this.v.invComplete ? 1 : 0)) + ' of ' + STEPS.length + ' steps complete'; }
     // step 2: Product History
     get phrSub() {
         if (!this.v.phrId) { return 'No Review Yet'; }
@@ -114,7 +114,26 @@ export default class CqComplaintWorkspace extends LightningElement {
     handleBack() { if (this.step > 0) { this.go(this.step - 1); } }
     handleNext() { if (this.step < STEPS.length - 1) { this.go(this.step + 1); } }
     get showDecide() { return this.step === 0; }
-    get showLater() { return this.step > 1; }
+    get showLater() { return this.step > 2; }
+    // step 3: Investigate
+    get invSub() {
+        if (!this.v.invId) { return 'No Investigation Yet'; }
+        return this.v.invComplete ? 'Complete' : (this.v.invStatus || 'In Progress');
+    }
+    get showInvestigate() { return this.step === 2; }
+    get hasInv() { return !!this.v.invId; }
+    get noInv() { return !this.v.invId; }
+    get invTag() { return this.v.invComplete ? { text: 'Complete', cls: 'cq-pill soft pos' } : { text: this.v.invStatus || 'In Progress', cls: 'cq-pill soft warn' }; }
+    get invLines() {
+        return [
+            { key: 'iw', label: 'Investigator', value: this.dash(this.v.invOwner) },
+            { key: 'ic', label: 'Root Causes', value: this.v.invCauses + ' found' },
+            { key: 'ia', label: 'Action Plans', value: this.v.invPlans + ' planned' },
+            { key: 'in', label: 'Conclusion', value: this.dash(this.v.invConclusion) }
+        ];
+    }
+    get hasInvStands() { return !!this.v.standsOut; }
+    handleOpenInv() { window.location.assign(this.href(this.v.invId)); }
     get laterTitle() { return STEPS[this.step]; }
 
     // step 1

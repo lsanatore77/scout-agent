@@ -111,7 +111,34 @@
                 </template>
             </template>
 
-            <!-- 3 to 5: next to build -->
+            <!-- 3 Investigate (board 38): the investigation's own page runs the Investigation Workspace -->
+            <template if:true={showInvestigate}>
+                <h3 class="cq-step-title">Investigate</h3>
+                <p class="cq-step-instr">Find the cause and decide what to do about it. The investigation opens in the Investigation Workspace with this complaint's part and lot.</p>
+                <template if:true={hasStandsOut}>
+                    <div class="cq-ai-card">
+                        <div class="cq-ai-head"><span class="star" aria-hidden="true">&#10022;</span> Where This Stands</div>
+                        <div class="cq-ai-says">{v.standsOut}</div>
+                    </div>
+                </template>
+                <template if:true={hasInv}>
+                    <section class="cq-sec">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Investigation {v.invName}</h3><span class={invTag.cls}>{invTag.text}</span></div>
+                        <div class="facts">
+                            <template for:each={invLines} for:item="l">
+                                <div key={l.key} style="display:contents"><span class="k">{l.label}</span><span>{l.value}</span></div>
+                            </template>
+                        </div>
+                        <p class="cq-note">The investigation's own page has the root causes, actions and conclusion. Completing it there completes the Investigation task on this complaint.</p>
+                        <button class="cq-btn-primary" onclick={handleOpenInv}>Open the Investigation</button>
+                    </section>
+                </template>
+                <template if:true={noInv}>
+                    <div class="cq-infobox">There is no investigation yet. CQ creates it when triage is completed on this complaint.</div>
+                </template>
+            </template>
+
+            <!-- 4 and 5: next to build -->
             <template if:true={showLater}>
                 <h3 class="cq-step-title">{laterTitle}</h3>
                 <div class="cq-infobox">This step is not built yet. Is It a Complaint? is the first step built.</div>

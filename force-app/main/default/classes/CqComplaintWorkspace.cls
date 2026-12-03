@@ -36,6 +36,8 @@ public with sharing class CqComplaintWorkspace {
         @AuraEnabled public String standsOut;
         // step 3: the complaint's investigation
         @AuraEnabled public Id invId; @AuraEnabled public String invName; @AuraEnabled public String invStatus;
+        @AuraEnabled public String invOwner; @AuraEnabled public String invConclusion; @AuraEnabled public Integer invCauses = 0;
+        @AuraEnabled public Integer invPlans = 0; @AuraEnabled public Boolean invComplete = false;
     }
 
     @AuraEnabled
@@ -160,6 +162,22 @@ public with sharing class CqComplaintWorkspace {
             v.invId = c.compliancequest__SQX_Primary_Investigation__c;
             v.invName = c.compliancequest__SQX_Primary_Investigation__r?.Name;
             v.invStatus = c.compliancequest__SQX_Primary_Investigation__r?.compliancequest__Status__c;
+        }
+        if (v.invId == null) {
+            // CQ links the investigation on the complaint's Investigation task (or on the investigation itself) before it sets Primary
+            for (compliancequest__SQX_Investigation__c i : [SELECT Id, Name, compliancequest__Status__c FROM compliancequest__SQX_Investigation__c
+                                                            WHERE compliancequest__SQX_Complaint__c = :v.complaintId ORDER BY CreatedDate DESC LIMIT 1]) {
+                v.invId = i.Id; v.invName = i.Name; v.invStatus = i.compliancequest__Status__c;
+            }
+        }
+        if (v.invId != null) {
+            for (compliancequest__SQX_Investigation__c i : [SELECT Owner.Name, compliancequest__Conclusion__c, compliancequest__Status__c
+                                                            FROM compliancequest__SQX_Investigation__c WHERE Id = :v.invId LIMIT 1]) {
+                v.invOwner = i.Owner.Name; v.invConclusion = i.compliancequest__Conclusion__c;
+                v.invComplete = i.compliancequest__Status__c == 'Completed';
+            }
+            v.invCauses = [SELECT COUNT() FROM compliancequest__SQX_Root_Cause__c WHERE compliancequest__SQX_Investigation__c = :v.invId];
+            v.invPlans = [SELECT COUNT() FROM compliancequest__SQX_Action_Plan__c WHERE compliancequest__SQX_Investigation__c = :v.invId];
         }
     }
 
