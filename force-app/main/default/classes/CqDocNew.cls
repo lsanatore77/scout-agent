@@ -6,7 +6,8 @@
  * Number[001], the 365-day review interval and Secondary Content Disabled when it is given a document number, so the screen
  * always gives one (CQ refuses a blank number: it matches an existing draft). The number is suggested from the category
  * (POL-000001 style) and can be changed. The file (PDF or Word .docx, required, as the Controlled Document Agent takes) comes
- * with the details and is attached in the same transaction, so a draft never exists without it (Lou, 3 Dec 2026).
+ * with the details and is attached in the same transaction, so a draft never exists without it (Lou, 3 Dec 2026). Like CQ's own
+ * screen it sets the document's Draft and Release Library (CQ's default libraries) and puts the file in the Draft library.
  * The document's Content Reference points at it, as the documents already in the org do.
  * Nothing here releases, approves or signs anything.
  */
@@ -70,6 +71,17 @@ public with sharing class CqDocNew {
         if (fileBase64.length() > MAX_BYTES * 4 / 3 + 8) { throw new AuraHandledException(fileName + ' is larger than 4 MB. Add a smaller file.'); }
     }
 
+    /** CQ's own default library for controlled documents (Draft or Release), by the names in its CQ Default Library setting. Null if not set up. */
+    static Id library(Boolean draft) {
+        for (compliancequest__CQ_Default_Library__mdt m : [
+                SELECT compliancequest__Draft_Library__c, compliancequest__Release_Library__c FROM compliancequest__CQ_Default_Library__mdt
+                WHERE DeveloperName = 'CQ_Controlled_Document_Default_Library' LIMIT 1]) {
+            String n = draft ? m.compliancequest__Draft_Library__c : m.compliancequest__Release_Library__c;
+            for (ContentWorkspace w : [SELECT Id FROM ContentWorkspace WHERE Name = :n LIMIT 1]) { return w.Id; }
+        }
+        return null;
+    }
+
     /** Makes the draft and attaches its file in one step: if either fails, neither is kept. */
     @AuraEnabled
     public static Made create(String title, String category, String documentNumber, String description, Decimal reviewIntervalDays, Id approvalMatrixId,
@@ -100,13 +112,20 @@ public with sharing class CqDocNew {
             compliancequest__Description__c = String.isBlank(description) ? null : description.left(32768),
             compliancequest__SQX_Approval_Matrix__c = approvalMatrixId);
         if (rt != null) { d.RecordTypeId = rt.getRecordTypeId(); }
+        Id draftLib = library(true); Id releaseLib = library(false);
+        d.compliancequest__Draft_Vault__c = draftLib; d.compliancequest__Release_Vault__c = releaseLib;
         if (reviewIntervalDays != null && reviewIntervalDays > 0) { d.compliancequest__Review_Interval__c = reviewIntervalDays; }
         try { insert as user d; }
         catch (DmlException e) { throw new AuraHandledException(e.getDmlMessage(0)); }
-        ContentVersion cv = new ContentVersion(Title = fileName.substringBeforeLast('.'), PathOnClient = fileName, VersionData = EncodingUtil.base64Decode(fileBase64), FirstPublishLocationId = d.Id);
+        ContentVersion cv = new ContentVersion(Title = fileName.substringBeforeLast('.'), PathOnClient = fileName, VersionData = EncodingUtil.base64Decode(fileBase64),
+            FirstPublishLocationId = draftLib != null ? draftLib : d.Id);
         try { insert as user cv; }
         catch (DmlException e) { throw new AuraHandledException(e.getDmlMessage(0)); }
         Id cdId = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :cv.Id].ContentDocumentId;
+        if (draftLib != null) {
+            try { insert as user new ContentDocumentLink(ContentDocumentId = cdId, LinkedEntityId = d.Id, ShareType = 'V'); }
+            catch (DmlException e) { throw new AuraHandledException(e.getDmlMessage(0)); }
+        }
         try {
             update as user new compliancequest__SQX_Controlled_Document__c(
                 Id = d.Id, compliancequest__Content_Reference__c = cdId, compliancequest__Primary_Content_Check_In_Method__c = 'Manual');
