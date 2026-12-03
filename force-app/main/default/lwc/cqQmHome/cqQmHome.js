@@ -6,14 +6,15 @@ import USER_NAME from '@salesforce/schema/User.Name';
 import loadHome from '@salesforce/apex/CqQmHome.load';
 import myApprovals from '@salesforce/apex/CqApprovals.mine';
 import act from '@salesforce/apex/CqApprovals.act';
+import docCounts from '@salesforce/apex/CqDocInbox.counts';
 import CqNcReportModal from 'c/cqNcReportModal';
 
 const INBOX = 'Triage_Inbox';
+const DOC_INBOX = 'Document_Inbox';
 const SUB_MAX = 42;   // the approval detail line: cut at a whole word, then the full text on hover
 const SOON = [
     { key: 'capa', name: 'CAPA', desc: 'Corrective and preventive actions and effectiveness checks.', icon: 'standard:record_update' },
     { key: 'audits', name: 'Audits', desc: 'Internal and supplier audits and their findings.', icon: 'standard:survey' },
-    { key: 'docs', name: 'Controlled Documents', desc: 'Procedures, forms and specifications, with approvals.', icon: 'standard:document' },
     { key: 'training', name: 'Training', desc: 'Training assigned to you and your team.', icon: 'standard:education' },
     { key: 'personnel', name: 'Personnel', desc: 'People, roles and qualifications.', icon: 'standard:user' }
 ];
@@ -29,6 +30,7 @@ const SOON = [
 export default class CqQmHome extends NavigationMixin(LightningElement) {
     home;
     approvals = [];
+    docs = { approvals: 0, drafts: 0 };
     loading = true;
     error;
     apError;
@@ -43,11 +45,13 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
 
     async refresh() {
         this.error = undefined; this.apError = undefined;
-        const [h, a] = await Promise.all([
+        const [h, a, dc] = await Promise.all([
             loadHome().catch((e) => { this.error = this.errText(e); return null; }),
-            myApprovals().catch((e) => { this.apError = this.errText(e); return []; })
+            myApprovals().catch((e) => { this.apError = this.errText(e); return []; }),
+            docCounts().catch(() => null)
         ]);
         this.home = h;
+        if (dc) { this.docs = dc; }
         this.approvals = a || [];
         this.loading = false;
     }
@@ -87,6 +91,13 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
     // the Field Action card (Lou, 3 Dec): reviews waiting on you
     get faWaiting() { return (this.home && this.home.faWaiting) || 0; }
     get faOverdueText() { const n = (this.home && this.home.faOverdue) || 0; return n ? n + ' overdue' : ''; }
+    // the Controlled Documents card (Lou, 3 Dec): approvals waiting on you and your own drafts; it opens the Document Inbox
+    get docWaiting() { return (this.docs.approvals || 0) + (this.docs.drafts || 0); }
+    get docLine() {
+        const a = this.docs.approvals || 0; const d = this.docs.drafts || 0;
+        return [a ? a + ' to approve' : '', d ? d + (d === 1 ? ' draft' : ' drafts') : ''].filter((x) => x).join(' · ');
+    }
+    handleDocs() { this[NavigationMixin.Navigate]({ type: 'standard__navItemPage', attributes: { apiName: DOC_INBOX } }); }
     handleFieldAction() { this[NavigationMixin.Navigate]({ type: 'standard__objectPage', attributes: { objectApiName: 'Field_Action_Review__c', actionName: 'list' }, state: { filterName: '__Recent' } }); }
     handleComplaints() { this.go((this.home && this.home.complaintsView) || 'mine'); }
     handleLine(event) { this.go(event.currentTarget.dataset.view); }

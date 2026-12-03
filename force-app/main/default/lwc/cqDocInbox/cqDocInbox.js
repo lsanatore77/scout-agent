@@ -1,0 +1,48 @@
+import { LightningElement } from 'lwc';
+import { NavigationMixin } from 'lightning/navigation';
+import load from '@salesforce/apex/CqDocInbox.load';
+
+const msg = (e) => (e && e.body && e.body.message) || (e && e.message) || 'Something went wrong.';
+
+/**
+ * Document Inbox (c-cq-doc-inbox): what is waiting on the person (approvals, drafts) and New Document, the first step of
+ * document control. New Document opens inside this page (c-cq-doc-new) so one tab holds both.
+ */
+export default class CqDocInbox extends NavigationMixin(LightningElement) {
+    data; loading = true; error = ''; creating = false;
+
+    connectedCallback() { this.refresh(); }
+    refresh() {
+        this.loading = true; this.error = '';
+        load().then((d) => { this.data = d; }).catch((e) => { this.error = msg(e); }).finally(() => { this.loading = false; });
+    }
+
+    rows(list, ask) {
+        return (list || []).map((r) => ({
+            ...r, url: '/' + r.id, age: this.ago(r.since),
+            line: [r.title, r.category, r.status + (r.approvalStatus ? ' · ' + r.approvalStatus : '')].filter((x) => x).join(' · '),
+            what: ask ? r.what || 'Approval' : r.what
+        }));
+    }
+    get approvals() { return this.rows(this.data && this.data.approvals, true); }
+    get drafts() { return this.rows(this.data && this.data.drafts, false); }
+    get approvalCount() { return this.approvals.length; }
+    get draftCount() { return this.drafts.length; }
+    get hasApprovals() { return this.approvalCount > 0; }
+    get hasDrafts() { return this.draftCount > 0; }
+
+    ago(d) {
+        if (!d) { return ''; }
+        const mins = Math.max(0, Math.round((Date.now() - new Date(d).getTime()) / 60000));
+        if (mins < 60) { return mins + ' min ago'; }
+        if (mins < 1440) { return Math.round(mins / 60) + ' h ago'; }
+        return Math.round(mins / 1440) + ' d ago';
+    }
+
+    handleNew() { this.creating = true; }
+    handleBack() { this.creating = false; this.refresh(); }
+    handleOpen(event) {
+        event.preventDefault();
+        this[NavigationMixin.Navigate]({ type: 'standard__recordPage', attributes: { recordId: event.currentTarget.dataset.id, actionName: 'view' } });
+    }
+}

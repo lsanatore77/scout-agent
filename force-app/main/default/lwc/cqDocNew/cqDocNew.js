@@ -1,4 +1,4 @@
-import { LightningElement } from 'lwc';
+import { LightningElement, api } from 'lwc';
 import { NavigationMixin } from 'lightning/navigation';
 import getSetup from '@salesforce/apex/CqDocNew.getSetup';
 import nextNumber from '@salesforce/apex/CqDocNew.nextNumber';
@@ -13,6 +13,7 @@ const msg = (e) => (e && e.body && e.body.message) || (e && e.message) || 'Somet
  * then the file is uploaded to the draft and pointed at. Nothing is sent for approval from here.
  */
 export default class CqDocNew extends NavigationMixin(LightningElement) {
+    @api embedded = false;   // inside the Document Inbox: shows Back to Inbox
     ready = false; loadError = ''; error = ''; busy = false;
     stage = 'form';          // form, file, done
     cats = []; matrices = [];
@@ -75,6 +76,7 @@ export default class CqDocNew extends NavigationMixin(LightningElement) {
             .catch((e) => { this.error = msg(e); });
     }
     handleSkip() { this.stage = 'done'; }
+    handleBack() { this.dispatchEvent(new CustomEvent('close')); }
     handleOpen() {
         this[NavigationMixin.Navigate]({ type: 'standard__recordPage', attributes: { recordId: this.made.id, objectApiName: OBJECT, actionName: 'view' } });
     }

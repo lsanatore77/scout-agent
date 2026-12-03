@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomTab xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>CQ.AI Document Inbox: documents waiting for your approval, your drafts, and New Document (the first step of document control).</description>
+    <label>Document Inbox</label>
+    <lwcComponent>cqDocInbox</lwcComponent>
+    <motif>Custom53: Bell</motif>
+</CustomTab>

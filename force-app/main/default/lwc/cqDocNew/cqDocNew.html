@@ -54,6 +54,7 @@
                     </div>
                     <template if:true={error}><div class="cq-msg crit cq-mt16">{error}</div></template>
                     <div class="bar">
+                        <template if:true={embedded}><button class="cq-btn-outline" onclick={handleBack}>Back to Inbox</button></template>
                         <button class="cq-btn-primary" disabled={busy} onclick={handleCreate}>{createLabel}</button>
                     </div>
                 </template>
@@ -82,6 +83,7 @@
                             <div class="cq-step-title nom">{made.name} is ready</div>
                             <div class="cq-note">{doneNote}</div>
                         </div>
+                        <template if:true={embedded}><button class="cq-btn-outline" onclick={handleBack}>Back to Inbox</button></template>
                         <button class="cq-btn-outline" onclick={handleAnother}>New Another</button>
                         <button class="cq-btn-primary" onclick={handleOpen}>Open {made.name}</button>
                     </div>

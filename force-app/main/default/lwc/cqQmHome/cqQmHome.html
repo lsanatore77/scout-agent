@@ -48,6 +48,15 @@
                         <template if:true={faOverdueText}><span class="cq-sub cardsub"><span class="cq-marktext warn sn">{faOverdueText}</span></span></template>
                         <button class="cq-btn-outline openbtn" onclick={handleFieldAction}>Open Reviews</button>
                     </section>
+                    <section class="tile" aria-labelledby="t-doc">
+                        <div class="thead">
+                            <lightning-icon icon-name="standard:document" size="small" alternative-text=""></lightning-icon>
+                            <button id="t-doc" class="tname tlink" onclick={handleDocs}>Controlled Documents</button>
+                        </div>
+                        <div class="big"><span class="bignum">{docWaiting}</span><span class="biglbl">waiting on you</span></div>
+                        <template if:true={docLine}><span class="cq-sub cardsub">{docLine}</span></template>
+                        <button class="cq-btn-outline openbtn" onclick={handleDocs}>Open Inbox</button>
+                    </section>
                     <template for:each={soon} for:item="p">
                         <section key={p.key} class="tile soon" aria-label={p.name}>
                             <div class="thead">

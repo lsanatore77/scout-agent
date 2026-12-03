@@ -1,0 +1,49 @@
+<template>
+    <div class="page">
+        <template if:true={creating}>
+            <c-cq-doc-new embedded onclose={handleBack}></c-cq-doc-new>
+        </template>
+        <template if:false={creating}>
+            <div class="head">
+                <h1 class="cq-step-title nom">Document Inbox</h1>
+                <span class="cq-grow"></span>
+                <button class="cq-btn-primary" onclick={handleNew}>New Document</button>
+            </div>
+            <template if:true={loading}>
+                <div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div><span class="cq-sub">Loading&hellip;</span></div>
+            </template>
+            <template if:true={error}><div class="cq-msg crit" role="alert">{error}</div></template>
+            <template if:false={loading}>
+                <div class="lists">
+                    <section class="cq-card" aria-labelledby="wa">
+                        <div class="cq-sechead"><h2 id="wa" class="cq-card-title nom">Waiting for Your Approval</h2><span class="cq-pill soft neu">{approvalCount}</span></div>
+                        <template if:true={hasApprovals}>
+                            <template for:each={approvals} for:item="r">
+                                <div key={r.id} class="row">
+                                    <div class="rtop"><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a><span class="cq-strong">{r.what}</span></div>
+                                    <span class="age">{r.age}</span>
+                                    <span class="cq-sub block">{r.line}</span>
+                                </div>
+                            </template>
+                        </template>
+                        <template if:false={hasApprovals}><p class="cq-note">Nothing is waiting for your approval.</p></template>
+                    </section>
+                    <section class="cq-card" aria-labelledby="md">
+                        <div class="cq-sechead"><h2 id="md" class="cq-card-title nom">Your Drafts</h2><span class="cq-pill soft neu">{draftCount}</span></div>
+                        <template if:true={hasDrafts}>
+                            <template for:each={drafts} for:item="r">
+                                <div key={r.id} class="row">
+                                    <div class="rtop"><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a>
+                                        <template if:true={r.noFile}><span class="cq-pill soft warn">No file yet</span></template></div>
+                                    <span class="age">{r.age}</span>
+                                    <span class="cq-sub block">{r.line}</span>
+                                </div>
+                            </template>
+                        </template>
+                        <template if:false={hasDrafts}><p class="cq-note">You have no drafts. Start one with New Document.</p></template>
+                    </section>
+                </div>
+            </template>
+        </template>
+    </div>
+</template>
