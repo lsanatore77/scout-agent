@@ -47,7 +47,7 @@ private class CqComplaintWorkspaceTest {
     @isTest static void savesTheDecision() {
         Id id = first();
         Test.startTest();
-        CqComplaintWorkspace.View v = CqComplaintWorkspace.saveDecision(id, 'Complaint', 'Product Quality');
+        CqComplaintWorkspace.View v = CqComplaintWorkspace.saveDecision(id, 'Complaint', 'Product Quality', null);
         Test.stopTest();
         System.assertEquals('Complaint', v.resolution);
         System.assertEquals('Product Quality', v.complaintType);
@@ -56,16 +56,29 @@ private class CqComplaintWorkspaceTest {
     @isTest static void refusesAnIncompleteDecision() {
         Id id = first();
         Boolean refused = false;
-        try { CqComplaintWorkspace.saveDecision(id, 'Complaint', null); } catch (AuraHandledException e) { refused = true; }
+        try { CqComplaintWorkspace.saveDecision(id, 'Complaint', null, null); } catch (AuraHandledException e) { refused = true; }
         System.assert(refused, 'a complaint needs its type');
         refused = false;
-        try { CqComplaintWorkspace.saveDecision(id, 'Nonsense', null); } catch (AuraHandledException e) { refused = true; }
+        try { CqComplaintWorkspace.saveDecision(id, 'Nonsense', null, null); } catch (AuraHandledException e) { refused = true; }
         System.assert(refused, 'unknown resolution');
     }
 
     @isTest static void inquiryClearsTheType() {
-        CqComplaintWorkspace.View v = CqComplaintWorkspace.saveDecision(first(), 'Inquiry', 'Product Quality');
+        CqComplaintWorkspace.View v = CqComplaintWorkspace.saveDecision(first(), 'Inquiry', 'Product Quality', null);
         System.assertEquals('Inquiry', v.resolution);
         System.assertEquals(null, v.complaintType);
+    }
+
+    @isTest static void listsPossibleDuplicatesAndLinksTheOriginal() {
+        Id a = first();
+        CqComplaintWorkspace.View v = CqComplaintWorkspace.getView(a);
+        System.assertEquals(1, v.dups.size(), 'the other complaint on the same lot and part is a possible duplicate');
+        System.assertEquals(true, v.dups[0].sameLot);
+        System.assertEquals(1, CqComplaintWorkspace.searchComplaints(a, 'did not deflate').size());
+        Boolean refused = false;
+        try { CqComplaintWorkspace.saveDecision(a, 'Duplicate', null, null); } catch (AuraHandledException e) { refused = true; }
+        System.assert(refused, 'a duplicate must name the original');
+        CqComplaintWorkspace.View s = CqComplaintWorkspace.saveDecision(a, 'Duplicate', null, v.dups[0].id);
+        System.assertEquals(v.dups[0].id, s.parentId);
     }
 }

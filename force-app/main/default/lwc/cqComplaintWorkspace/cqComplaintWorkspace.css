@@ -31,3 +31,13 @@
 .glancebody .cq-sec { margin: 0; }
 .relrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--cq-line); }
 .relrow:first-of-type { border-top: none; }
+/* possible duplicates and the picker */
+.drowtext { flex: 1 1 14rem; min-width: 0; color: var(--cq-muted); }
+.src { font-size: var(--cq-fs-micro); padding: 1px 6px; border-radius: 8px; border: 1px solid var(--cq-line-field); color: var(--cq-muted); }
+.src.ai { border-color: var(--cq-accent-fill); color: var(--cq-accent); background: var(--cq-accent-soft); }
+.pickbox { margin-top: 12px; padding: 12px; border: 1px solid var(--cq-link); border-radius: var(--cq-r-card); background: var(--cq-bg); }
+.pickin { display: block; width: 100%; max-width: 28rem; box-sizing: border-box; margin: 8px 0; padding: 6px 8px; border: 1px solid var(--cq-line-field); border-radius: 4px; font: inherit; }
+.drow { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 6px 4px; border: none; border-top: 1px solid var(--cq-line); background: var(--cq-bg); font: inherit; font-size: var(--cq-fs-meta); text-align: left; cursor: pointer; color: var(--cq-ink); }
+.drow.on { background: var(--cq-link-soft); }
+.drow .dn { flex: 0 0 8rem; }
+.drow.on .rdot { border: 4px solid var(--cq-link); }

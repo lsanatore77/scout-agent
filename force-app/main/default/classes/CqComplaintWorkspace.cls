@@ -12,6 +12,11 @@ public with sharing class CqComplaintWorkspace {
         @AuraEnabled public Id id; @AuraEnabled public String name; @AuraEnabled public String kind;
         @AuraEnabled public String title; @AuraEnabled public String status;
     }
+    public class Dup {
+        @AuraEnabled public Id id; @AuraEnabled public String name; @AuraEnabled public String line;
+        @AuraEnabled public String status; @AuraEnabled public Boolean fromCq = false; @AuraEnabled public Boolean sameLot = false;
+        @AuraEnabled public Boolean samePart = false; @AuraEnabled public Integer score = 0;
+    }
     public class View {
         @AuraEnabled public Id complaintId; @AuraEnabled public String name; @AuraEnabled public String title;
         @AuraEnabled public String description; @AuraEnabled public Id partId; @AuraEnabled public String partName;
@@ -21,6 +26,9 @@ public with sharing class CqComplaintWorkspace {
         @AuraEnabled public String complaintType; @AuraEnabled public String suggestResolution; @AuraEnabled public String suggestType;
         @AuraEnabled public String suggestWhy; @AuraEnabled public Boolean injury = false; @AuraEnabled public Boolean canWork = false;
         @AuraEnabled public List<Related> related = new List<Related>();
+        // step 1: possible duplicates, and the complaint it was marked a duplicate of
+        @AuraEnabled public List<Dup> dups = new List<Dup>();
+        @AuraEnabled public Id parentId; @AuraEnabled public String parentName;
         // step 2: the complaint's Product History Review (CQ creates it when triage is completed)
         @AuraEnabled public Id phrId; @AuraEnabled public String phrName; @AuraEnabled public String phrStatus;
         @AuraEnabled public String phrOwner; @AuraEnabled public Integer phrPending = 0; @AuraEnabled public Integer phrAdded = 0;
@@ -37,7 +45,8 @@ public with sharing class CqComplaintWorkspace {
                 compliancequest__SQX_Part__r.Name, compliancequest__SQX_Part__r.compliancequest__Part_Number__c,
                 compliancequest__Lot_Number__c, compliancequest__SQX_Account__c, compliancequest__SQX_Account__r.Name,
                 compliancequest__Record_Stage__c, compliancequest__Status__c, compliancequest__Aware_Date__c, Owner.Name, OwnerId,
-                compliancequest__Resolution__c, compliancequest__Complaint_Record_Type__c
+                compliancequest__Resolution__c, compliancequest__Complaint_Record_Type__c,
+                compliancequest__SQX_Parent_Complaint__c, compliancequest__SQX_Parent_Complaint__r.Name
             FROM compliancequest__SQX_Complaint__c WHERE Id = :recordId LIMIT 1];
         if (rows.isEmpty()) { throw new AuraHandledException('This complaint was not found, or you cannot see it.'); }
         compliancequest__SQX_Complaint__c c = rows[0];
@@ -49,13 +58,80 @@ public with sharing class CqComplaintWorkspace {
         v.accountName = c.compliancequest__SQX_Account__r?.Name; v.stage = c.compliancequest__Record_Stage__c;
         v.status = c.compliancequest__Status__c; v.awareDate = c.compliancequest__Aware_Date__c; v.owner = c.Owner?.Name;
         v.resolution = c.compliancequest__Resolution__c; v.complaintType = c.compliancequest__Complaint_Record_Type__c;
+        v.parentId = c.compliancequest__SQX_Parent_Complaint__c; v.parentName = c.compliancequest__SQX_Parent_Complaint__r?.Name;
         v.canWork = (c.OwnerId == UserInfo.getUserId() || CqAccess.isAdmin())
             && c.compliancequest__Status__c != 'Closed' && c.compliancequest__Status__c != 'Void';
         suggest(v, (c.compliancequest__Complaint_Title__c == null ? '' : c.compliancequest__Complaint_Title__c) + ' '
             + (c.compliancequest__Description__c == null ? '' : c.compliancequest__Description__c));
         if (String.isNotBlank(v.lot)) { v.related = related(c.Id, v.lot); }
+        v.dups = findDups(c, 5);
         history(v);
         return v;
+    }
+
+
+    /** Possible duplicates: CQ's similar-records service first, then our own search of part, lot, customer and wording. */
+    @TestVisible
+    static List<Dup> findDups(compliancequest__SQX_Complaint__c c, Integer maxRows) {
+        Set<Id> cqIds = new Set<Id>();
+        try {
+            cqext.CQSS_Generalized_Search_Index_Retrieval.CQSS_Search_Input i = new cqext.CQSS_Generalized_Search_Index_Retrieval.CQSS_Search_Input();
+            i.objectApiName = 'compliancequest__SQX_Complaint__c'; i.recordId = c.Id;
+            i.searchTextList = new List<String>{ (c.compliancequest__Complaint_Title__c == null ? '' : c.compliancequest__Complaint_Title__c) };
+            List<cqext.CQSS_Generalized_Search_Index_Retrieval.CQSS_Search_Response> rs =
+                cqext.CQSS_Generalized_Search_Index_Retrieval.getSearchIndexResults(new List<cqext.CQSS_Generalized_Search_Index_Retrieval.CQSS_Search_Input>{ i });
+            if (rs != null) { for (cqext.CQSS_Generalized_Search_Index_Retrieval.CQSS_Search_Response r : rs) { if (r != null && r.ids != null) { for (String x : r.ids) { try { cqIds.add((Id) x); } catch (Exception e) { } } } } }
+        } catch (Exception e) { /* CQ's service is not set up here: our own search still runs */ }
+        cqIds.remove(c.Id);
+        Set<String> words = new Set<String>();
+        for (String w : ((c.compliancequest__Complaint_Title__c == null ? '' : c.compliancequest__Complaint_Title__c).toLowerCase().split('[^a-z0-9]+'))) { if (w.length() > 3) { words.add(w); } }
+        String lot = c.compliancequest__Lot_Number__c; Id part = c.compliancequest__SQX_Part__c; Id acct = c.compliancequest__SQX_Account__c;
+        List<Dup> out = new List<Dup>();
+        for (compliancequest__SQX_Complaint__c o : [
+                SELECT Id, Name, compliancequest__Complaint_Title__c, compliancequest__Status__c, compliancequest__Lot_Number__c,
+                    compliancequest__SQX_Part__c, compliancequest__SQX_Part__r.Name, compliancequest__SQX_Account__c,
+                    compliancequest__SQX_Account__r.Name, compliancequest__Aware_Date__c
+                FROM compliancequest__SQX_Complaint__c
+                WHERE Id != :c.Id AND compliancequest__Status__c != 'Void'
+                    AND (Id IN :cqIds OR (compliancequest__Lot_Number__c != null AND compliancequest__Lot_Number__c = :lot)
+                        OR (compliancequest__SQX_Part__c != null AND compliancequest__SQX_Part__c = :part))
+                ORDER BY CreatedDate DESC LIMIT 50]) {
+            Dup d = new Dup(); d.id = o.Id; d.name = o.Name; d.status = o.compliancequest__Status__c;
+            d.fromCq = cqIds.contains(o.Id);
+            d.sameLot = lot != null && o.compliancequest__Lot_Number__c == lot;
+            d.samePart = part != null && o.compliancequest__SQX_Part__c == part;
+            Integer hit = 0;
+            for (String w : words) { if ((o.compliancequest__Complaint_Title__c == null ? '' : o.compliancequest__Complaint_Title__c).toLowerCase().contains(w)) { hit++; } }
+            d.score = (d.fromCq ? 5 : 0) + (d.sameLot ? 3 : 0) + (d.samePart ? 2 : 0) + (acct != null && o.compliancequest__SQX_Account__c == acct ? 1 : 0) + hit;
+            List<String> bits = new List<String>();
+            if (o.compliancequest__SQX_Account__r != null) { bits.add(o.compliancequest__SQX_Account__r.Name); }
+            if (o.compliancequest__SQX_Part__r != null) { bits.add(o.compliancequest__SQX_Part__r.Name); }
+            if (String.isNotBlank(o.compliancequest__Lot_Number__c)) { bits.add('Lot ' + o.compliancequest__Lot_Number__c); }
+            if (o.compliancequest__Aware_Date__c != null) { bits.add(o.compliancequest__Aware_Date__c.format()); }
+            d.line = String.join(bits, ' · ') + (String.isBlank(o.compliancequest__Complaint_Title__c) ? '' : ' — ' + o.compliancequest__Complaint_Title__c);
+            if (d.score >= 3 || d.fromCq) { out.add(d); }
+        }
+        for (Integer a = 1; a < out.size(); a++) { Dup k = out[a]; Integer b = a - 1; while (b >= 0 && out[b].score < k.score) { out[b + 1] = out[b]; b--; } out[b + 1] = k; }
+        while (out.size() > maxRows) { out.remove(out.size() - 1); }
+        return out;
+    }
+
+    /** The picker's search box: complaints by number or title. */
+    @AuraEnabled
+    public static List<Dup> searchComplaints(Id recordId, String term) {
+        String t = '%' + String.escapeSingleQuotes(String.isBlank(term) ? '' : term.trim()) + '%';
+        List<Dup> out = new List<Dup>();
+        for (compliancequest__SQX_Complaint__c o : [
+                SELECT Id, Name, compliancequest__Complaint_Title__c, compliancequest__Status__c, compliancequest__Lot_Number__c, compliancequest__SQX_Account__r.Name
+                FROM compliancequest__SQX_Complaint__c
+                WHERE Id != :recordId AND (Name LIKE :t OR compliancequest__Complaint_Title__c LIKE :t OR compliancequest__Lot_Number__c LIKE :t)
+                ORDER BY CreatedDate DESC LIMIT 10]) {
+            Dup d = new Dup(); d.id = o.Id; d.name = o.Name; d.status = o.compliancequest__Status__c;
+            d.line = (o.compliancequest__SQX_Account__r == null ? '' : o.compliancequest__SQX_Account__r.Name + ' · ')
+                + (String.isBlank(o.compliancequest__Lot_Number__c) ? '' : 'Lot ' + o.compliancequest__Lot_Number__c + ' · ') + o.compliancequest__Complaint_Title__c;
+            out.add(d);
+        }
+        return out;
     }
 
     /** Step 2 and 3 facts: where the Product History Review and the investigation stand. Read only. */
@@ -141,14 +217,16 @@ public with sharing class CqComplaintWorkspace {
 
     /** Saves step 1: CQ's Resolution and Complaint Type on the complaint. */
     @AuraEnabled
-    public static View saveDecision(Id recordId, String resolution, String complaintType) {
+    public static View saveDecision(Id recordId, String resolution, String complaintType, Id duplicateOf) {
         if (!RESOLUTIONS.contains(resolution)) { throw new AuraHandledException('Choose what this record is.'); }
         if (resolution == 'Complaint' && !TYPES.contains(complaintType)) { throw new AuraHandledException('Choose what kind of problem it is.'); }
+        if (resolution == 'Duplicate' && (duplicateOf == null || duplicateOf == recordId)) { throw new AuraHandledException('Choose which complaint this is a duplicate of.'); }
         View now = getView(recordId);
         if (!now.canWork) { throw new AuraHandledException('Only the complaint\'s owner, or an administrator, can decide this.'); }
         compliancequest__SQX_Complaint__c c = new compliancequest__SQX_Complaint__c(Id = recordId,
             compliancequest__Resolution__c = resolution,
-            compliancequest__Complaint_Record_Type__c = resolution == 'Complaint' ? complaintType : null);
+            compliancequest__Complaint_Record_Type__c = resolution == 'Complaint' ? complaintType : null,
+            compliancequest__SQX_Parent_Complaint__c = resolution == 'Duplicate' ? duplicateOf : null);
         try {
             update c;
         } catch (DmlException e) {

@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { notifyRecordUpdateAvailable } from 'lightning/uiRecordApi';
 import getView from '@salesforce/apex/CqComplaintWorkspace.getView';
+import searchComplaints from '@salesforce/apex/CqComplaintWorkspace.searchComplaints';
 import saveDecision from '@salesforce/apex/CqComplaintWorkspace.saveDecision';
 
 const STEPS = ['Is It a Complaint?', 'Product History', 'Investigate', 'Respond to Customer', 'Close'];
@@ -38,6 +39,9 @@ export default class CqComplaintWorkspace extends LightningElement {
     ctype;
     saving = false;
     glanceOpen = false;
+    dupOf;
+    dupTerm = '';
+    dupFound = [];
 
     connectedCallback() { this.load(); }
     async load() {
@@ -46,6 +50,7 @@ export default class CqComplaintWorkspace extends LightningElement {
             this.loadError = undefined;
             this.resolution = this.v.resolution || this.v.suggestResolution;
             this.ctype = this.v.complaintType || this.v.suggestType;
+            this.dupOf = this.v.parentId;
         } catch (e) { this.loadError = this.msg(e, 'Could not read this complaint.'); }
     }
     msg(e, f) { return (e && e.body && e.body.message) || (e && e.message) || f; }
@@ -125,15 +130,47 @@ export default class CqComplaintWorkspace extends LightningElement {
     }
     get resOpts() { return this.opts(RES, this.resolution, this.v.suggestResolution); }
     get typeOpts() { return this.opts(TYPES, this.ctype, this.v.suggestType); }
+    // possible duplicates (always on screen) and the picker
+    get hasDups() { return this.v.dups && this.v.dups.length > 0; }
+    get noDups() { return !this.hasDups; }
+    get dupCount() { return this.v.dups.length + ' found'; }
+    dupRow(d) {
+        const tags = [];
+        if (d.fromCq) { tags.push({ k: 'cq', text: '✦ CQ.AI', cls: 'src ai' }); }
+        if (d.sameLot) { tags.push({ k: 'lot', text: 'Same lot', cls: 'src' }); }
+        if (d.samePart && !d.sameLot) { tags.push({ k: 'part', text: 'Same part', cls: 'src' }); }
+        return { ...d, href: this.href(d.id), tags, on: d.id === this.dupOf, cls: 'drow' + (d.id === this.dupOf ? ' on' : ''), checked: String(d.id === this.dupOf) };
+    }
+    get dupRows() { return (this.v.dups || []).map((d) => this.dupRow(d)); }
+    get pickRows() {
+        const seen = new Set(); const out = [];
+        (this.dupTerm ? this.dupFound : this.v.dups || []).forEach((d) => { if (!seen.has(d.id)) { seen.add(d.id); out.push(this.dupRow(d)); } });
+        return out;
+    }
+    get noPick() { return this.pickRows.length === 0; }
+    get dupChosen() {
+        const all = [...(this.v.dups || []), ...this.dupFound];
+        const d = all.find((x) => x.id === this.dupOf);
+        return d ? d.name : (this.v.parentId === this.dupOf ? this.v.parentName : null);
+    }
+    handleDupTerm(event) {
+        this.dupTerm = event.target.value;
+        if (!this.dupTerm || this.dupTerm.trim().length < 2) { this.dupFound = []; return; }
+        const t = this.dupTerm;
+        searchComplaints({ recordId: this.recordId, term: t }).then((r) => { if (t === this.dupTerm) { this.dupFound = r; } }).catch(() => { this.dupFound = []; });
+    }
+    handleDupPick(event) { if (!this.readOnly) { this.dupOf = event.currentTarget.dataset.id; this.notice = undefined; } }
     get needsType() { return this.resolution === 'Complaint'; }
     get isDuplicate() { return this.resolution === 'Duplicate'; }
+    get dupNote() { return this.dupChosen ? 'When you save, this complaint is linked to ' + this.dupChosen + ' as its original.' : 'Pick the original complaint above.'; }
     get isNotComplaint() { return this.resolution === 'Inquiry' || this.resolution === 'Feedback'; }
     get resTag() { return this.decided ? { text: 'Decided', cls: 'cq-pill soft pos' } : { text: 'Not Decided', cls: 'cq-pill soft warn' }; }
-    get dirty() { return this.resolution !== this.v.resolution || (this.needsType && this.ctype !== this.v.complaintType); }
+    get dirty() { return this.resolution !== this.v.resolution || (this.needsType && this.ctype !== this.v.complaintType) || (this.isDuplicate && this.dupOf !== this.v.parentId); }
     get blocker() {
         if (this.readOnly || this.step !== 0) { return null; }
         if (!this.resolution) { return 'Choose what this record is'; }
         if (this.needsType && !this.ctype) { return 'Choose what kind of problem it is'; }
+        if (this.isDuplicate && !this.dupOf) { return 'Choose which complaint this duplicates'; }
         return null;
     }
     get cantSave() { return this.saving || !!this.blocker || !this.dirty; }
@@ -145,7 +182,7 @@ export default class CqComplaintWorkspace extends LightningElement {
         if (this.cantSave) { return; }
         this.saving = true; this.error = undefined;
         try {
-            this.v = await saveDecision({ recordId: this.recordId, resolution: this.resolution, complaintType: this.needsType ? this.ctype : null });
+            this.v = await saveDecision({ recordId: this.recordId, resolution: this.resolution, complaintType: this.needsType ? this.ctype : null, duplicateOf: this.isDuplicate ? this.dupOf : null });
             this.notice = 'Saved on ' + this.v.name + ': ' + this.v.resolution + (this.v.complaintType ? ', ' + this.v.complaintType : '') + '.';
             try { await notifyRecordUpdateAvailable([{ recordId: this.recordId }]); } catch (e) { /* refreshes later */ }
         } catch (e) { this.error = this.msg(e, 'The decision was not saved.'); }

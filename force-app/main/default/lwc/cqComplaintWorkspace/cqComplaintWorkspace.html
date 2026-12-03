@@ -38,6 +38,19 @@
                 </div>
 
                 <section class="cq-sec">
+                    <div class="cq-sec-head"><h3 class="cq-step-title nom">Possible Duplicates</h3><template if:true={hasDups}><span class="cq-sec-count">{dupCount}</span></template></div>
+                    <template if:true={hasDups}>
+                        <p class="cq-note">Complaints that look like this one, found by CQ's similar-records search and by our own search of part, lot and wording.</p>
+                        <template for:each={dupRows} for:item="d">
+                            <div key={d.id} class="relrow"><a class="cq-link" href={d.href} target="_blank">{d.name}</a><span class="drowtext">{d.line}</span>
+                                <template for:each={d.tags} for:item="t"><span key={t.k} class={t.cls}>{t.text}</span></template>
+                                <span class="cq-pill soft neu">{d.status}</span></div>
+                        </template>
+                    </template>
+                    <template if:true={noDups}><p class="cq-note">No similar complaints found.</p></template>
+                </section>
+
+                <section class="cq-sec">
                     <div class="cq-sec-head"><h3 class="cq-step-title nom">What Is This Record?</h3><span class={resTag.cls}>{resTag.text}</span></div>
                     <div class="radios" role="radiogroup" aria-label="What is this record">
                         <template for:each={resOpts} for:item="o">
@@ -46,7 +59,19 @@
                             </button>
                         </template>
                     </div>
-                    <template if:true={isDuplicate}><p class="cq-note">Saved as a duplicate. Linking it to the other complaint comes next; for now, say which one in CQ's own record.</p></template>
+                    <template if:true={isDuplicate}>
+                        <div class="pickbox">
+                            <strong>Which complaint is it a duplicate of?</strong>
+                            <input class="pickin" type="search" placeholder="Search by number, lot or wording" value={dupTerm} oninput={handleDupTerm}/>
+                            <template for:each={pickRows} for:item="d">
+                                <button key={d.id} class={d.cls} data-id={d.id} onclick={handleDupPick} role="radio" aria-checked={d.checked}>
+                                    <span class="rdot" aria-hidden="true"></span><span class="rt dn">{d.name}</span><span class="rd">{d.line}</span>
+                                </button>
+                            </template>
+                            <template if:true={noPick}><p class="cq-note">Nothing matches. Try a number or a lot.</p></template>
+                            <p class="cq-note">{dupNote}</p>
+                        </div>
+                    </template>
                     <template if:true={isNotComplaint}><p class="cq-note">Saved as not a complaint. Closing it from here comes next.</p></template>
                 </section>
 
