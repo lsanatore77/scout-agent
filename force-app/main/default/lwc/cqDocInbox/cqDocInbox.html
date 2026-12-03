@@ -3,7 +3,10 @@
         <template if:true={creating}>
             <c-cq-doc-new embedded onclose={handleBack}></c-cq-doc-new>
         </template>
-        <template if:false={creating}>
+        <template if:true={reviewing}>
+            <c-cq-doc-review record-id={reviewId} embedded onclose={handleCloseReview}></c-cq-doc-review>
+        </template>
+        <template if:true={listing}>
             <div class="head">
                 <h1 class="cq-step-title nom">Document Inbox</h1>
                 <span class="cq-grow"></span>

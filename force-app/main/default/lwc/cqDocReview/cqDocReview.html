@@ -1,0 +1,125 @@
+<template>
+    <template if:true={loadError}><div class="cq-msg crit">{loadError}</div></template>
+    <template if:true={ready}>
+        <c-cq-ws-shell record-id={recordId} icon="standard:document" object-label="Controlled Document" record-name={recordTitle} audit-trail
+            fields={headerFields} agent-name="CQAI_Quality" placeholder="Ask about this document…" ask-step={askStep} ask-suggestions={askSuggestions}
+            rail-title="Review Steps" steps={railSteps} progress={progress} error={error}
+            show-foot back-disabled={cantBack} next-disabled={cantNext} next-outline={cantNext} next-label={nextLabel}
+            onstep={handleStep} onback={handleBack} onnext={handleNext}>
+            <template if:true={embedded}>
+                <div class="topbar"><button class="cq-link" onclick={handleClose}>&larr; Back to Inbox</button></div>
+            </template>
+
+            <!-- 1 What Changed -->
+            <template if:true={showChange}>
+                <h3 class="cq-step-title">What Changed</h3>
+                <p class="cq-step-instr">Say what is different in {v.name}, so approvers and readers know what to look for.</p>
+                <div class="two">
+                    <section class="cq-sec first">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">What Changed</h3></div>
+                        <textarea class="chg" rows="6" disabled={locked} oninput={handleChange} value={change} placeholder="For example: added step 4, removed the second sign-off"></textarea>
+                        <p class="cq-note">{changeNote}</p>
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">How Big a Change?</h3></div>
+                        <div class="chips">
+                            <template for:each={scopeOpts} for:item="o">
+                                <button key={o.id} class={o.cls} data-id={o.id} aria-pressed={o.pressed} disabled={o.off} onclick={handleScope}>{o.label}</button>
+                            </template>
+                        </div>
+                        <template if:true={v.canEdit}>
+                            <div class="bar"><button class="cq-btn-primary" disabled={cantSave} onclick={handleSave}>Save</button></div>
+                        </template>
+                        <template if:false={v.canEdit}><p class="cq-note">Only the author can change this, and only while it is a draft that has not been sent.</p></template>
+                    </section>
+                    <c-cq-ws-suggestion verdict={sugScope} why={sugWhy} question="Why does CQ.AI suggest this size of change?"></c-cq-ws-suggestion>
+                </div>
+            </template>
+
+            <!-- 2 Content -->
+            <template if:true={showContent}>
+                <h3 class="cq-step-title">Content</h3>
+                <p class="cq-step-instr">The file people will read when this is released.</p>
+                <section class="cq-sec first">
+                    <div class="cq-sec-head"><h3 class="cq-step-title nom">Primary File</h3>
+                        <template if:true={v.hasFile}><span class="cq-pill soft pos">Attached</span></template>
+                        <template if:false={v.hasFile}><span class="cq-pill soft warn">No File</span></template></div>
+                    <p>{fileLine}</p>
+                    <div class="bar left">
+                        <template if:true={v.hasFile}><button class="cq-btn-outline" onclick={handleOpenFile}>Open File</button></template>
+                        <button class="cq-btn-outline" onclick={handleOpenRecord}>Open {v.name}</button>
+                    </div>
+                </section>
+                <template if:true={hasPrev}>
+                    <section class="cq-sec">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Compare With</h3></div>
+                        <p class="cq-note">The revision before this one.</p>
+                        <p><button class="cq-link" onclick={handleOpenPrev}>{prevLine}</button></p>
+                    </section>
+                </template>
+            </template>
+
+            <!-- 3 Who Is Affected -->
+            <template if:true={showWho}>
+                <h3 class="cq-step-title">Who Is Affected</h3>
+                <p class="cq-step-instr">The people who must be trained on this document once it is released.</p>
+                <section class="cq-sec first">
+                    <div class="cq-sec-head"><h3 class="cq-step-title nom">Training Requirements</h3><span class="cq-sec-count">{v.reqs.length}</span></div>
+                    <p class="cq-note">{whoWhy}</p>
+                    <template for:each={reqRows} for:item="r">
+                        <div key={r.key} class="line"><span class="cq-strong">{r.jobFunction}</span><span class={r.tagCls}>{r.tag}</span><span class="cq-sub">{r.more}</span></div>
+                    </template>
+                    <template if:true={pendingLine}><p class="cq-note">{pendingLine}</p></template>
+                </section>
+            </template>
+
+            <!-- 4 Approve -->
+            <template if:true={showApprove}>
+                <h3 class="cq-step-title">Approve</h3>
+                <template if:true={canSend}>
+                    <p class="cq-step-instr">When the change is written, the file is attached and someone is chosen to approve, send {v.name} for approval.</p>
+                    <template if:true={hasBlockers}>
+                        <div class="cq-msg warn">
+                            <template for:each={blockerRows} for:item="b"><div key={b.key}>{b.text}</div></template>
+                        </div>
+                    </template>
+                    <div class="bar left"><button class="cq-btn-primary" disabled={cantSend} onclick={handleSend}>Send for Approval</button></div>
+                </template>
+                <template if:false={canSend}>
+                    <p class="cq-step-instr">Each approver signs Approve, or Send Back with the reason.</p>
+                </template>
+                <template if:true={hasSteps}>
+                    <section class="cq-sec first">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Approvers</h3></div>
+                        <template for:each={stepRows} for:item="s">
+                            <div key={s.key} class="line"><span class="cq-strong">{s.seatLine}</span><span class="cq-sub">{s.who}</span><span class={s.tagCls}>{s.tag}</span>
+                                <template if:true={s.remark}><span class="cq-sub">{s.remark}</span></template></div>
+                        </template>
+                    </section>
+                </template>
+                <template if:true={mySign}>
+                    <c-cq-sign-seat record-id={recordId} policy-key="compliancequest__SQX_Controlled_Document__c" actions={signActions}
+                        seat={v.mySeat} person={myName} status="Your Signature" tone="you" mine
+                        meaning={signMeaning} comment-hint="Optional." ref={v.myStepId} submit={signSubmit}></c-cq-sign-seat>
+                </template>
+                <template if:true={hasSigned}>
+                    <section class="cq-sec">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Signatures</h3></div>
+                        <template for:each={signedRows} for:item="g">
+                            <div key={g.key} class="line"><span class="cq-strong">{g.who}</span><span class="cq-pill soft neu">{g.what}</span><span class="cq-sub">{g.when}</span></div>
+                        </template>
+                    </section>
+                </template>
+            </template>
+
+            <!-- 5 Release -->
+            <template if:true={showRelease}>
+                <h3 class="cq-step-title">Release</h3>
+                <p class="cq-step-instr">{releaseLine}</p>
+                <section class="cq-sec first">
+                    <template for:each={relRows} for:item="r">
+                        <div key={r.key} class="line"><span class="k">{r.label}</span><span>{r.value}</span></div>
+                    </template>
+                </section>
+            </template>
+        </c-cq-ws-shell>
+    </template>
+</template>

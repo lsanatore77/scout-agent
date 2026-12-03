@@ -1,0 +1,12 @@
+@import 'c/cqStyles';
+
+:host { display: block; color: var(--cq-ink); font-size: var(--cq-fs-meta); }
+.two { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
+.chg { width: 100%; min-height: 120px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.bar { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 16px; }
+.bar.left { justify-content: flex-start; }
+.line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--cq-line, #e5e5e5); }
+.line .k { min-width: 120px; color: var(--cq-sub, #5c5c5c); }
+.topbar { margin-bottom: 8px; }
+@media (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr); } }

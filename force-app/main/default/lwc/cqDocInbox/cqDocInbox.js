@@ -9,7 +9,7 @@ const msg = (e) => (e && e.body && e.body.message) || (e && e.message) || 'Somet
  * document control. New Document opens inside this page (c-cq-doc-new) so one tab holds both.
  */
 export default class CqDocInbox extends NavigationMixin(LightningElement) {
-    data; loading = true; error = ''; creating = false;
+    data; loading = true; error = ''; creating = false; reviewId = '';
 
     connectedCallback() { this.refresh(); }
     refresh() {
@@ -41,8 +41,11 @@ export default class CqDocInbox extends NavigationMixin(LightningElement) {
 
     handleNew() { this.creating = true; }
     handleBack() { this.creating = false; this.refresh(); }
+    get reviewing() { return !!this.reviewId; }
+    get listing() { return !this.creating && !this.reviewId; }
     handleOpen(event) {
         event.preventDefault();
-        this[NavigationMixin.Navigate]({ type: 'standard__recordPage', attributes: { recordId: event.currentTarget.dataset.id, actionName: 'view' } });
+        this.reviewId = event.currentTarget.dataset.id;
     }
+    handleCloseReview() { this.reviewId = ''; this.refresh(); }
 }
