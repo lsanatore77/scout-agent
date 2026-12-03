@@ -3,7 +3,7 @@
  * change, every CQ.AI Suggestion with its facts and records, every decision on a suggestion, and every signature;
  * and the signatures on their own, with the committee seats still waiting.
  *
- * Field Action Reviews, Field Actions and Nonconformances (version 1: suggestions, decisions, CQ activity, signatures); other workspaces add their record type here as they move to the workspace model.
+ * Field Action Reviews, Field Actions, Nonconformances and Complaints (version 1: suggestions, decisions, CQ activity, signatures); other workspaces add their record type here as they move to the workspace model.
  * Every electronic signature (CqEsign) shows here, in the timeline and in the Signatures list (docs/esignature.md).
  * The person must be able to read the record; the entries themselves are read in system mode, as they are written.
  */
@@ -46,6 +46,7 @@ public with sharing class CqAuditTrail {
     public static Trail get(Id recordId) {
         if (recordId != null && recordId.getSObjectType() == Field_Action__c.SObjectType) { return fieldAction(recordId); }
         if (recordId != null && recordId.getSObjectType() == compliancequest__SQX_Nonconformance__c.SObjectType) { return nonconformance(recordId); }
+        if (recordId != null && recordId.getSObjectType() == compliancequest__SQX_Complaint__c.SObjectType) { return complaint(recordId); }
         if (recordId == null || recordId.getSObjectType() != Field_Action_Review__c.SObjectType) {
             throw new AuraHandledException('The audit trail is not available for this record yet.');
         }
@@ -146,71 +147,120 @@ public with sharing class CqAuditTrail {
         Trail t = new Trail();
         t.name = nc.Name;
         Reader rd = new Reader();
-        List<NC_Audit__c> rows = rd.ncRowsOf(String.valueOf(recordId));
-        Map<Id, NC_Audit__c> lastDecision = new Map<Id, NC_Audit__c>();
-        Map<Id, NC_Audit__c> byId = new Map<Id, NC_Audit__c>(rows);
+        t.entries = auditEntries(rd.ncRowsOf(String.valueOf(recordId)));
+        for (compliancequest__SQX_NC_Record_Activity__c a : rd.ncActivityOf(recordId)) {
+            cqActivity(t, a.Id, a.CreatedDate, a.CreatedBy.Name, a.compliancequest__Modified_By__c, a.compliancequest__Type_of_Activity__c,
+                a.compliancequest__Purpose_Of_Signature__c, a.compliancequest__Activity_Code2__c, a.compliancequest__Comment_Long__c);
+        }
+        t.entries.sort();
+        t.signLine = t.signatures.isEmpty() ? 'No signatures yet' : t.signatures.size() == 1 ? '1 signature' : t.signatures.size() + ' signatures';
+        return t;
+    }
+
+    /** A Complaint's trail (version 1): the same as a Nonconformance's, from Complaint_Audit__c and CQ's Complaint Record Activity. */
+    private static Trail complaint(Id recordId) {
+        compliancequest__SQX_Complaint__c c;
+        try {
+            c = [SELECT Id, Name FROM compliancequest__SQX_Complaint__c WHERE Id = :recordId WITH USER_MODE];
+        } catch (QueryException e) {
+            throw new AuraHandledException('You do not have access to this record.');
+        }
+        Trail t = new Trail();
+        t.name = c.Name;
+        Reader rd = new Reader();
+        t.entries = auditEntries(rd.complaintRowsOf(String.valueOf(recordId)));
+        for (compliancequest__SQX_Complaint_Record_Activity__c a : rd.complaintActivityOf(recordId)) {
+            cqActivity(t, a.Id, a.CreatedDate, a.CreatedBy.Name, a.compliancequest__Modified_By__c, a.compliancequest__Type_of_Activity__c,
+                a.compliancequest__Purpose_Of_Signature__c, a.compliancequest__Activity_Code__c, a.compliancequest__Comment_Long__c);
+        }
+        t.entries.sort();
+        t.signLine = t.signatures.isEmpty() ? 'No signatures yet' : t.signatures.size() == 1 ? '1 signature' : t.signatures.size() + ' signatures';
+        return t;
+    }
+
+    /** The CQ.AI entries of an NC or a complaint (same fields on both audit objects): suggestions, with their answer, and decisions. */
+    private static List<Entry> auditEntries(List<SObject> rows) {
+        Map<Id, SObject> lastDecision = new Map<Id, SObject>();
+        Map<Id, SObject> byId = new Map<Id, SObject>(rows);
         Set<String> newerSuggestion = new Set<String>();
         Set<Id> replaced = new Set<Id>();
-        for (NC_Audit__c e : rows) {
-            if (e.Suggestion__c != null && !lastDecision.containsKey(e.Suggestion__c)) { lastDecision.put(e.Suggestion__c, e); }
-            if (e.Action__c == CqNcAudit.SUGGESTED) {
-                if (newerSuggestion.contains(e.Suggestion_Key__c)) { replaced.add(e.Id); } else { newerSuggestion.add(e.Suggestion_Key__c); }
+        for (SObject e : rows) {
+            Id sug = (Id) e.get('Suggestion__c');
+            if (sug != null && !lastDecision.containsKey(sug)) { lastDecision.put(sug, e); }
+            if ((String) e.get('Action__c') == CqNcAudit.SUGGESTED) {
+                String key = (String) e.get('Suggestion_Key__c');
+                if (newerSuggestion.contains(key)) { replaced.add(e.Id); } else { newerSuggestion.add(key); }
             }
         }
-        for (NC_Audit__c e : rows) {
+        List<Entry> out = new List<Entry>();
+        for (SObject e : rows) {
+            String action = (String) e.get('Action__c');
             Entry x = new Entry();
-            x.id = e.Id; x.at = e.CreatedDate; x.who = person(e.Changed_By__c);
-            if (e.Action__c == CqNcAudit.SUGGESTED) {
+            x.id = e.Id; x.at = (Datetime) e.get('CreatedDate'); x.who = person((String) e.get('Changed_By__c'));
+            if (action == CqNcAudit.SUGGESTED) {
                 x.kind = 'suggestion'; x.cq = true; x.who = 'CQ';
-                x.title = 'Suggested ' + e.Suggestion_Key__c + ': ' + e.New_Value__c;
-                if (String.isNotBlank(e.Facts__c)) { x.facts = e.Facts__c.split('\n'); }
-                if (String.isNotBlank(e.Sources__c)) {
-                    try { x.sources = (List<Src>) JSON.deserialize(e.Sources__c, List<Src>.class); } catch (Exception ex) { x.sources = new List<Src>(); }
+                x.title = 'Suggested ' + e.get('Suggestion_Key__c') + ': ' + e.get('New_Value__c');
+                String facts = (String) e.get('Facts__c'), sources = (String) e.get('Sources__c');
+                if (String.isNotBlank(facts)) { x.facts = facts.split('\n'); }
+                if (String.isNotBlank(sources)) {
+                    try { x.sources = (List<Src>) JSON.deserialize(sources, List<Src>.class); } catch (Exception ex) { x.sources = new List<Src>(); }
                 }
-                NC_Audit__c d = lastDecision.get(e.Id);
+                SObject d = lastDecision.get(e.Id);
                 if (d != null) {
-                    x.result = d.Action__c == CqNcAudit.CHANGED ? 'Changed' : 'Accepted';
-                    x.changed = d.Action__c == CqNcAudit.CHANGED;
-                    x.resultBy = person(d.Changed_By__c);
+                    x.changed = (String) d.get('Action__c') == CqNcAudit.CHANGED;
+                    x.result = x.changed ? 'Changed' : 'Accepted';
+                    x.resultBy = person((String) d.get('Changed_By__c'));
                 } else {
                     x.result = replaced.contains(e.Id) ? 'Replaced' : 'Not Answered Yet';
                 }
             } else {
                 x.kind = 'decision';
-                x.changed = e.Action__c == CqNcAudit.CHANGED;
-                x.title = (x.changed ? 'Changed CQ.AI Suggestion: ' : 'Accepted CQ.AI Suggestion: ') + e.Suggestion_Key__c;
-                x.cqValue = e.Old_Value__c; x.personValue = e.New_Value__c;
-                x.detail = x.changed ? null : e.New_Value__c;
-                x.reason = e.Reason__c;
-                NC_Audit__c s = e.Suggestion__c == null ? null : byId.get(e.Suggestion__c);
-                if (s != null) { x.suggestionId = s.Id; x.suggestionAt = s.CreatedDate; }
+                x.changed = action == CqNcAudit.CHANGED;
+                x.title = (x.changed ? 'Changed CQ.AI Suggestion: ' : 'Accepted CQ.AI Suggestion: ') + e.get('Suggestion_Key__c');
+                x.cqValue = (String) e.get('Old_Value__c'); x.personValue = (String) e.get('New_Value__c');
+                x.detail = x.changed ? null : x.personValue;
+                x.reason = (String) e.get('Reason__c');
+                Id sug = (Id) e.get('Suggestion__c');
+                SObject s = sug == null ? null : byId.get(sug);
+                if (s != null) { x.suggestionId = s.Id; x.suggestionAt = (Datetime) s.get('CreatedDate'); }
             }
-            t.entries.add(x);
+            out.add(x);
         }
-        for (compliancequest__SQX_NC_Record_Activity__c a : rd.ncActivityOf(recordId)) {
-            Boolean signed = a.compliancequest__Type_of_Activity__c == 'E-Signature' || String.isNotBlank(a.compliancequest__Purpose_Of_Signature__c);
-            String who = person(a.compliancequest__Modified_By__c);
-            if (who == 'Unknown') { who = a.CreatedBy.Name; }
-            Entry x = new Entry();
-            x.id = a.Id; x.at = a.CreatedDate; x.who = who;
-            if (signed) {
-                Sign s = new Sign();
-                s.key = a.Id; s.at = a.CreatedDate; s.who = who;
-                s.meaning = String.isNotBlank(a.compliancequest__Purpose_Of_Signature__c) ? a.compliancequest__Purpose_Of_Signature__c : a.compliancequest__Activity_Code2__c;
-                s.comment = a.compliancequest__Comment_Long__c;
-                s.verified = a.compliancequest__Modified_By__c != null && a.compliancequest__Modified_By__c.contains('Password') ? 'Password checked' : 'Recorded by CQ';
-                t.signatures.add(s);
-                x.kind = 'signature'; x.title = 'Signed: ' + s.meaning; x.detail = cut(a.compliancequest__Comment_Long__c, 600);
-            } else {
-                x.kind = 'edit';
-                x.title = String.isBlank(a.compliancequest__Activity_Code2__c) ? 'CQ activity' : 'CQ activity: ' + a.compliancequest__Activity_Code2__c;
-                x.detail = cut(a.compliancequest__Comment_Long__c, 600);
-            }
-            t.entries.add(x);
+        return out;
+    }
+
+    /** One row of CQ's own record activity: an e-signature (also listed on its own), or a line of CQ activity. */
+    private static void cqActivity(Trail t, Id id, Datetime at, String createdBy, String modifiedBy, String typeOfActivity,
+                                   String purpose, String code, String comment) {
+        Boolean signed = typeOfActivity == 'E-Signature' || String.isNotBlank(purpose);
+        String who = cqPerson(modifiedBy);
+        if (who == 'Unknown') { who = createdBy; }
+        Entry x = new Entry();
+        x.id = id; x.at = at; x.who = who;
+        if (signed) {
+            Sign s = new Sign();
+            s.key = id; s.at = at; s.who = who;
+            s.meaning = String.isNotBlank(purpose) ? purpose : code;
+            s.comment = comment;
+            s.verified = modifiedBy != null && modifiedBy.contains('Password') ? 'Password checked' : 'Recorded by CQ';
+            t.signatures.add(s);
+            x.kind = 'signature'; x.title = 'Signed: ' + s.meaning; x.detail = cut(comment, 600);
+        } else {
+            x.kind = 'edit';
+            x.title = String.isBlank(code) ? 'CQ activity' : 'CQ activity: ' + code;
+            x.detail = cut(comment, 600);
         }
-        t.entries.sort();
-        t.signLine = t.signatures.isEmpty() ? 'No signatures yet' : t.signatures.size() == 1 ? '1 signature' : t.signatures.size() + ' signatures';
-        return t;
+        t.entries.add(x);
+    }
+
+    /** CQ writes who as "username/ Name/ Profile"; our signatures write "Name (username)". The trail shows the name. */
+    private static String cqPerson(String modifiedBy) {
+        if (String.isBlank(modifiedBy)) { return 'Unknown'; }
+        if (modifiedBy.contains('/ ')) {
+            List<String> parts = modifiedBy.split('/');
+            if (parts.size() > 1 && String.isNotBlank(parts[1])) { return parts[1].trim(); }
+        }
+        return person(modifiedBy);
     }
 
     private static String person(String changedBy) {
@@ -381,10 +431,21 @@ public with sharing class CqAuditTrail {
                            Record_Name__c, Suggestion_Key__c, Suggestion__c, Facts__c, Sources__c, Reason__c, Signature__c
                     FROM Field_Action_Review_Audit__c WHERE Record_Id__c = :recordId ORDER BY CreatedDate DESC, Name DESC LIMIT 1000];
         }
-        List<NC_Audit__c> ncRowsOf(String recordId) {
+        List<SObject> ncRowsOf(String recordId) {
             return [SELECT Id, Name, CreatedDate, Action__c, Changed_By__c, Old_Value__c, New_Value__c, Suggestion_Key__c, Suggestion__c,
                            Facts__c, Sources__c, Reason__c
                     FROM NC_Audit__c WHERE Record_Id__c = :recordId ORDER BY CreatedDate DESC, Name DESC LIMIT 1000];
+        }
+        List<SObject> complaintRowsOf(String recordId) {
+            return [SELECT Id, Name, CreatedDate, Action__c, Changed_By__c, Old_Value__c, New_Value__c, Suggestion_Key__c, Suggestion__c,
+                           Facts__c, Sources__c, Reason__c
+                    FROM Complaint_Audit__c WHERE Record_Id__c = :recordId ORDER BY CreatedDate DESC, Name DESC LIMIT 1000];
+        }
+        List<compliancequest__SQX_Complaint_Record_Activity__c> complaintActivityOf(Id recordId) {
+            return [SELECT Id, CreatedDate, CreatedBy.Name, compliancequest__Activity_Code__c, compliancequest__Type_of_Activity__c,
+                           compliancequest__Purpose_Of_Signature__c, compliancequest__Comment_Long__c, compliancequest__Modified_By__c
+                    FROM compliancequest__SQX_Complaint_Record_Activity__c WHERE compliancequest__SQX_Complaint__c = :recordId
+                    ORDER BY CreatedDate DESC LIMIT 500];
         }
         List<compliancequest__SQX_NC_Record_Activity__c> ncActivityOf(Id recordId) {
             return [SELECT Id, CreatedDate, CreatedBy.Name, compliancequest__Activity_Code2__c, compliancequest__Type_of_Activity__c,

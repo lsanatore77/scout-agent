@@ -1,7 +1,7 @@
 <template>
     <template if:true={loadError}><div class="cq-msg crit">{loadError}</div></template>
     <template if:true={ready}>
-        <c-cq-ws-shell record-id={v.complaintId} icon="standard:case" object-label="Complaint" record-name={v.name}
+        <c-cq-ws-shell record-id={v.complaintId} icon="standard:case" object-label="Complaint" record-name={v.name} audit-trail
             fields={headerFields} agent-name="CQAI_Quality" placeholder="Ask about this complaint…" ask-step={askStep} ask-suggestions={askSuggestions}
             steps={railSteps} progress={progress} error={error}
             show-foot blocker={blocker} back-disabled={cantBack} next-disabled={cantNext} next-outline={cantNext} next-label={nextLabel}
@@ -74,6 +74,12 @@
                         </template>
                     </div>
                     <template if:true={isNotComplaint}><p class="cq-note">Saved as not a complaint. Closing it from here comes next.</p></template>
+                    <template if:true={decDiffers}>
+                        <label class="cq-field"><span class="cq-label">Why Did You Choose Differently From CQ.AI?<span class="cq-req">*</span></span>
+                            <textarea class="pickin wideinput" rows="3" data-f="decReason" oninput={handleDecReason} placeholder="For example: the customer confirmed no one was hurt"></textarea>
+                            <span class="cq-hint">Kept in the Audit Trail beside CQ.AI&#39;s suggestion.</span>
+                        </label>
+                    </template>
                 </section>
 
 
@@ -291,19 +297,19 @@
                 <div class="cq-modal-back" onkeydown={handleFaKey}>
                     <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="far-head">
                         <header class="cq-modal-head">
-                            <h2 id="far-head" class="cq-modal-title">Send for Field Action Review</h2>
+                            <h2 id="far-head" class="cq-modal-title">{faDialogTitle}</h2>
                             <button class="cq-modal-x" aria-label="Close" onclick={handleFaCancel}>&times;</button>
                         </header>
                         <div class="cq-modal-body">
-                            <label class="cq-field"><span class="cq-label">Why Does This Need Field Action Review?<span class="cq-req">*</span></span>
-                                <textarea class="pickin" rows="4" oninput={handleFaReason} placeholder="For example: the same lot reached more than one customer"></textarea>
-                                <span class="cq-hint">The reviewer sees this reason. Sending opens a Field Action Review for this complaint.</span>
+                            <label class="cq-field"><span class="cq-label">{faDialogLabel}<span class="cq-req">*</span></span>
+                                <textarea class="pickin" rows="4" oninput={handleFaReason} placeholder={faDialogHint}></textarea>
+                                <span class="cq-hint">{faDialogNote}</span>
                             </label>
                             <template if:true={faError}><div class="cq-msg crit">{faError}</div></template>
                         </div>
                         <footer class="cq-modal-foot">
                             <button class="cq-btn-outline" onclick={handleFaCancel}>Cancel</button>
-                            <button class="cq-btn-primary" onclick={handleFaSend} disabled={faCannotSend}>Send for Review</button>
+                            <button class="cq-btn-primary" onclick={handleFaSend} disabled={faCannotSend}>{faDialogButton}</button>
                         </footer>
                     </section>
                 </div>

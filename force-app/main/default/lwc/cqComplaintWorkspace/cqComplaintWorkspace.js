@@ -55,6 +55,8 @@ export default class CqComplaintWorkspace extends LightningElement {
     dupFound = [];
     faAsking = false;
     faReason = '';
+    faDecision = 'Sent for Review';
+    decReason = '';
     faBusy = false;
     faError;
     // steps 4 and 5
@@ -211,7 +213,7 @@ export default class CqComplaintWorkspace extends LightningElement {
         const sug = this.fa.suggestion;
         return [['Not Needed', 'Not Needed'], ['Sent for Review', 'Send for Review']].map(([id, label]) => ({
             id, label, cls: 'cq-chip' + (sug === label ? ' ai' : ''),
-            pressed: String(this.faAsking ? id === 'Sent for Review' : this.fa.status === id), off: this.faLocked
+            pressed: String(this.faAsking ? id === this.faDecision : this.fa.status === id), off: this.faLocked
         }));
     }
     get faCannotSend() { return this.faBusy || !this.faReason.trim(); }
@@ -225,13 +227,20 @@ export default class CqComplaintWorkspace extends LightningElement {
     handleFaPick(event) {
         const id = event.currentTarget.dataset.id;
         if (this.faLocked || id === this.fa.status) { return; }
-        if (id === 'Sent for Review') { this.faAsking = true; this.faReason = ''; this.faError = undefined; }
+        if (id === 'Sent for Review' || this.fa.suggestion === 'Send for Review') { this.faDecision = id; this.faAsking = true; this.faReason = ''; this.faError = undefined; }
         else { this.saveFa('Not Needed', null); }
     }
     handleFaCancel() { this.faAsking = false; this.faError = undefined; }
     handleFaKey(event) { if (event.key === 'Escape') { this.handleFaCancel(); } }
     handleFaReason(event) { this.faReason = event.target.value; }
-    handleFaSend() { if (!this.faCannotSend) { this.saveFa('Sent for Review', this.faReason); } }
+    handleFaSend() { if (!this.faCannotSend) { this.saveFa(this.faDecision, this.faReason.trim()); } }
+    // the same box asks for the review's reason, or why Not Needed differs from CQ.AI's suggestion to send it
+    get faSending() { return this.faDecision === 'Sent for Review'; }
+    get faDialogTitle() { return this.faSending ? 'Send for Field Action Review' : 'Not Needed: Different From CQ.AI'; }
+    get faDialogLabel() { return this.faSending ? 'Why Does This Need Field Action Review?' : 'Why Did You Choose Differently From CQ.AI?'; }
+    get faDialogHint() { return this.faSending ? 'For example: the same lot reached more than one customer' : 'For example: the lot never left the building'; }
+    get faDialogNote() { return this.faSending ? 'The reviewer sees this reason. Sending opens a Field Action Review for this complaint.' : 'CQ.AI suggested sending this for review. Your reason is kept in the Audit Trail.'; }
+    get faDialogButton() { return this.faSending ? 'Send for Review' : 'Save Not Needed'; }
     async saveFa(decision, reason) {
         this.faBusy = true; this.faError = undefined;
         try {
@@ -302,8 +311,16 @@ export default class CqComplaintWorkspace extends LightningElement {
         if (!this.resolution) { return 'Choose what this record is'; }
         if (this.needsType && !this.ctype) { return 'Choose what kind of problem it is'; }
         if (this.isDuplicate && !this.dupOf) { return 'Choose which complaint this duplicates'; }
+        if (this.decDiffers && !this.decReason.trim()) { return 'Say why you chose differently from CQ.AI'; }
         return null;
     }
+    /** Choosing a record or a kind of problem other than CQ.AI's suggestion needs a reason (Lou, 3 Dec). */
+    get decDiffers() {
+        const v = this.v;
+        if (!v || !v.suggestResolution || this.readOnly || !this.resolution || !this.dirty) { return false; }
+        return this.resolution !== v.suggestResolution || (this.resolution === 'Complaint' && !!v.suggestType && this.ctype !== v.suggestType);
+    }
+    handleDecReason(event) { this.decReason = event.target.value; }
     get cantSave() { return this.saving || !!this.blocker || !this.dirty; }
     get saveLabel() { return this.saving ? 'Saving…' : 'Save Decision'; }
     get showSave() { return this.step === 0 && !this.readOnly; }
@@ -313,7 +330,8 @@ export default class CqComplaintWorkspace extends LightningElement {
         if (this.cantSave) { return; }
         this.saving = true; this.error = undefined;
         try {
-            this.v = await saveDecision({ recordId: this.recordId, resolution: this.resolution, complaintType: this.needsType ? this.ctype : null, duplicateOf: this.isDuplicate ? this.dupOf : null });
+            this.v = await saveDecision({ recordId: this.recordId, resolution: this.resolution, complaintType: this.needsType ? this.ctype : null, duplicateOf: this.isDuplicate ? this.dupOf : null, reason: this.decDiffers ? this.decReason.trim() : null });
+            this.decReason = '';
             this.notice = 'Saved on ' + this.v.name + ': ' + this.v.resolution + (this.v.complaintType ? ', ' + this.v.complaintType : '') + '.';
             try { await notifyRecordUpdateAvailable([{ recordId: this.recordId }]); } catch (e) { /* refreshes later */ }
         } catch (e) { this.error = this.msg(e, 'The decision was not saved.'); }
