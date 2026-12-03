@@ -21,6 +21,13 @@ public with sharing class CqComplaintWorkspace {
         @AuraEnabled public String complaintType; @AuraEnabled public String suggestResolution; @AuraEnabled public String suggestType;
         @AuraEnabled public String suggestWhy; @AuraEnabled public Boolean injury = false; @AuraEnabled public Boolean canWork = false;
         @AuraEnabled public List<Related> related = new List<Related>();
+        // step 2: the complaint's Product History Review (CQ creates it when triage is completed)
+        @AuraEnabled public Id phrId; @AuraEnabled public String phrName; @AuraEnabled public String phrStatus;
+        @AuraEnabled public String phrOwner; @AuraEnabled public Integer phrPending = 0; @AuraEnabled public Integer phrAdded = 0;
+        @AuraEnabled public Boolean phrSummary = false; @AuraEnabled public Boolean phrComplete = false;
+        @AuraEnabled public String standsOut;
+        // step 3: the complaint's investigation
+        @AuraEnabled public Id invId; @AuraEnabled public String invName; @AuraEnabled public String invStatus;
     }
 
     @AuraEnabled
@@ -47,7 +54,37 @@ public with sharing class CqComplaintWorkspace {
         suggest(v, (c.compliancequest__Complaint_Title__c == null ? '' : c.compliancequest__Complaint_Title__c) + ' '
             + (c.compliancequest__Description__c == null ? '' : c.compliancequest__Description__c));
         if (String.isNotBlank(v.lot)) { v.related = related(c.Id, v.lot); }
+        history(v);
         return v;
+    }
+
+    /** Step 2 and 3 facts: where the Product History Review and the investigation stand. Read only. */
+    @TestVisible
+    static void history(View v) {
+        for (compliancequest__SQX_Product_History_Review__c p : [
+                SELECT Id, Name, compliancequest__Status__c, Owner.Name, compliancequest__Pending_PHR_Checklist_Count__c,
+                    compliancequest__Product_History_Review_Summary__c
+                FROM compliancequest__SQX_Product_History_Review__c
+                WHERE compliancequest__SQX_Complaint__c = :v.complaintId ORDER BY CreatedDate DESC LIMIT 1]) {
+            v.phrId = p.Id; v.phrName = p.Name; v.phrStatus = p.compliancequest__Status__c; v.phrOwner = p.Owner.Name;
+            v.phrPending = p.compliancequest__Pending_PHR_Checklist_Count__c == null ? 0 : Integer.valueOf(p.compliancequest__Pending_PHR_Checklist_Count__c);
+            v.phrSummary = String.isNotBlank(p.compliancequest__Product_History_Review_Summary__c);
+            v.phrComplete = p.compliancequest__Status__c == 'Completed' || p.compliancequest__Status__c == 'Complete';
+            v.phrAdded = [SELECT COUNT() FROM PHR_Lead__c WHERE PHR__c = :p.Id AND Added__c = true];
+        }
+        if (v.related != null && !v.related.isEmpty()) {
+            Related r = v.related[0];
+            v.standsOut = 'Lot ' + v.lot + ' already has ' + (r.kind == 'Complaint' ? 'another complaint' : 'a nonconformance') + ' open: '
+                + r.name + (String.isBlank(r.title) ? '' : ' (' + r.title + ')') + '.';
+        }
+        for (compliancequest__SQX_Complaint__c c : [
+                SELECT compliancequest__SQX_Primary_Investigation__c, compliancequest__SQX_Primary_Investigation__r.Name,
+                    compliancequest__SQX_Primary_Investigation__r.compliancequest__Status__c
+                FROM compliancequest__SQX_Complaint__c WHERE Id = :v.complaintId LIMIT 1]) {
+            v.invId = c.compliancequest__SQX_Primary_Investigation__c;
+            v.invName = c.compliancequest__SQX_Primary_Investigation__r?.Name;
+            v.invStatus = c.compliancequest__SQX_Primary_Investigation__r?.compliancequest__Status__c;
+        }
     }
 
     /** CQ.AI Suggests, by rule for now: what the record is, what kind of problem, and why. */

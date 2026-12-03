@@ -65,7 +65,34 @@
                 <template if:true={notice}><div class="cq-msg pos okbox">{notice}</div></template>
             </template>
 
-            <!-- 2 to 5: next to build -->
+            <!-- 2 Product History (board 37): the review's own page runs the PHR Workspace -->
+            <template if:true={showHistory}>
+                <h3 class="cq-step-title">Product History</h3>
+                <p class="cq-step-instr">Review what else has happened on this part and lot. The Product History Review opens with the complaint's part and lot.</p>
+                <template if:true={hasStandsOut}>
+                    <div class="cq-ai-card">
+                        <div class="cq-ai-head"><span class="star" aria-hidden="true">&#10022;</span> What Stands Out</div>
+                        <div class="cq-ai-says">{v.standsOut}</div>
+                    </div>
+                </template>
+                <template if:true={hasPhr}>
+                    <section class="cq-sec">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Product History Review {v.phrName}</h3><span class={phrTag.cls}>{phrTag.text}</span></div>
+                        <div class="facts">
+                            <template for:each={phrLines} for:item="l">
+                                <template key={l.key}><span class="k">{l.label}</span><span>{l.value}</span></template>
+                            </template>
+                        </div>
+                        <p class="cq-note">The review's own page has Relevant Records, the Checklist, the PHR Summary and Reports. A Back link there returns here.</p>
+                        <button class="cq-btn-primary" onclick={handleOpenPhr}>Open the Product History Review</button>
+                    </section>
+                </template>
+                <template if:true={noPhr}>
+                    <div class="cq-infobox">There is no Product History Review yet. CQ creates it when triage is completed on this complaint.</div>
+                </template>
+            </template>
+
+            <!-- 3 to 5: next to build -->
             <template if:true={showLater}>
                 <h3 class="cq-step-title">{laterTitle}</h3>
                 <div class="cq-infobox">This step is not built yet. Is It a Complaint? is the first step built.</div>

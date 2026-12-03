@@ -70,11 +70,31 @@ export default class CqComplaintWorkspace extends LightningElement {
     get decided() { return !!this.v.resolution && (this.v.resolution !== 'Complaint' || !!this.v.complaintType); }
     get railSteps() {
         const subs = [this.decided ? this.v.resolution + (this.v.complaintType ? ' · ' + this.v.complaintType : '') : 'Not Decided',
-            'Not Built Yet', 'Not Built Yet', 'Not Built Yet', 'Not Built Yet'];
-        return STEPS.map((label, i) => ({ label, sub: subs[i], done: i === 0 && this.decided, active: i === this.step }));
+            this.phrSub, 'Not Built Yet', 'Not Built Yet', 'Not Built Yet'];
+        return STEPS.map((label, i) => ({ label, sub: subs[i], done: (i === 0 && this.decided) || (i === 1 && !!this.v.phrComplete), active: i === this.step }));
     }
     get decidedText() { return this.railSteps[0].sub; }
-    get progress() { return (this.decided ? 1 : 0) + ' of ' + STEPS.length + ' steps complete'; }
+    get progress() { return ((this.decided ? 1 : 0) + (this.v.phrComplete ? 1 : 0)) + ' of ' + STEPS.length + ' steps complete'; }
+    // step 2: Product History
+    get phrSub() {
+        if (!this.v.phrId) { return 'No Review Yet'; }
+        return this.v.phrComplete ? 'Complete' : (this.v.phrPending > 0 ? this.v.phrPending + ' Checklist Pending' : 'In Progress');
+    }
+    get showHistory() { return this.step === 1; }
+    get hasPhr() { return !!this.v.phrId; }
+    get noPhr() { return !this.v.phrId; }
+    get phrLink() { return this.href(this.v.phrId); }
+    get phrTag() { return this.v.phrComplete ? { text: 'Complete', cls: 'cq-pill soft pos' } : { text: this.v.phrStatus || 'In Progress', cls: 'cq-pill soft warn' }; }
+    get phrLines() {
+        return [
+            { key: 'rr', label: 'Relevant Records', value: this.v.phrAdded + ' added' },
+            { key: 'ck', label: 'Checklist', value: this.v.phrPending + ' pending' },
+            { key: 'su', label: 'PHR Summary', value: this.v.phrSummary ? 'Written' : 'Not written' },
+            { key: 'ow', label: 'Owner', value: this.dash(this.v.phrOwner) }
+        ];
+    }
+    get hasStandsOut() { return !!this.v.standsOut; }
+    handleOpenPhr() { window.location.assign(this.href(this.v.phrId)); }
     get nextLabel() { return this.step === 0 ? 'Next: ' + STEPS[1] : 'Next'; }
     get cantBack() { return this.step === 0; }
     get cantNext() { return this.step >= STEPS.length - 1; }
@@ -89,7 +109,7 @@ export default class CqComplaintWorkspace extends LightningElement {
     handleBack() { if (this.step > 0) { this.go(this.step - 1); } }
     handleNext() { if (this.step < STEPS.length - 1) { this.go(this.step + 1); } }
     get showDecide() { return this.step === 0; }
-    get showLater() { return this.step > 0; }
+    get showLater() { return this.step > 1; }
     get laterTitle() { return STEPS[this.step]; }
 
     // step 1
