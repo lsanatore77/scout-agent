@@ -82,6 +82,30 @@ private class CqComplaintWorkspaceTest {
         System.assertEquals(v.dups[0].id, s.parentId);
     }
 
+    @isTest static void fieldActionReviewIsOffUntilSettingsTurnItOn() {
+        Boolean refused = false;
+        try { CqComplaintWorkspace.setFieldAction(first(), 'Not Needed', null); } catch (AuraHandledException e) { refused = true; }
+        System.assert(refused, 'turned off by default');
+        System.assertEquals(false, CqComplaintWorkspace.getView(first()).fa.enabled);
+    }
+
+    @isTest static void fieldActionReviewSendsAndWithdraws() {
+        insert new Field_Action_Settings__c(SetupOwnerId = UserInfo.getOrganizationId(), NC_Field_Action_Review_On__c = true);
+        Id id = first();
+        CqComplaintWorkspace.View v = CqComplaintWorkspace.getView(id);
+        System.assertEquals('Send for Review', v.fa.suggestion, 'another complaint is open on the same lot');
+        Boolean refused = false;
+        try { CqComplaintWorkspace.setFieldAction(id, 'Sent for Review', ' '); } catch (AuraHandledException e) { refused = true; }
+        System.assert(refused, 'a reason is required');
+        v = CqComplaintWorkspace.setFieldAction(id, 'Sent for Review', 'Same lot, two customers');
+        System.assertEquals('Sent for Review', v.fa.status);
+        System.assertNotEquals(null, v.fa.reviewId);
+        System.assertEquals(1, [SELECT COUNT() FROM Field_Action_Review__c WHERE Complaint__c = :id]);
+        v = CqComplaintWorkspace.setFieldAction(id, 'Not Needed', null);
+        System.assertEquals('Not Needed', v.fa.status);
+        System.assertEquals('Withdrawn', v.fa.reviewStatus);
+    }
+
     @isTest static void noInvestigationYetIsReadAsNone() {
         CqComplaintWorkspace.View v = CqComplaintWorkspace.getView(first());
         System.assertEquals(null, v.invId);

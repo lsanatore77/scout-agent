@@ -17,7 +17,17 @@ public with sharing class CqComplaintWorkspace {
         @AuraEnabled public String status; @AuraEnabled public Boolean fromCq = false; @AuraEnabled public Boolean sameLot = false;
         @AuraEnabled public Boolean samePart = false; @AuraEnabled public Integer score = 0;
     }
+    /** Field Action Review on the complaint, as on an NC: CQ.AI suggests, the person decides. Saved as soon as it is chosen. */
+    public class FieldAction {
+        @AuraEnabled public String status;          // null, 'Not Needed', 'Sent for Review'
+        @AuraEnabled public String reason; @AuraEnabled public String setBy; @AuraEnabled public Datetime setOn;
+        @AuraEnabled public String suggestion; @AuraEnabled public String suggestionWhy;
+        @AuraEnabled public Id reviewId; @AuraEnabled public String reviewName; @AuraEnabled public String reviewStatus;
+        @AuraEnabled public String reviewOutcome; @AuraEnabled public Id faId; @AuraEnabled public String faName;
+        @AuraEnabled public Boolean enabled = false;   // off until Field Action Settings > Field Action Review in Triage is on
+    }
     public class View {
+        @AuraEnabled public FieldAction fa = new FieldAction();
         @AuraEnabled public Id complaintId; @AuraEnabled public String name; @AuraEnabled public String title;
         @AuraEnabled public String description; @AuraEnabled public Id partId; @AuraEnabled public String partName;
         @AuraEnabled public String partNumber; @AuraEnabled public String lot; @AuraEnabled public Id accountId;
@@ -49,7 +59,8 @@ public with sharing class CqComplaintWorkspace {
                 compliancequest__Lot_Number__c, compliancequest__SQX_Account__c, compliancequest__SQX_Account__r.Name,
                 compliancequest__Record_Stage__c, compliancequest__Status__c, compliancequest__Aware_Date__c, Owner.Name, OwnerId,
                 compliancequest__Resolution__c, compliancequest__Complaint_Record_Type__c,
-                compliancequest__SQX_Parent_Complaint__c, compliancequest__SQX_Parent_Complaint__r.Name
+                compliancequest__SQX_Parent_Complaint__c, compliancequest__SQX_Parent_Complaint__r.Name,
+                Field_Action_Review__c, Field_Action_Review_Reason__c, Field_Action_Review_By__r.Name, Field_Action_Review_On__c
             FROM compliancequest__SQX_Complaint__c WHERE Id = :recordId LIMIT 1];
         if (rows.isEmpty()) { throw new AuraHandledException('This complaint was not found, or you cannot see it.'); }
         compliancequest__SQX_Complaint__c c = rows[0];
@@ -69,7 +80,82 @@ public with sharing class CqComplaintWorkspace {
         if (String.isNotBlank(v.lot)) { v.related = related(c.Id, v.lot); }
         v.dups = findDups(c, 5);
         history(v);
+        v.fa = fieldAction(c, v);
         return v;
+    }
+
+    /** Field Action Review: CQ.AI's suggestion, the decision saved on the complaint, and the review it opened. Same shape as the NC's. */
+    @TestVisible
+    static FieldAction fieldAction(compliancequest__SQX_Complaint__c c, View v) {
+        FieldAction fa = new FieldAction();
+        fa.enabled = CqTriageController.reviewOn();
+        fa.status = c.Field_Action_Review__c; fa.reason = c.Field_Action_Review_Reason__c;
+        fa.setBy = c.Field_Action_Review_By__r?.Name; fa.setOn = c.Field_Action_Review_On__c;
+        Integer sameLot = 0;
+        for (Related r : v.related) { if (r.kind == 'Complaint') { sameLot++; } }
+        if (v.complaintType == 'Adverse Event' || v.injury) {
+            fa.suggestion = 'Send for Review';
+            fa.suggestionWhy = 'Someone was hurt or could have been, and the product is with a customer.';
+        } else if (sameLot > 0) {
+            fa.suggestion = 'Send for Review';
+            fa.suggestionWhy = 'Lot ' + v.lot + ' has another complaint open (' + sameLot + '), so the same product has reached more than one customer.';
+        } else if (String.isBlank(v.lot)) {
+            fa.suggestion = 'Not Needed';
+            fa.suggestionWhy = 'No lot is recorded, so shipments can\'t be matched to this complaint: add the lot to see how far it reached.';
+        } else {
+            List<CqLotShipments.Consignee> sent = CqLotShipments.customers(new Set<String>{ v.lot });
+            if (sent.size() > 1) {
+                fa.suggestion = 'Send for Review';
+                fa.suggestionWhy = 'Lot ' + v.lot + ' shipped to ' + sent.size() + ' customers, so product from it is in the field beyond this complaint.';
+            } else {
+                fa.suggestion = 'Not Needed';
+                fa.suggestionWhy = 'No other complaint on lot ' + v.lot + ', and it did not ship to more than one customer.';
+            }
+        }
+        if (Schema.sObjectType.Field_Action_Review__c.isAccessible()) {
+            for (Field_Action_Review__c r : [SELECT Id, Name, Status__c, Outcome__c, Field_Action__c, Field_Action__r.Name
+                                             FROM Field_Action_Review__c WHERE Complaint__c = :c.Id WITH SYSTEM_MODE ORDER BY CreatedDate DESC LIMIT 1]) {
+                fa.reviewId = r.Id; fa.reviewName = r.Name; fa.reviewStatus = r.Status__c; fa.reviewOutcome = r.Outcome__c;
+                fa.faId = r.Field_Action__c; fa.faName = r.Field_Action__r?.Name;
+            }
+        }
+        return fa;
+    }
+
+    /** Saves the Field Action Review choice. Send for Review opens a review for this complaint; Not Needed withdraws one still open. */
+    @AuraEnabled
+    public static View setFieldAction(Id recordId, String decision, String reason) {
+        if (decision != null && decision != 'Not Needed' && decision != 'Sent for Review') { throw new AuraHandledException('Unknown decision: ' + decision); }
+        if (decision == 'Sent for Review' && String.isBlank(reason)) { throw new AuraHandledException('A reason is required to send for review.'); }
+        if (!CqTriageController.reviewOn()) { throw new AuraHandledException('Field Action Review is turned off in triage.'); }
+        View now = getView(recordId);
+        if (!now.canWork) { throw new AuraHandledException('Only the complaint\'s owner, or an administrator, can decide this.'); }
+        try {
+            update new compliancequest__SQX_Complaint__c(Id = recordId, Field_Action_Review__c = decision,
+                Field_Action_Review_Reason__c = decision == 'Sent for Review' ? reason : null,
+                Field_Action_Review_By__c = decision == null ? null : UserInfo.getUserId(),
+                Field_Action_Review_On__c = decision == null ? null : Datetime.now());
+        } catch (DmlException e) {
+            throw new AuraHandledException('CQ did not save it: ' + e.getDmlMessage(0));
+        }
+        // the review is the Field Actions module's own record: read and written in system mode, as on the NC
+        List<Field_Action_Review__c> open = [SELECT Id FROM Field_Action_Review__c WHERE Complaint__c = :recordId AND Status__c IN ('New', 'In Review') WITH SYSTEM_MODE];
+        if (decision == 'Sent for Review') {
+            if (open.isEmpty()) {
+                insert as system new Field_Action_Review__c(
+                    Title__c = ('Review: ' + now.name + (String.isBlank(now.title) ? '' : ' ' + now.title)).left(255),
+                    Status__c = 'New', Complaint__c = recordId, Reason_for_Review__c = reason,
+                    Requested_By__c = UserInfo.getUserId(), Requested_On__c = Datetime.now(), Due_Date__c = Date.today().addDays(5),
+                    Part__c = now.partId, Lot_Number__c = now.lot);
+            } else {
+                open[0].Reason_for_Review__c = reason;
+                update as system open[0];
+            }
+        } else if (!open.isEmpty()) {
+            for (Field_Action_Review__c r : open) { r.Status__c = 'Withdrawn'; r.Outcome_Rationale__c = 'Withdrawn from the complaint before a decision.'; }
+            update as system open;
+        }
+        return getView(recordId);
     }
 
 
