@@ -67,8 +67,26 @@ public without sharing class CqNcAudit {
         for (NC_Audit__c r : rows) { r.addError('An audit entry cannot be changed or deleted.'); }
     }
 
-    /** Triage completed: the risk and the path CQ.AI suggested, and what the person chose. Never throws. */
-    public static void triage(Id ncId, String chosenRisk, Boolean investigate) {
+    /** The reason a person gave for choosing a risk or path other than CQ.AI's, passed to the audit job in the same transaction (see CqNcAuditTriage). */
+    public static String pendingReason;
+
+    /**
+     * Whether the risk or the path chosen in triage differs from CQ.AI's suggestion, which needs a reason (Lou, 3 Dec).
+     * Judged the same way the trail records it: the risk band, and Investigate against Log Only.
+     */
+    public static Boolean triageDiffers(Id ncId, String chosenRisk, Boolean investigate) {
+        CqTriageRisk.Risk rr = CqTriageRisk.getRisk(ncId);
+        String level = rr.escaped ? 'High' : CqTriageRisk.band(rr.severity * rr.likelihood);
+        Boolean again = rr.repeat != null && rr.repeat.found == true;
+        Integer repeats = rr.count == null ? 0 : rr.count;
+        Boolean suggestInv = level != 'Low' || repeats > 0 || again;
+        return level != chosenRisk || suggestInv != (investigate == true);
+    }
+
+    public static void triage(Id ncId, String chosenRisk, Boolean investigate) { triage(ncId, chosenRisk, investigate, null); }
+
+    /** Triage completed: the risk and the path CQ.AI suggested, and what the person chose, with their reason when it differs. Never throws. */
+    public static void triage(Id ncId, String chosenRisk, Boolean investigate, String reason) {
         if (!enabled) { return; }
         try {
             String name = [SELECT Name FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ncId WITH SYSTEM_MODE].Name;
@@ -81,7 +99,7 @@ public without sharing class CqNcAudit {
             if (rr.escaped) { facts.add(rr.escapedWhy); }
             String riskValue = level + ' (score ' + score + ' of 25)';
             Id riskSug = suggest(ncId, name, TRIAGE_RISK, level, riskValue, facts, null);
-            decide(ncId, name, TRIAGE_RISK, riskSug, level, chosenRisk, null);
+            decide(ncId, name, TRIAGE_RISK, riskSug, level, chosenRisk, reason);
 
             Boolean again = rr.repeat != null && rr.repeat.found == true;
             Integer repeats = rr.count == null ? 0 : rr.count;
@@ -93,7 +111,7 @@ public without sharing class CqNcAudit {
             if (why.isEmpty()) { why.add('Risk is Low (score ' + score + ' of 25) and no other NCs were raised on this part in the last ' + CqTriageRisk.WINDOW_DAYS + ' days'); }
             String sugPath = suggestInv ? 'Investigate' : 'Log Only';
             Id pathSug = suggest(ncId, name, TRIAGE_PATH, sugPath, sugPath, why, null);
-            decide(ncId, name, TRIAGE_PATH, pathSug, sugPath, investigate == true ? 'Investigate' : 'Log Only', null);
+            decide(ncId, name, TRIAGE_PATH, pathSug, sugPath, investigate == true ? 'Investigate' : 'Log Only', reason);
         } catch (Exception e) { /* never blocks triage */ }
     }
 

@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { NavigationMixin } from 'lightning/navigation';
 import getGlance from '@salesforce/apex/CqTriageController.getGlance';
-import setFieldAction from '@salesforce/apex/CqTriageController.setFieldAction';
+import setFieldAction from '@salesforce/apex/CqTriageDecide.setFieldAction';
 
 /**
  * Field Action Review on a Nonconformance: CQ.AI suggests, the triager decides. Saved on the NC as soon as it is chosen.
@@ -16,6 +16,7 @@ export default class CqFieldActionReview extends NavigationMixin(LightningElemen
     fa;
     asking = false;
     reason = '';
+    decision = 'Sent for Review';
     busy = false;
     focusNext = false;
     detailing = false;
@@ -34,14 +35,21 @@ export default class CqFieldActionReview extends NavigationMixin(LightningElemen
     // a review can exist without a decision on the NC (opened from the review side): show it, don't ask again
     get reviewOnly() { return !!this.fa && !this.status && !!this.fa.reviewId; }
     get isOpen() { return !!this.fa && !this.status && !this.reviewOnly && !this.asking; }
-    get statusText() { if (this.off) { return 'Turned off'; } return this.asking ? 'Sending for review' : this.status || (this.reviewOnly ? 'Review opened' : 'Not set'); }
+    get statusText() { if (this.off) { return 'Turned off'; } return this.asking ? (this.sending ? 'Sending for review' : 'Not Needed: different from CQ.AI') : this.status || (this.reviewOnly ? 'Review opened' : 'Not set'); }
+    get sending() { return this.decision === 'Sent for Review'; }
+    // one box asks for the review's reason, or why Not Needed differs from CQ.AI's suggestion to send it (Lou, 3 Dec)
+    get dialogTitle() { return this.sending ? 'Send for Field Action Review' : 'Not Needed: Different From CQ.AI'; }
+    get dialogLabel() { return this.sending ? 'Why Does This Need Field Action Review?' : 'Why Did You Choose Differently From CQ.AI?'; }
+    get dialogHint() { return this.sending ? 'For example: this lot may have shipped before the hold' : 'For example: the lot never left the building'; }
+    get dialogNote() { return this.sending ? 'The reviewer sees this reason. Sending opens a Field Action Review for this nonconformance.' : 'CQ.AI suggested sending this for review. Your reason is kept in the Audit Trail.'; }
+    get dialogButton() { return this.sending ? 'Send for Review' : 'Save Not Needed'; }
     get cannotSend() { return this.busy || !this.reason.trim(); }
     get doneNote() {
         if (!this.isDone) { return ''; }
         const who = this.fa.setBy ? ' by ' + this.fa.setBy : '';
         return this.isSent
             ? 'Sent for review' + who + '. Reason: ' + (this.fa.reason || '')
-            : 'Set to Not Needed' + who + '.';
+            : 'Set to Not Needed' + who + '.' + (this.fa.reason ? ' Reason: ' + this.fa.reason : '');
     }
     // the Field Action Review created by Send for Review
     get hasReview() { return !this.off && ((this.isDone && this.isSent) || this.reviewOnly) && !this.asking && !!this.fa.reviewId; }
@@ -61,7 +69,7 @@ export default class CqFieldActionReview extends NavigationMixin(LightningElemen
         return [['Not Needed', 'Not Needed', 'Not Needed'], ['Sent for Review', 'Send for Review', 'Send for Review']].map(([id, label, sugName]) => ({
             id, label,
             cls: 'cq-chip' + (sug === sugName ? ' ai' : ''),     // the suggested choice is purple, chosen or not
-            pressed: String(this.asking ? id === 'Sent for Review' : this.status === id),     // Send shows as chosen while its popup is open
+            pressed: String(this.asking ? id === this.decision : this.status === id),     // the choice shows as chosen while its popup is open
             off: this.locked
         }));
     }
@@ -72,7 +80,7 @@ export default class CqFieldActionReview extends NavigationMixin(LightningElemen
         const rows = [{ k: 'Decision', v: this.status }];
         if (f.setBy) { rows.push({ k: 'Set By', v: f.setBy }); }
         if (f.setOn) { rows.push({ k: 'Set On', v: new Date(f.setOn).toLocaleString() }); }
-        if (this.isSent) { rows.push({ k: 'Reason', v: f.reason || '' }); }
+        if (this.isSent || f.reason) { rows.push({ k: 'Reason', v: f.reason || '' }); }
         if (this.hasReview) { rows.push({ k: 'Review', v: f.reviewName + ' · ' + this.reviewLine }); }
         return rows;
     }
@@ -85,7 +93,7 @@ export default class CqFieldActionReview extends NavigationMixin(LightningElemen
     handlePick(event) {
         const id = event.currentTarget.dataset.id;
         if (this.locked || id === this.status) { return; }
-        if (id === 'Sent for Review') { this.asking = true; this.reason = ''; this.error = undefined; this.focusNext = true; }
+        if (id === 'Sent for Review' || this.fa.suggestion === 'Send for Review') { this.decision = id; this.asking = true; this.reason = ''; this.error = undefined; this.focusNext = true; }
         else { this.save('Not Needed', null); }
     }
     handleCancel() { this.asking = false; this.error = undefined; }
@@ -96,7 +104,7 @@ export default class CqFieldActionReview extends NavigationMixin(LightningElemen
         if (ta) { ta.focus(); this.focusNext = false; }
     }
     handleReason(event) { this.reason = event.target.value; }
-    handleSend() { if (!this.cannotSend) { this.save('Sent for Review', this.reason); } }
+    handleSend() { if (!this.cannotSend) { this.save(this.decision, this.reason); } }
 
     async save(decision, reason) {
         this.busy = true; this.error = undefined;

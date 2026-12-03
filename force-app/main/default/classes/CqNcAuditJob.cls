@@ -15,7 +15,7 @@ public without sharing class CqNcAuditJob implements Queueable {
 
     public void execute(QueueableContext qc) {
         if (kind == TRIAGE) {
-            CqNcAudit.triage(ncId, risk, investigate);
+            CqNcAudit.triage(ncId, risk, investigate, reason);
         } else if (kind == FIELD_ACTION) {
             try {
                 CqTriageController.FieldAction fa = CqTriageController.getGlance(ncId).fieldAction;

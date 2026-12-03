@@ -401,6 +401,12 @@
                                 </template>
                             </div>
                         </template></template>
+                        <template if:true={nextReady}><template if:true={needsDiffReason}>
+                            <label class="cq-field"><span class="cq-label">Why Did You Choose Differently From CQ.AI?<span class="cq-req">*</span></span>
+                                <input type="text" data-f="diffReason" value={diffReason} oninput={handleInput} placeholder="For example: the defect is cosmetic and was reworked on the line" />
+                                <span class="cq-hint">{diffWhat}</span>
+                            </label>
+                        </template></template>
                         <template if:false={nextReady}><p class="cq-note">Working out the next steps&hellip;</p></template>
                         </section>
                         <template if:true={nextReady}>

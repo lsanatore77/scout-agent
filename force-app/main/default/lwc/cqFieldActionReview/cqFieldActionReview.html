@@ -21,19 +21,19 @@
         <div class="cq-modal-back" onkeydown={handleKey}>
             <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="far-head">
                 <header class="cq-modal-head">
-                    <h2 id="far-head" class="cq-modal-title">Send for Field Action Review</h2>
+                    <h2 id="far-head" class="cq-modal-title">{dialogTitle}</h2>
                     <button class="cq-modal-x" aria-label="Close" onclick={handleCancel}>&times;</button>
                 </header>
                 <div class="cq-modal-body">
-                    <label class="cq-field"><span class="cq-label">Why Does This Need Field Action Review?<span class="cq-req">*</span></span>
-                        <textarea class="reason" rows="4" oninput={handleReason} placeholder="For example: this lot may have shipped before the hold"></textarea>
-                        <span class="cq-hint">The reviewer sees this reason. Sending opens a Field Action Review for this nonconformance.</span>
+                    <label class="cq-field"><span class="cq-label">{dialogLabel}<span class="cq-req">*</span></span>
+                        <textarea class="reason" rows="4" oninput={handleReason} placeholder={dialogHint}></textarea>
+                        <span class="cq-hint">{dialogNote}</span>
                     </label>
                     <template if:true={error}><div class="cq-msg crit">{error}</div></template>
                 </div>
                 <footer class="cq-modal-foot">
                     <button class="cq-btn-outline" onclick={handleCancel}>Cancel</button>
-                    <button class="cq-btn-primary" onclick={handleSend} disabled={cannotSend}>Send for Review</button>
+                    <button class="cq-btn-primary" onclick={handleSend} disabled={cannotSend}>{dialogButton}</button>
                 </footer>
             </section>
         </div>
