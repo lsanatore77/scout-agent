@@ -122,11 +122,7 @@
                     </section>
                 </template>
                 <template if:true={hasPrev}>
-                    <section class="cq-sec">
-                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Compare With</h3></div>
-                        <p class="cq-note">The revision before this one.</p>
-                        <p><button class="cq-link" onclick={handleOpenPrev}>{prevLine}</button></p>
-                    </section>
+                    <c-cq-doc-compare record-id={recordId}></c-cq-doc-compare>
                 </template>
             </template>
 
