@@ -3,7 +3,10 @@
 :host { display: block; color: var(--cq-ink); font-size: var(--cq-fs-meta); }
 .page { display: flex; flex-direction: column; gap: 16px; }
 .head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--cq-hl-line); }
+.row { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--cq-hl-line); align-items: start; }
+.thumb { width: 48px; height: 64px; border: 1px solid var(--cq-hl-line); border-radius: 3px; background: var(--cq-hl-line); overflow: hidden; }
+.thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; background: #fff; }
+.rbody { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .row:first-of-type { border-top: none; }
 .rtop { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; min-width: 0; }
 .age { color: var(--cq-muted); white-space: nowrap; }

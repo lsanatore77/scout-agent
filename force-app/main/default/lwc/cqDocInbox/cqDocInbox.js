@@ -20,6 +20,7 @@ export default class CqDocInbox extends NavigationMixin(LightningElement) {
     rows(list, ask) {
         return (list || []).map((r) => ({
             ...r, url: '/' + r.id, age: this.ago(r.since),
+            thumb: r.versionId ? '/sfc/servlet.shepherd/version/renditionDownload?rendition=SVGZ&versionId=' + r.versionId + '&operationContext=CHATTER&page=0' : '',
             line: [r.title, r.category, r.status + (r.approvalStatus ? ' · ' + r.approvalStatus : '')].filter((x) => x).join(' · '),
             what: ask ? r.what || 'Approval' : r.what
         }));
@@ -41,6 +42,9 @@ export default class CqDocInbox extends NavigationMixin(LightningElement) {
         if (mins < 1440) { return Math.round(mins / 60) + ' h ago'; }
         return Math.round(mins / 1440) + ' d ago';
     }
+
+    /** The page image is not ready (Salesforce makes it the first time a file is opened) or the file has none: show the empty frame. */
+    handleThumbError(event) { event.target.style.display = 'none'; }
 
     handleNew() { this.creating = true; }
     handleBack() { this.creating = false; this.refresh(); }

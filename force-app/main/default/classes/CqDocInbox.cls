@@ -14,6 +14,7 @@ public with sharing class CqDocInbox {
         @AuraEnabled public String category; @AuraEnabled public String status; @AuraEnabled public String approvalStatus;
         @AuraEnabled public Datetime since; @AuraEnabled public String what;      // what is asked (approvals)
         @AuraEnabled public Boolean noFile = false;                                  // a draft with no file yet
+        @AuraEnabled public Id fileId; @AuraEnabled public Id versionId;             // the file, and its newest version (the thumbnail's page 1)
     }
     public class Inbox {
         @AuraEnabled public List<Row> approvals = new List<Row>();
@@ -94,7 +95,18 @@ public with sharing class CqDocInbox {
             Row r = row(d); r.since = d.LastModifiedDate;
             out.drafts.add(r);
         }
+        thumbs(out.approvals); thumbs(out.reviews); thumbs(out.drafts);
         return out;
+    }
+
+    /** The newest version of each row's file, so the list can show page 1 as a thumbnail (Lou, 3 Dec 2026). */
+    static void thumbs(List<Row> rows) {
+        Set<Id> files = new Set<Id>();
+        for (Row r : rows) { if (r.fileId != null) { files.add(r.fileId); } }
+        if (files.isEmpty()) { return; }
+        Map<Id, Id> latest = new Map<Id, Id>();
+        for (ContentVersion v : [SELECT Id, ContentDocumentId FROM ContentVersion WHERE ContentDocumentId IN :files AND IsLatest = true]) { latest.put(v.ContentDocumentId, v.Id); }
+        for (Row r : rows) { if (r.fileId != null) { r.versionId = latest.get(r.fileId); } }
     }
 
     static Row row(compliancequest__SQX_Controlled_Document__c d) {
@@ -102,6 +114,7 @@ public with sharing class CqDocInbox {
         r.id = d.Id; r.name = d.Name; r.title = d.compliancequest__Title__c; r.category = d.compliancequest__Document_Category__c;
         r.status = d.compliancequest__Document_Status__c; r.approvalStatus = d.compliancequest__Approval_Status__c;
         r.noFile = String.isBlank(d.compliancequest__Content_Reference__c);
+        if (!r.noFile && d.compliancequest__Content_Reference__c.length() >= 15 && d.compliancequest__Content_Reference__c.startsWith('069')) { r.fileId = d.compliancequest__Content_Reference__c; }
         return r;
     }
 }

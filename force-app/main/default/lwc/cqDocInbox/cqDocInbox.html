@@ -23,9 +23,12 @@
                         <template if:true={hasApprovals}>
                             <template for:each={approvals} for:item="r">
                                 <div key={r.id} class="row">
-                                    <div class="rtop"><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a><span class="cq-strong">{r.what}</span></div>
+                                    <div class="thumb"><template if:true={r.thumb}><img src={r.thumb} alt="" onerror={handleThumbError}></template></div>
+                                    <div class="rbody">
+                                        <div class="rtop"><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a><span class="cq-strong">{r.what}</span></div>
+                                        <span class="cq-sub block">{r.line}</span>
+                                    </div>
                                     <span class="age">{r.age}</span>
-                                    <span class="cq-sub block">{r.line}</span>
                                 </div>
                             </template>
                         </template>
@@ -36,9 +39,12 @@
                         <template if:true={hasReviews}>
                             <template for:each={reviews} for:item="r">
                                 <div key={r.id} class="row">
-                                    <div class="rtop"><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a><span class="cq-strong">{r.what}</span></div>
+                                    <div class="thumb"><template if:true={r.thumb}><img src={r.thumb} alt="" onerror={handleThumbError}></template></div>
+                                    <div class="rbody">
+                                        <div class="rtop"><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a><span class="cq-strong">{r.what}</span></div>
+                                        <span class="cq-sub block">{r.line}</span>
+                                    </div>
                                     <span class="age">{r.age}</span>
-                                    <span class="cq-sub block">{r.line}</span>
                                 </div>
                             </template>
                         </template>
@@ -49,10 +55,13 @@
                         <template if:true={hasDrafts}>
                             <template for:each={drafts} for:item="r">
                                 <div key={r.id} class="row">
-                                    <div class="rtop"><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a>
-                                        <template if:true={r.noFile}><span class="cq-pill soft warn">No file yet</span></template></div>
+                                    <div class="thumb"><template if:true={r.thumb}><img src={r.thumb} alt="" onerror={handleThumbError}></template></div>
+                                    <div class="rbody">
+                                        <div class="rtop"><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a>
+                                            <template if:true={r.noFile}><span class="cq-pill soft warn">No file yet</span></template></div>
+                                        <span class="cq-sub block">{r.line}</span>
+                                    </div>
                                     <span class="age">{r.age}</span>
-                                    <span class="cq-sub block">{r.line}</span>
                                 </div>
                             </template>
                         </template>
