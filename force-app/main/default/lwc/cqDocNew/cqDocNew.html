@@ -7,8 +7,8 @@
                     <div class="cq-hl-who">
                         <span class="cq-hl-icon"><lightning-icon icon-name="standard:document" size="medium" alternative-text="Controlled Document"></lightning-icon></span>
                         <div class="cq-hl-name">
-                            <span class="cq-hl-obj">Controlled Document &middot; New</span>
-                            <span class="cq-hl-title">New Document</span>
+                            <span class="cq-hl-obj">{objLabel}</span>
+                            <span class="cq-hl-title">{pageTitle}</span>
                         </div>
                     </div>
                 </div>
@@ -44,7 +44,7 @@
                             <div class="cq-strong">{staged.name}</div>
                             <div class="cq-sub">{fileMeta}</div>
                         </div>
-                        <button class="cq-btn-outline" onclick={handleChangeFile}>Choose a different file</button>
+                        <template if:true={notRevision}><button class="cq-btn-outline" onclick={handleChangeFile}>Choose a different file</button></template>
                     </div>
                     <template if:true={hasNote}><div class="cq-msg warn cq-mt16">{note}</div></template>
                     <p class="cq-step-intro">{sugIntro}</p>
@@ -63,8 +63,8 @@
                             </label>
                             <div class="cq-field"><span class="cq-label">Document Number<span class="cq-req">*</span></span>
                                 <div class="numrow">
-                                    <input type="text" maxlength="80" data-f="number" value={number} oninput={handleField} aria-label="Document Number">
-                                    <button class="cq-btn-outline" onclick={handleSuggest}>Suggest</button>
+                                    <input type="text" maxlength="80" data-f="number" value={number} oninput={handleField} aria-label="Document Number" readonly={isRevision}>
+                                    <template if:true={notRevision}><button class="cq-btn-outline" onclick={handleSuggest}>Suggest</button></template>
                                 </div>
                                 <span class="cq-hint">{numberWhy} CQ adds the revision, so this one is saved as {numberPreview}.</span>
                             </div>

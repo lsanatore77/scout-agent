@@ -10,5 +10,6 @@
 .row:first-of-type { border-top: none; }
 .rtop { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; min-width: 0; }
 .age { color: var(--cq-muted); white-space: nowrap; }
+.row.pick { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .lists { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 @media (max-width: 860px) { .lists { grid-template-columns: minmax(0, 1fr); } }

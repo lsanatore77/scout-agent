@@ -1,6 +1,7 @@
 import { LightningElement } from 'lwc';
 import { NavigationMixin } from 'lightning/navigation';
 import load from '@salesforce/apex/CqDocInbox.load';
+import searchCurrent from '@salesforce/apex/CqDocRevise.search';
 
 const msg = (e) => (e && e.body && e.body.message) || (e && e.message) || 'Something went wrong.';
 
@@ -10,6 +11,7 @@ const msg = (e) => (e && e.body && e.body.message) || (e && e.message) || 'Somet
  */
 export default class CqDocInbox extends NavigationMixin(LightningElement) {
     data; loading = true; error = ''; creating = false; reviewId = '';
+    picking = false; reviseId = ''; q = ''; found = []; searching = false; _timer;
 
     connectedCallback() { this.refresh(); }
     refresh() {
@@ -47,11 +49,28 @@ export default class CqDocInbox extends NavigationMixin(LightningElement) {
     handleThumbError(event) { event.target.style.display = 'none'; }
 
     handleNew() { this.creating = true; }
-    handleBack() { this.creating = false; this.refresh(); }
+    handleBack() { this.creating = false; this.reviseId = ''; this.refresh(); }
+
+    // ---- Revise a Document (Lou, 3 Dec 2026): pick a Current document; New Document opens filled in from it
+    handleRevise() { this.picking = true; this.q = ''; this.runSearch(); }
+    handlePickBack() { this.picking = false; }
+    handleQ(event) {
+        this.q = event.target.value;
+        clearTimeout(this._timer);
+        this._timer = setTimeout(() => this.runSearch(), 300);
+    }
+    runSearch() {
+        this.searching = true;
+        searchCurrent({ text: this.q }).then((f) => { this.found = f.map((x) => ({ ...x, off: !!x.why, line: [x.title, x.category].filter((y) => y).join(' \u00b7 ') })); this.error = ''; })
+            .catch((e) => { this.error = msg(e); }).finally(() => { this.searching = false; });
+    }
+    get hasFound() { return this.found.length > 0; }
+    handleStartRevise(event) { this.reviseId = event.currentTarget.dataset.id; this.picking = false; }
+    get revising() { return !!this.reviseId; }
     /** A draft was just made: open its workspace so the file is the first thing seen (Lou, 3 Dec 2026). */
-    handleCreated(event) { this.creating = false; this.reviewId = event.detail.id; }
+    handleCreated(event) { this.creating = false; this.reviseId = ''; this.reviewId = event.detail.id; }
     get reviewing() { return !!this.reviewId; }
-    get listing() { return !this.creating && !this.reviewId; }
+    get listing() { return !this.creating && !this.reviewId && !this.picking && !this.reviseId; }
     handleOpen(event) {
         event.preventDefault();
         this.reviewId = event.currentTarget.dataset.id;

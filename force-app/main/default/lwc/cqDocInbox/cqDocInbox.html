@@ -3,6 +3,35 @@
         <template if:true={creating}>
             <c-cq-doc-new embedded onclose={handleBack} oncreated={handleCreated}></c-cq-doc-new>
         </template>
+        <template if:true={revising}>
+            <c-cq-doc-new embedded revise-from={reviseId} onclose={handleBack} oncreated={handleCreated}></c-cq-doc-new>
+        </template>
+        <template if:true={picking}>
+            <div class="head">
+                <h1 class="cq-step-title nom">Revise a Document</h1>
+                <span class="cq-grow"></span>
+                <button class="cq-btn-outline" onclick={handlePickBack}>Back to Inbox</button>
+            </div>
+            <section class="cq-card">
+                <label class="cq-field"><span class="cq-label">Find a Current Document</span>
+                    <input type="text" value={q} oninput={handleQ} placeholder="Document number or title">
+                    <span class="cq-hint">Only a Current document can be revised, and only when no revision is in progress.</span>
+                </label>
+                <template if:true={error}><div class="cq-msg crit" role="alert">{error}</div></template>
+                <template if:true={hasFound}>
+                    <template for:each={found} for:item="f">
+                        <div key={f.id} class="row pick">
+                            <div class="rbody">
+                                <div class="rtop"><span class="cq-strong">{f.name}</span><template if:true={f.why}><span class="cq-pill soft warn">{f.why}</span></template></div>
+                                <span class="cq-sub block">{f.line}</span>
+                            </div>
+                            <button class="cq-btn-primary" disabled={f.off} data-id={f.id} onclick={handleStartRevise}>Revise</button>
+                        </div>
+                    </template>
+                </template>
+                <template if:false={hasFound}><p class="cq-note">No Current document matches.</p></template>
+            </section>
+        </template>
         <template if:true={reviewing}>
             <c-cq-doc-review record-id={reviewId} embedded onclose={handleCloseReview}></c-cq-doc-review>
         </template>
@@ -10,6 +39,7 @@
             <div class="head">
                 <h1 class="cq-step-title nom">Document Inbox</h1>
                 <span class="cq-grow"></span>
+                <button class="cq-btn-outline" onclick={handleRevise}>Revise a Document</button>
                 <button class="cq-btn-primary" onclick={handleNew}>New Document</button>
             </div>
             <template if:true={loading}>
