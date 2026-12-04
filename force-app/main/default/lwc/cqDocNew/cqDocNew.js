@@ -58,6 +58,14 @@ export default class CqDocNew extends NavigationMixin(LightningElement) {
     get isDetails() { return this.stage === 'details'; }
     get accept() { return ['.pdf', '.docx']; }
     get categories() { return this.cats.map((c) => ({ ...c, selected: c.value === this.category })); }
+    buildingMatrix = false;
+    handleBuildMatrix() { this.buildingMatrix = true; }
+    handleMatrixCancel() { this.buildingMatrix = false; }
+    /** A matrix was just built here (Lou, 3 Dec 2026): add it to the list and pick it. */
+    handleMatrixSaved(event) {
+        this.matrices = [...this.matrices, { value: event.detail.value, label: event.detail.label }];
+        this.matrix = event.detail.value; this.buildingMatrix = false; this.error = '';
+    }
     get matrixOptions() { return this.matrices.map((m) => ({ ...m, selected: m.value === this.matrix })); }
     get numberPreview() { return (this.number || 'the number') + '[' + (this.info ? this.info.revision : '001') + ']'; }
     get createLabel() { return this.busy ? 'Creating…' : (this.info ? 'Create Revision' : 'Create Draft'); }

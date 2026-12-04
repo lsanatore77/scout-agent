@@ -85,6 +85,8 @@
                                 </select>
                                 <span class="cq-hint">The approval matrix is decided now, so Send for Approval only sends.</span>
                             </label>
+                            <template if:false={buildingMatrix}><div><button class="cq-btn-outline" onclick={handleBuildMatrix}>Build a new matrix</button></div></template>
+                            <template if:true={buildingMatrix}><c-cq-doc-matrix onsaved={handleMatrixSaved} oncancel={handleMatrixCancel}></c-cq-doc-matrix></template>
                         </div>
                     </div>
                     <p class="cq-hint cq-mt16">The file is saved to the Controlled Document Draft library, and the Release library is set for when it is released.</p>
