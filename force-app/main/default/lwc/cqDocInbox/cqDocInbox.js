@@ -41,6 +41,8 @@ export default class CqDocInbox extends NavigationMixin(LightningElement) {
 
     handleNew() { this.creating = true; }
     handleBack() { this.creating = false; this.refresh(); }
+    /** A draft was just made: open its workspace so the file is the first thing seen (Lou, 3 Dec 2026). */
+    handleCreated(event) { this.creating = false; this.reviewId = event.detail.id; }
     get reviewing() { return !!this.reviewId; }
     get listing() { return !this.creating && !this.reviewId; }
     handleOpen(event) {

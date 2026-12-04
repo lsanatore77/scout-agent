@@ -1,7 +1,7 @@
 <template>
     <div class="page">
         <template if:true={creating}>
-            <c-cq-doc-new embedded onclose={handleBack}></c-cq-doc-new>
+            <c-cq-doc-new embedded onclose={handleBack} oncreated={handleCreated}></c-cq-doc-new>
         </template>
         <template if:true={reviewing}>
             <c-cq-doc-review record-id={reviewId} embedded onclose={handleCloseReview}></c-cq-doc-review>
