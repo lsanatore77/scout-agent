@@ -108,6 +108,7 @@ export default class CqDocNew extends NavigationMixin(LightningElement) {
         this.error = '';
         if (!this.title.trim()) { this.error = 'Give the document a title.'; return; }
         if (!this.number.trim()) { this.error = 'Give the document a number, or press Suggest.'; return; }
+        if (!this.matrix) { this.error = 'Choose who approves it.'; return; }
         this.busy = true;
         create({
             title: this.title, category: this.category || null, documentNumber: this.number, description: this.description || null,

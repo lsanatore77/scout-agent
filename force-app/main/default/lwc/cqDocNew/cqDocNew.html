@@ -78,12 +78,12 @@
                                 <input type="number" min="1" data-f="interval" value={interval} oninput={handleField}>
                                 <span class="cq-hint">CQ uses 365 days when this is left alone.</span>
                             </label>
-                            <label class="cq-field"><span class="cq-label">Who Approves It</span>
+                            <label class="cq-field"><span class="cq-label">Who Approves It<span class="cq-req">*</span></span>
                                 <select data-f="matrix" onchange={handleField}>
-                                    <option value="">Choose later</option>
+                                    <option value="">Choose who approves it</option>
                                     <template for:each={matrixOptions} for:item="m"><option key={m.value} value={m.value} selected={m.selected}>{m.label}</option></template>
                                 </select>
-                                <span class="cq-hint">An approval matrix. It can be set or changed on the draft before it is sent for approval.</span>
+                                <span class="cq-hint">The approval matrix is decided now, so Send for Approval only sends.</span>
                             </label>
                         </div>
                     </div>
