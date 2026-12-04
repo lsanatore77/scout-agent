@@ -57,8 +57,8 @@
                 <template if:true={showViewer}>
                     <c-cq-file-viewer document-id={v.fileId} comments={pins} commenting={commenting} onpageclick={handleSpot} onpinclick={handlePin}></c-cq-file-viewer>
                 </template>
-                <!-- Compare: after reviewers have commented, the author compares the revision with the original -->
-                <template if:true={showViewer}><template if:true={hasPrev}><template if:true={hasComments}>
+                <!-- Compare: once the review is completed (or was skipped), the author may compare the revision with the original -->
+                <template if:true={showViewer}><template if:true={hasPrev}><template if:false={reviewLive}>
                     <c-cq-doc-compare record-id={recordId}></c-cq-doc-compare>
                 </template></template></template>
 
