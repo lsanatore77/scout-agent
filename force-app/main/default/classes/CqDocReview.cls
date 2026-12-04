@@ -108,6 +108,14 @@ public with sharing class CqDocReview {
         if (!v.hasFile) { b.add('Add the file for this document.'); }
         if (d.compliancequest__SQX_Approval_Matrix__c == null) { b.add('Choose who approves it.'); }
         if (v.prevId != null && String.isBlank(d.compliancequest__What_Changed__c)) { b.add('Say what changed from ' + v.prevName + '.'); }
+        // Reviews (Lou, 3 Dec 2026): the author completes the review and answers every comment before it goes for approval.
+        for (compliancequest__SQX_Record_Review__c r : [
+                SELECT compliancequest__Status__c, compliancequest__Number_of_Open_Comments__c FROM compliancequest__SQX_Record_Review__c
+                WHERE compliancequest__SQX_Controlled_Document__c = :d.Id ORDER BY CreatedDate DESC LIMIT 1]) {
+            if (r.compliancequest__Status__c == 'In Progress') { b.add('Complete the review first.'); }
+            Integer open = r.compliancequest__Number_of_Open_Comments__c == null ? 0 : Integer.valueOf(r.compliancequest__Number_of_Open_Comments__c);
+            if (open > 0) { b.add('Answer the ' + open + ' open review ' + (open == 1 ? 'comment' : 'comments') + ': merged or not accepted.'); }
+        }
         return b;
     }
 

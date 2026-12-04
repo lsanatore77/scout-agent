@@ -16,6 +16,33 @@ export default class CqFileViewer extends NavigationMixin(LightningElement) {
 
     @api get documentId() { return this._id; }
     set documentId(v) { if (v !== this._id) { this._id = v; this.load(); } }
+    /** Review comments to pin on the pages: [{ id, num, page (from 1), x, y (0 to 1), resolved, text }] */
+    @api comments = [];
+    /** When true a click on a page raises pageclick { page, x, y } so a reviewer can leave a comment there. */
+    @api commenting = false;
+
+    get pageList() {
+        return this.pages.map((p) => ({
+            ...p, cls: 'pgwrap' + (this.commenting ? ' pick' : ''),
+            pins: (this.comments || []).filter((c) => c.page === p.n + 1 && c.x !== null && c.x !== undefined).map((c) => ({
+                id: c.id, num: c.num, cls: 'pin' + (c.resolved ? ' done' : ''), tip: c.text || '',
+                pos: 'left:' + (c.x * 100) + '%;top:' + (c.y * 100) + '%'
+            }))
+        }));
+    }
+    handlePageClick(event) {
+        if (!this.commenting) { return; }
+        const r = event.currentTarget.getBoundingClientRect();
+        if (!r.width || !r.height) { return; }
+        const n = Number(event.currentTarget.dataset.n);
+        this.dispatchEvent(new CustomEvent('pageclick', { detail: {
+            page: n + 1, x: Math.min(1, Math.max(0, (event.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (event.clientY - r.top) / r.height))
+        } }));
+    }
+    handlePinClick(event) {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent('pinclick', { detail: { id: event.currentTarget.dataset.id } }));
+    }
 
     load() {
         this.shown = undefined; this.error = ''; this.pages = []; this.tries = 0; this.done = false;

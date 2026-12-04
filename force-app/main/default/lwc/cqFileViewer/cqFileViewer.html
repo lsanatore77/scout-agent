@@ -4,6 +4,7 @@
             <div class="vbar">
                 <span class="cq-strong">{title}</span>
                 <span class="cq-grow"></span>
+                <template if:true={commenting}><span class="cq-sub">Click the page where you want to comment.</span></template>
                 <button class="cq-btn-outline" onclick={handlePreview}>Open Full Preview</button>
             </div>
             <template if:true={waiting}><div class="pad cq-sub">Getting the pages ready&hellip;</div></template>
@@ -11,8 +12,13 @@
             <template if:true={note}><div class="pad cq-note">{note}</div></template>
             <template if:true={hasPages}>
                 <div class="pages">
-                    <template for:each={pages} for:item="p">
-                        <img key={p.key} class="pg" src={p.src} alt={p.label} data-n={p.n} onload={handleLoaded} onerror={handleMissing}>
+                    <template for:each={pageList} for:item="p">
+                        <div key={p.key} class={p.cls} data-n={p.n} onclick={handlePageClick}>
+                            <img class="pg" src={p.src} alt={p.label} data-n={p.n} onload={handleLoaded} onerror={handleMissing}>
+                            <template for:each={p.pins} for:item="c">
+                                <button key={c.id} class={c.cls} style={c.pos} data-id={c.id} title={c.tip} onclick={handlePinClick}>{c.num}</button>
+                            </template>
+                        </div>
                     </template>
                 </div>
             </template>

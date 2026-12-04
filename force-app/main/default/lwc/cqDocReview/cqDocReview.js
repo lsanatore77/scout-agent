@@ -7,6 +7,13 @@ import getView from '@salesforce/apex/CqDocReview.getView';
 import saveChange from '@salesforce/apex/CqDocReview.saveChange';
 import submit from '@salesforce/apex/CqDocReview.submit';
 import act from '@salesforce/apex/CqApprovals.act';
+import people from '@salesforce/apex/CqDocPeople.people';
+import getState from '@salesforce/apex/CqDocReviewers.getState';
+import requestReview from '@salesforce/apex/CqDocReviewers.requestReview';
+import addComment from '@salesforce/apex/CqDocReviewers.addComment';
+import decide from '@salesforce/apex/CqDocReviewers.decide';
+import finishMine from '@salesforce/apex/CqDocReviewers.finishMine';
+import completeReview from '@salesforce/apex/CqDocReviewers.complete';
 
 const STEPS = ['What Changed', 'Content', 'Who Is Affected', 'Approve', 'Release'];
 const OBJECT = 'compliancequest__SQX_Controlled_Document__c';
@@ -35,9 +42,96 @@ export default class CqDocReview extends NavigationMixin(LightningElement) {
     get myName() { return getFieldValue(this.user && this.user.data, USER_NAME) || 'You'; }
 
     connectedCallback() {
-        getView({ recordId: this.recordId }).then((v) => { this.take(v); this.step = this.firstStep(v); })
+        getView({ recordId: this.recordId }).then((v) => { this.take(v); this.step = this.firstStep(v); return this.loadReview(); })
             .catch((e) => { this.loadError = msg(e); });
     }
+
+    // ---------------------------------------------------------------- reviews: the author asks, reviewers comment, the author resolves
+    rs; pplist = []; picked = []; askNote = ''; spot = null; newText = ''; noteFor = ''; decideNote = ''; finishNote = '';
+    loadReview() {
+        return getState({ recordId: this.recordId }).then((s) => {
+            this.rs = s;
+            if (s.myStatus === 'Open' && !this.v.canEdit) { this.step = 1; }
+            if (s.canAsk && !this.pplist.length) { return people().then((p) => { this.pplist = p; }); }
+            return null;
+        }).catch((e) => { this.error = msg(e); });
+    }
+    async runR(call, after) {
+        this.busy = true; this.error = '';
+        try { this.rs = await call(); if (after) { after(); } this.take(await getView({ recordId: this.recordId })); } catch (e) { this.error = msg(e); }
+        this.busy = false;
+    }
+    get hasRs() { return !!this.rs; }
+    get reviewNone() { return this.rs && this.rs.status === 'none'; }
+    get reviewLive() { return this.rs && this.rs.status === 'In Progress'; }
+    get reviewDone() { return this.rs && this.rs.status === 'Completed'; }
+    get showAsk() { return !!(this.rs && this.rs.canAsk); }
+    get showReviewBox() { return !!(this.rs && this.rs.status !== 'none'); }
+    get commenting() { return !!(this.rs && this.rs.canComment); }
+    get pins() { return this.rs ? this.rs.comments : []; }
+    get pickable() { return this.pplist.filter((p) => !this.picked.includes(p.id)); }
+    get pickedRows() { return this.pplist.filter((p) => this.picked.includes(p.id)).map((p) => ({ ...p, key: p.id })); }
+    get hasPicked() { return this.picked.length > 0; }
+    get cantAsk() { return this.busy || !this.hasPicked; }
+    handlePick(event) {
+        const id = event.target.value;
+        if (id) { this.picked = [...this.picked, id]; }
+        event.target.value = '';
+    }
+    handleUnpick(event) { const id = event.currentTarget.dataset.id; this.picked = this.picked.filter((x) => x !== id); }
+    handleAskNote(event) { this.askNote = event.target.value; }
+    handleAsk() {
+        this.runR(() => requestReview({ recordId: this.recordId, reviewerIds: this.picked, note: this.askNote || null, allowedDays: null }));
+    }
+    handleNoReviewers() { this.go(3); }
+    get reviewerRows() {
+        return (this.rs ? this.rs.reviewers : []).map((r) => ({
+            ...r, key: r.id, tagCls: 'cq-pill soft ' + (r.status === 'Completed' ? 'pos' : 'warn'), tag: r.status === 'Completed' ? 'Finished' : 'Reviewing'
+        }));
+    }
+    get statusLine() {
+        if (!this.rs) { return ''; }
+        const open = this.rs.openCount;
+        if (this.rs.status === 'In Progress') { return 'In review. ' + open + ' open ' + (open === 1 ? 'comment' : 'comments') + '.'; }
+        if (this.rs.status === 'Completed') { return 'Review complete. ' + open + ' open ' + (open === 1 ? 'comment' : 'comments') + ' to merge or not accept.'; }
+        return 'Review ' + this.rs.status + '.';
+    }
+    handleSpot(event) { this.spot = event.detail; this.newText = ''; }
+    handleNewText(event) { this.newText = event.target.value; }
+    get hasSpot() { return !!this.spot; }
+    get spotLabel() { return this.spot ? 'Comment on page ' + this.spot.page : ''; }
+    get cantAdd() { return this.busy || !this.newText.trim(); }
+    handleCancelSpot() { this.spot = null; this.newText = ''; }
+    handleAddComment() {
+        const s = this.spot;
+        this.runR(() => addComment({ recordId: this.recordId, page: s.page, x: s.x, y: s.y, text: this.newText }), () => { this.spot = null; this.newText = ''; });
+    }
+    handlePin(event) {
+        const el = this.template.querySelector('[data-cmt="' + event.detail.id + '"]');
+        if (el) { el.scrollIntoView({ block: 'nearest' }); }
+    }
+    get commentRows() {
+        const canDecide = !!(this.rs && this.rs.canDecide);
+        return this.pins.map((c) => ({
+            ...c, key: c.id, where: c.page ? 'Page ' + c.page : 'General',
+            tagCls: 'cq-pill soft ' + (c.resolved ? 'pos' : 'warn'), tag: c.resolved ? 'Resolved' : 'Open',
+            decide: canDecide && !c.resolved, asking: this.noteFor === c.id, hasDecision: !!c.decision
+        }));
+    }
+    get hasComments() { return this.pins.length > 0; }
+    handleMerged(event) { this.runR(() => decide({ recordId: this.recordId, commentId: event.currentTarget.dataset.id, merged: true, note: null })); }
+    handleNotAccepted(event) { this.noteFor = event.currentTarget.dataset.id; this.decideNote = ''; }
+    handleDecideNote(event) { this.decideNote = event.target.value; }
+    handleConfirmNo(event) {
+        const id = event.currentTarget.dataset.id;
+        this.runR(() => decide({ recordId: this.recordId, commentId: id, merged: false, note: this.decideNote }), () => { this.noteFor = ''; this.decideNote = ''; });
+    }
+    handleCancelNo() { this.noteFor = ''; this.decideNote = ''; }
+    get iAmReviewer() { return !!(this.rs && this.rs.myStatus === 'Open'); }
+    handleFinishMine() { this.runR(() => finishMine({ recordId: this.recordId, note: this.finishNote || null })); }
+    handleFinishNote(event) { this.finishNote = event.target.value; }
+    get canComplete() { return !!(this.rs && this.rs.canComplete); }
+    handleComplete() { this.runR(() => completeReview({ recordId: this.recordId, note: null })); }
     take(v) { this.v = v; this.change = v.whatChanged || ''; this.scope = v.changeScope || ''; }
     firstStep(v) { return v.inApproval && v.mySign ? 3 : 0; }
     get ready() { return !!this.v; }

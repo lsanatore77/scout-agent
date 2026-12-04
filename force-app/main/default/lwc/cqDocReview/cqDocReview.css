@@ -9,4 +9,7 @@
 .line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--cq-line, #e5e5e5); }
 .line .k { min-width: 120px; color: var(--cq-sub, #5c5c5c); }
 .topbar { margin-bottom: 8px; }
+.cmt { padding: 8px 0; border-bottom: 1px solid var(--cq-line, #e5e5e5); }
+.cmt p { margin: 4px 0; }
+textarea { width: 100%; }
 @media (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr); } }
