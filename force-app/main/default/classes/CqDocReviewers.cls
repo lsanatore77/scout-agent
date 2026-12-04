@@ -1,11 +1,8 @@
 /**
- * CqDocReviewers: asking for a review of a draft Controlled Document, and the comments reviewers leave on its pages
- * (Lou, 3 Dec 2026). Reviewers comment; they never change the file. The author resolves each comment (Merged or Not
- * Accepted, with a note), completes the review, and only then sends the draft for approval.
- * It runs on CQ's own review records through CQ's global API (CQ_Record_Review_API), so CQ's audit trail and rules apply:
- * Record Review (one per review), Record Reviewer (one per reviewer), Review Comment (one per comment, with the author's
- * answer saved as a reply). A comment's page and spot are kept in its Annotation Id as p{page}@{x},{y} (page from 1, x and y
- * as 0 to 1 across and down the page image).
+ * CqDocReviewers: the review step of document control (Lou, 3 Dec 2026). The author asks people to review the file (or chooses no
+ * reviewers), reviewers comment on pages, the author answers each comment (Merged or Not Accepted) and completes the review.
+ * CQ's own review records (review, reviewer) are kept behind the scenes through CqReviewApi; CQ refuses a direct save of its
+ * comment record, so the comments live in CqDocComment__c (our own object).
  */
 public with sharing class CqDocReviewers {
     public class Rv { @AuraEnabled public Id id; @AuraEnabled public String who; @AuraEnabled public String status; @AuraEnabled public Boolean mine = false; }
@@ -15,15 +12,15 @@ public with sharing class CqDocReviewers {
         @AuraEnabled public Boolean resolved = false; @AuraEnabled public String decision; @AuraEnabled public String decidedBy;
     }
     public class State {
-        @AuraEnabled public Id reviewId; @AuraEnabled public String status;          // none, In Progress, Completed, Recalled
+        @AuraEnabled public Id reviewId; @AuraEnabled public String status;
         @AuraEnabled public List<Rv> reviewers = new List<Rv>();
         @AuraEnabled public List<Cmt> comments = new List<Cmt>();
         @AuraEnabled public Integer openCount = 0;
-        @AuraEnabled public Id myReviewerId; @AuraEnabled public String myStatus;   // set when the user is a reviewer
-        @AuraEnabled public Boolean canAsk = false;        // the author of a draft with a file and no review under way
+        @AuraEnabled public Id myReviewerId; @AuraEnabled public String myStatus;
+        @AuraEnabled public Boolean canAsk = false;
         @AuraEnabled public Boolean canComment = false;    // a reviewer whose review is open
-        @AuraEnabled public Boolean canDecide = false;     // the author
-        @AuraEnabled public Boolean canComplete = false;   // the author, review in progress
+        @AuraEnabled public Boolean canDecide = false;     // the author, on a draft
+        @AuraEnabled public Boolean canComplete = false;   // the author, while the review is in progress
         @AuraEnabled public String submissionNote;
     }
 
@@ -54,22 +51,16 @@ public with sharing class CqDocReviewers {
             s.reviewers.add(x);
             if (x.mine) { s.myReviewerId = v.Id; s.myStatus = v.compliancequest__Review_Status__c; }
         }
-        Map<Id, Cmt> byId = new Map<Id, Cmt>(); List<compliancequest__SQX_Review_Comment__c> replies = new List<compliancequest__SQX_Review_Comment__c>();
         Integer n = 0;
-        for (compliancequest__SQX_Review_Comment__c c : [
-                SELECT Id, CreatedDate, CreatedBy.Name, compliancequest__Review_Comment__c, compliancequest__Annotation_Id__c, compliancequest__Status__c,
-                       compliancequest__SQX_Reply_To__c FROM compliancequest__SQX_Review_Comment__c
-                WHERE compliancequest__SQX_Record_Review__c = :r.Id ORDER BY CreatedDate, Id LIMIT 500]) {
-            if (c.compliancequest__SQX_Reply_To__c != null) { replies.add(c); continue; }
-            Cmt m = new Cmt(); n++; m.num = n; m.id = c.Id; m.text = c.compliancequest__Review_Comment__c; m.who = c.CreatedBy.Name; m.at = c.CreatedDate;
-            m.resolved = c.compliancequest__Status__c == 'Resolved';
-            place(m, c.compliancequest__Annotation_Id__c);
+        for (CqDocComment__c c : [
+                SELECT Id, CreatedDate, CreatedBy.Name, Comment__c, Page__c, X__c, Y__c, Status__c, Decision__c, DecidedBy__r.Name
+                FROM CqDocComment__c WHERE Document__c = :recordId AND Review__c = :String.valueOf(r.Id) ORDER BY CreatedDate, Id LIMIT 500]) {
+            Cmt m = new Cmt(); n++; m.num = n; m.id = c.Id; m.text = c.Comment__c; m.who = c.CreatedBy.Name; m.at = c.CreatedDate;
+            m.resolved = c.Status__c == 'Resolved';
+            if (c.Page__c != null && c.X__c != null && c.Y__c != null) { m.page = Integer.valueOf(c.Page__c); m.x = c.X__c; m.y = c.Y__c; }
+            m.decision = c.Decision__c; m.decidedBy = c.DecidedBy__r.Name;
             if (!m.resolved) { s.openCount++; }
-            byId.put(c.Id, m); s.comments.add(m);
-        }
-        for (compliancequest__SQX_Review_Comment__c c : replies) {
-            Cmt m = byId.get(c.compliancequest__SQX_Reply_To__c);
-            if (m != null) { m.decision = c.compliancequest__Review_Comment__c; m.decidedBy = c.CreatedBy.Name; }
+            s.comments.add(m);
         }
         s.canComment = live && s.myStatus == 'Open';
         s.canDecide = author && d.compliancequest__Document_Status__c == 'Draft';
@@ -77,16 +68,6 @@ public with sharing class CqDocReviewers {
         return s;
     }
 
-    /** "p3@0.25,0.4" becomes page 3, x 0.25, y 0.4. A comment without a spot has no page. */
-    static void place(Cmt m, String ann) {
-        if (String.isBlank(ann) || !ann.startsWith('p') || !ann.contains('@')) { return; }
-        try {
-            String pg = ann.substring(1, ann.indexOf('@')); List<String> xy = ann.substring(ann.indexOf('@') + 1).split(',');
-            m.page = Integer.valueOf(pg); m.x = Decimal.valueOf(xy[0]); m.y = Decimal.valueOf(xy[1]);
-        } catch (Exception e) { m.page = null; }
-    }
-
-    /** The author asks for a review. An empty reviewer list is refused: "No reviewers" is the author going straight to approval. */
     @AuraEnabled
     public static State requestReview(Id recordId, List<Id> reviewerIds, String note, Integer allowedDays) {
         compliancequest__SQX_Controlled_Document__c d = doc(recordId);
@@ -107,46 +88,33 @@ public with sharing class CqDocReviewers {
         return getState(recordId);
     }
 
-    /** A reviewer leaves a comment on a spot on a page (page from 1; x and y from 0 to 1). */
     @AuraEnabled
     public static State addComment(Id recordId, Integer page, Decimal x, Decimal y, String text) {
         State s = getState(recordId);
         if (!s.canComment) { throw new AuraHandledException('Only a reviewer whose review is open can comment.'); }
         if (String.isBlank(text)) { throw new AuraHandledException('Write the comment first.'); }
-        String ann = null;
-        if (page != null && page > 0 && x != null && y != null) {
-            ann = 'p' + page + '@' + String.valueOf(x.setScale(3)) + ',' + String.valueOf(y.setScale(3));
-        }
-        try {
-            insert as user new compliancequest__SQX_Review_Comment__c(compliancequest__SQX_Record_Review__c = s.reviewId,
-                compliancequest__Review_Comment__c = text.trim().left(32768), compliancequest__Annotation_Id__c = ann);
-        } catch (DmlException e) { throw new AuraHandledException(e.getDmlMessage(0)); }
+        CqDocComment__c c = new CqDocComment__c(Document__c = recordId, Review__c = String.valueOf(s.reviewId),
+            Comment__c = text.trim().left(32768), Status__c = 'Open');
+        if (page != null && page > 0 && x != null && y != null) { c.Page__c = page; c.X__c = x.setScale(3); c.Y__c = y.setScale(3); }
+        try { insert c; } catch (DmlException e) { throw new AuraHandledException(e.getDmlMessage(0)); }
         return getState(recordId);
     }
 
-    /** The author answers a comment: merged into the file, or not accepted. The answer is saved as a reply and the comment is Resolved. */
     @AuraEnabled
     public static State decide(Id recordId, Id commentId, Boolean merged, String note) {
         compliancequest__SQX_Controlled_Document__c d = doc(recordId);
         author(d);
         if (merged != true && String.isBlank(note)) { throw new AuraHandledException('Say why this comment is not accepted.'); }
-        compliancequest__SQX_Review_Comment__c c;
-        try {
-            c = [SELECT Id, compliancequest__SQX_Record_Review__c, compliancequest__SQX_Record_Review__r.compliancequest__SQX_Controlled_Document__c
-                 FROM compliancequest__SQX_Review_Comment__c WHERE Id = :commentId AND compliancequest__SQX_Reply_To__c = null LIMIT 1];
-        } catch (QueryException e) { throw new AuraHandledException('That comment was not found.'); }
-        if (c.compliancequest__SQX_Record_Review__r.compliancequest__SQX_Controlled_Document__c != recordId) { throw new AuraHandledException('That comment is not on this document.'); }
-        String answer = (merged == true ? 'Merged' : 'Not accepted') + (String.isBlank(note) ? '' : ': ' + note.trim().left(2000));
-        try {
-            insert as user new compliancequest__SQX_Review_Comment__c(compliancequest__SQX_Record_Review__c = c.compliancequest__SQX_Record_Review__c,
-                compliancequest__SQX_Reply_To__c = c.Id, compliancequest__Review_Comment__c = answer);
-            update as user new compliancequest__SQX_Review_Comment__c(Id = c.Id, compliancequest__Status__c = 'Resolved',
-                compliancequest__SQX_Resolved_By__c = UserInfo.getUserId(), compliancequest__Resolved_Date__c = System.now());
-        } catch (DmlException e) { throw new AuraHandledException(e.getDmlMessage(0)); }
+        CqDocComment__c c;
+        try { c = [SELECT Id, Document__c FROM CqDocComment__c WHERE Id = :commentId LIMIT 1]; }
+        catch (QueryException e) { throw new AuraHandledException('That comment was not found.'); }
+        if (c.Document__c != recordId) { throw new AuraHandledException('That comment is not on this document.'); }
+        c.Decision__c = (merged == true ? 'Merged' : 'Not accepted') + (String.isBlank(note) ? '' : ': ' + note.trim().left(2000));
+        c.Status__c = 'Resolved'; c.DecidedBy__c = UserInfo.getUserId();
+        try { update c; } catch (DmlException e) { throw new AuraHandledException(e.getDmlMessage(0)); }
         return getState(recordId);
     }
 
-    /** A reviewer says they have finished reviewing. */
     @AuraEnabled
     public static State finishMine(Id recordId, String note) {
         State s = getState(recordId);
@@ -155,7 +123,6 @@ public with sharing class CqDocReviewers {
         return getState(recordId);
     }
 
-    /** The author closes the review so the draft goes back to Draft, ready to be merged and sent for approval. */
     @AuraEnabled
     public static State complete(Id recordId, String note) {
         compliancequest__SQX_Controlled_Document__c d = doc(recordId);
@@ -166,7 +133,7 @@ public with sharing class CqDocReviewers {
         return getState(recordId);
     }
 
-    /** CQ's review API is reached by name (see CqReviewApi) so no class a component imports depends on CQ's managed class. */
+    /** CQ's review API lives in CqReviewApi, reached by name so no class an LWC imports depends on CQ's managed class. */
     static void callApi(String action, Map<String, Object> args) {
         try { ((Callable) Type.forName('CqReviewApi').newInstance()).call(action, args); }
         catch (Exception e) { throw new AuraHandledException(e.getMessage()); }
