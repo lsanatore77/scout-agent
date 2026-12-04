@@ -28,6 +28,6 @@ export default class CqDocCompare extends LightningElement {
     get prevStatus() { return this.data.previous.status; }
     get hasChange() { return !!(this.data && this.data.whatChanged); }
     get whatChanged() { return this.data.whatChanged; }
-    get buttonLabel() { return this.open ? 'Hide the Comparison' : 'Compare Side by Side'; }
+    get buttonLabel() { return this.open ? 'Hide the Comparison' : 'Compare'; }
     handleToggle() { this.open = !this.open; }
 }

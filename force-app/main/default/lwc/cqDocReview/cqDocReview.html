@@ -57,6 +57,10 @@
                 <template if:true={showViewer}>
                     <c-cq-file-viewer document-id={v.fileId} comments={pins} commenting={commenting} onpageclick={handleSpot} onpinclick={handlePin}></c-cq-file-viewer>
                 </template>
+                <!-- Compare: after reviewers have commented, the author compares the revision with the original -->
+                <template if:true={showViewer}><template if:true={hasPrev}><template if:true={hasComments}>
+                    <c-cq-doc-compare record-id={recordId}></c-cq-doc-compare>
+                </template></template></template>
 
                 <!-- Reviews: the author asks, reviewers comment on the pages, the author resolves each comment -->
                 <template if:true={hasSpot}>
@@ -127,9 +131,6 @@
                         </template>
                     </section>
                 </template>
-                <template if:true={showViewer}><template if:true={hasPrev}>
-                    <c-cq-doc-compare record-id={recordId}></c-cq-doc-compare>
-                </template></template>
             </template>
 
             <!-- 3 Who Is Affected -->
