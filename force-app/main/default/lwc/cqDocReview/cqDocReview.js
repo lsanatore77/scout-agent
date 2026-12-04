@@ -6,6 +6,7 @@ import USER_NAME from '@salesforce/schema/User.Name';
 import getView from '@salesforce/apex/CqDocReview.getView';
 import saveChange from '@salesforce/apex/CqDocReview.saveChange';
 import submit from '@salesforce/apex/CqDocReview.submit';
+import replaceFile from '@salesforce/apex/CqDocReplace.replaceFile';
 import act from '@salesforce/apex/CqApprovals.act';
 import people from '@salesforce/apex/CqDocPeople.people';
 import getState from '@salesforce/apex/CqDocReviewers.getState';
@@ -179,6 +180,20 @@ export default class CqDocReview extends NavigationMixin(LightningElement) {
     }
     handleOpenPrev() {
         this[NavigationMixin.Navigate]({ type: 'standard__recordPage', attributes: { recordId: this.v.prevId, objectApiName: OBJECT, actionName: 'view' } });
+    }
+    // Replace File: the author swaps in the edited PDF or Word file; the viewer and the comparison are rebuilt for the new version.
+    swapping = false; swapBusy = false;
+    get fileAccept() { return '.pdf,.docx'; }
+    get showViewer() { return this.v.hasFile && !this.swapping; }
+    handleReplaced(event) {
+        const files = event.detail.files || [];
+        if (!files.length) { return; }
+        this.error = ''; this.swapBusy = true; this.swapping = true;
+        replaceFile({ recordId: this.recordId, versionId: files[0].contentVersionId })
+            .then(() => getView({ recordId: this.recordId }))
+            .then((v) => { this.v = v; })
+            .catch((e) => { this.error = msg(e); })
+            .then(() => { this.swapBusy = false; this.swapping = false; });
     }
     handleOpenFile() {
         this[NavigationMixin.Navigate]({ type: 'standard__namedPage', attributes: { pageName: 'filePreview' }, state: { selectedRecordId: this.v.fileId } });

@@ -47,8 +47,14 @@
                         <template if:true={v.hasFile}><button class="cq-btn-outline" onclick={handleOpenFile}>Open File</button></template>
                         <button class="cq-btn-outline" onclick={handleOpenRecord}>Open {v.name}</button>
                     </div>
+                    <template if:true={v.canEdit}>
+                        <div class="cq-mt16">
+                            <lightning-file-upload label="Replace the file with your edited version" name="replacefile" accept={fileAccept} disabled={swapBusy} onuploadfinished={handleReplaced}></lightning-file-upload>
+                            <span class="cq-hint">PDF or Word (.docx), up to 4 MB. The earlier revision's file is not changed.</span>
+                        </div>
+                    </template>
                 </section>
-                <template if:true={v.hasFile}>
+                <template if:true={showViewer}>
                     <c-cq-file-viewer document-id={v.fileId} comments={pins} commenting={commenting} onpageclick={handleSpot} onpinclick={handlePin}></c-cq-file-viewer>
                 </template>
 
@@ -121,9 +127,9 @@
                         </template>
                     </section>
                 </template>
-                <template if:true={hasPrev}>
+                <template if:true={showViewer}><template if:true={hasPrev}>
                     <c-cq-doc-compare record-id={recordId}></c-cq-doc-compare>
-                </template>
+                </template></template>
             </template>
 
             <!-- 3 Who Is Affected -->
