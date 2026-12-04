@@ -46,7 +46,10 @@ public with sharing class CqDocNew {
             if (!p.isActive()) { continue; }
             Option o = new Option(); o.value = p.getValue(); o.label = p.getLabel(); s.categories.add(o);
         }
-        for (compliancequest__SQX_Approval_Matrix__c m : [SELECT Id, Name FROM compliancequest__SQX_Approval_Matrix__c ORDER BY Name LIMIT 100]) {
+        // only document approval matrices: a CAPA or Nonconformance matrix has steps that do not fit a document (Lou, 3 Dec 2026)
+        Schema.RecordTypeInfo mrt = Schema.SObjectType.compliancequest__SQX_Approval_Matrix__c.getRecordTypeInfosByDeveloperName().get('Controlled_Document');
+        Id mrtId = mrt == null ? null : mrt.getRecordTypeId();
+        for (compliancequest__SQX_Approval_Matrix__c m : [SELECT Id, Name FROM compliancequest__SQX_Approval_Matrix__c WHERE RecordTypeId = :mrtId ORDER BY Name LIMIT 100]) {
             Option o = new Option(); o.value = m.Id; o.label = m.Name; s.matrices.add(o);
         }
         return s;
