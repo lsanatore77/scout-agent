@@ -26,6 +26,9 @@ export default class CqDocInbox extends NavigationMixin(LightningElement) {
     }
     get approvals() { return this.rows(this.data && this.data.approvals, true); }
     get drafts() { return this.rows(this.data && this.data.drafts, false); }
+    get reviews() { return this.rows(this.data && this.data.reviews, true); }
+    get reviewCount() { return this.reviews.length; }
+    get hasReviews() { return this.reviewCount > 0; }
     get approvalCount() { return this.approvals.length; }
     get draftCount() { return this.drafts.length; }
     get hasApprovals() { return this.approvalCount > 0; }

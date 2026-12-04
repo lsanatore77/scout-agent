@@ -31,6 +31,19 @@
                         </template>
                         <template if:false={hasApprovals}><p class="cq-note">Nothing is waiting for your approval.</p></template>
                     </section>
+                    <section class="cq-card" aria-labelledby="wr">
+                        <div class="cq-sechead"><h2 id="wr" class="cq-card-title nom">Waiting for Your Review</h2><span class="cq-pill soft neu">{reviewCount}</span></div>
+                        <template if:true={hasReviews}>
+                            <template for:each={reviews} for:item="r">
+                                <div key={r.id} class="row">
+                                    <div class="rtop"><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a><span class="cq-strong">{r.what}</span></div>
+                                    <span class="age">{r.age}</span>
+                                    <span class="cq-sub block">{r.line}</span>
+                                </div>
+                            </template>
+                        </template>
+                        <template if:false={hasReviews}><p class="cq-note">Nothing is waiting for your review.</p></template>
+                    </section>
                     <section class="cq-card" aria-labelledby="md">
                         <div class="cq-sechead"><h2 id="md" class="cq-card-title nom">Your Drafts</h2><span class="cq-pill soft neu">{draftCount}</span></div>
                         <template if:true={hasDrafts}>

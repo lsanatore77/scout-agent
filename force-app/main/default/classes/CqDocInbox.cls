@@ -18,6 +18,7 @@ public with sharing class CqDocInbox {
     public class Inbox {
         @AuraEnabled public List<Row> approvals = new List<Row>();
         @AuraEnabled public List<Row> drafts = new List<Row>();
+        @AuraEnabled public List<Row> reviews = new List<Row>();                      // review requests waiting on the person
     }
     public class Counts { @AuraEnabled public Integer approvals = 0; @AuraEnabled public Integer drafts = 0; }
 
@@ -61,6 +62,28 @@ public with sharing class CqDocInbox {
             if (d == null) { continue; }
             Row r = row(d); r.since = since.get(id); r.what = asked.get(id);
             out.approvals.add(r);
+        }
+        List<Id> rorder = new List<Id>(); Map<Id, Datetime> rsince = new Map<Id, Datetime>();
+        for (compliancequest__SQX_Record_Reviewer__c v : [
+                SELECT CreatedDate, compliancequest__SQX_Record_Review__r.compliancequest__SQX_Controlled_Document__c
+                FROM compliancequest__SQX_Record_Reviewer__c
+                WHERE compliancequest__SQX_Reviewer__c = :me AND compliancequest__Review_Status__c = 'Open'
+                AND compliancequest__SQX_Record_Review__r.compliancequest__Status__c = 'In Progress'
+                AND compliancequest__SQX_Record_Review__r.compliancequest__SQX_Controlled_Document__c != null
+                ORDER BY CreatedDate ASC LIMIT 100]) {
+            Id rec = v.compliancequest__SQX_Record_Review__r.compliancequest__SQX_Controlled_Document__c;
+            if (rsince.containsKey(rec)) { continue; }
+            rsince.put(rec, v.CreatedDate); rorder.add(rec);
+        }
+        Map<Id, compliancequest__SQX_Controlled_Document__c> rdocs = new Map<Id, compliancequest__SQX_Controlled_Document__c>([
+            SELECT Id, Name, compliancequest__Title__c, compliancequest__Document_Category__c, compliancequest__Document_Status__c,
+                   compliancequest__Approval_Status__c, compliancequest__Content_Reference__c, LastModifiedDate
+            FROM compliancequest__SQX_Controlled_Document__c WHERE Id IN :rorder]);
+        for (Id id : rorder) {
+            compliancequest__SQX_Controlled_Document__c d = rdocs.get(id);
+            if (d == null) { continue; }
+            Row r = row(d); r.since = rsince.get(id); r.what = 'Review';
+            out.reviews.add(r);
         }
         for (compliancequest__SQX_Controlled_Document__c d : [
                 SELECT Id, Name, compliancequest__Title__c, compliancequest__Document_Category__c, compliancequest__Document_Status__c,
