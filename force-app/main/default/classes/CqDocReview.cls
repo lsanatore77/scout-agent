@@ -48,7 +48,7 @@ public with sharing class CqDocReview {
         v.effectiveDate = d.compliancequest__Effective_Date__c; v.dateApproved = d.compliancequest__Date_Approved__c;
         v.nextReview = d.compliancequest__Next_Review_Date__c;
         v.pendingTraining = d.compliancequest__Pending_Document_Training__c == null ? 0 : Integer.valueOf(d.compliancequest__Pending_Document_Training__c);
-        v.canEdit = d.compliancequest__Document_Status__c == 'Draft' && String.isBlank(d.compliancequest__Approval_Status__c)
+        v.canEdit = d.compliancequest__Document_Status__c == 'Draft' && (String.isBlank(d.compliancequest__Approval_Status__c) || d.compliancequest__Approval_Status__c == 'Rejected')
             && (d.OwnerId == UserInfo.getUserId() || CqAccess.isAdmin());
 
         if (String.isNotBlank(d.compliancequest__Content_Reference__c)) {
@@ -104,17 +104,15 @@ public with sharing class CqDocReview {
     /** What stops a draft going for approval: a file, someone to approve, and the change written down (from the second revision on). */
     static List<String> blockers(compliancequest__SQX_Controlled_Document__c d, View v) {
         List<String> b = new List<String>();
-        if (d.compliancequest__Document_Status__c != 'Draft' || String.isNotBlank(d.compliancequest__Approval_Status__c)) { return b; }
+        if (d.compliancequest__Document_Status__c != 'Draft' || (String.isNotBlank(d.compliancequest__Approval_Status__c) && d.compliancequest__Approval_Status__c != 'Rejected')) { return b; }
         if (!v.hasFile) { b.add('Add the file for this document.'); }
         if (d.compliancequest__SQX_Approval_Matrix__c == null) { b.add('Choose who approves it.'); }
         if (v.prevId != null && String.isBlank(d.compliancequest__What_Changed__c)) { b.add('Say what changed from ' + v.prevName + '.'); }
-        // Reviews (Lou, 3 Dec 2026): the author completes the review and answers every comment before it goes for approval.
+        // Reviews (Lou, 3 Dec 2026): a review in progress must be completed first. Open comments do not block approval.
         for (compliancequest__SQX_Record_Review__c r : [
-                SELECT compliancequest__Status__c, compliancequest__Number_of_Open_Comments__c FROM compliancequest__SQX_Record_Review__c
+                SELECT compliancequest__Status__c FROM compliancequest__SQX_Record_Review__c
                 WHERE compliancequest__SQX_Controlled_Document__c = :d.Id ORDER BY CreatedDate DESC LIMIT 1]) {
             if (r.compliancequest__Status__c == 'In Progress') { b.add('Complete the review first.'); }
-            Integer open = r.compliancequest__Number_of_Open_Comments__c == null ? 0 : Integer.valueOf(r.compliancequest__Number_of_Open_Comments__c);
-            if (open > 0) { b.add('Answer the ' + open + ' open review ' + (open == 1 ? 'comment' : 'comments') + ': merged or not accepted.'); }
         }
         return b;
     }
@@ -146,7 +144,7 @@ public with sharing class CqDocReview {
     }
 
     static void requireAuthor(compliancequest__SQX_Controlled_Document__c d) {
-        if (d.compliancequest__Document_Status__c != 'Draft' || String.isNotBlank(d.compliancequest__Approval_Status__c)) {
+        if (d.compliancequest__Document_Status__c != 'Draft' || (String.isNotBlank(d.compliancequest__Approval_Status__c) && d.compliancequest__Approval_Status__c != 'Rejected')) {
             throw new AuraHandledException('Only a draft that is not already in approval can be changed here.');
         }
         if (d.OwnerId != UserInfo.getUserId() && !CqAccess.isAdmin()) { throw new AuraHandledException('Only ' + d.Owner.Name + ', the author, can change this draft.'); }
