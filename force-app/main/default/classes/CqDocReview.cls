@@ -3,7 +3,8 @@
  * (Lou, 3 Dec 2026). What Changed, Content, Who Is Affected (the training the document brings), Approve (signed) and
  * Release. getView reads everything the five steps show; saveChange and submit are the author's two actions; approving and
  * sending back go through CqApprovals.act (the step's own signature), so there is one way to sign.
- * Release is CQ's own: after the last approval CQ marks the document Approved and its scheduler makes it Current.
+ * Send for Approval creates CQ's Document Release Approval through the engine, with the approvers from the document's matrix.
+ * Release: after the last approval the document is Pre-Release; the author can release it on a chosen date.
  */
 public with sharing class CqDocReview {
     public class Step {
@@ -97,6 +98,7 @@ public with sharing class CqDocReview {
             Signed g = new Signed(); g.who = a.CreatedBy.Name; g.action = a.compliancequest__Activity_Code__c; g.at = a.CreatedDate; g.comment = a.compliancequest__Comment_Long__c;
             v.signed.add(g);
         }
+        if (v.inApproval) { v.canEdit = false; }
         v.blockers = blockers(d, v);
         return v;
     }
@@ -106,7 +108,8 @@ public with sharing class CqDocReview {
         List<String> b = new List<String>();
         if (d.compliancequest__Document_Status__c != 'Draft' || (String.isNotBlank(d.compliancequest__Approval_Status__c) && d.compliancequest__Approval_Status__c != 'Rejected')) { return b; }
         if (!v.hasFile) { b.add('Add the file for this document.'); }
-        if (d.compliancequest__SQX_Approval_Matrix__c == null) { b.add('Choose who approves it.'); }
+        if (v.inApproval) { b.add('It is already waiting for approval.'); }
+        if (d.compliancequest__SQX_Approval_Matrix__c == null) { b.add('This document has no approval matrix. It is chosen when the document is made.'); }
         if (v.prevId != null && String.isBlank(d.compliancequest__What_Changed__c)) { b.add('Say what changed from ' + v.prevName + '.'); }
         // Reviews (Lou, 3 Dec 2026): a review in progress must be completed first. Open comments do not block approval.
         for (compliancequest__SQX_Record_Review__c r : [
@@ -130,17 +133,38 @@ public with sharing class CqDocReview {
         return getView(recordId);
     }
 
-    /** Sends the draft for approval the way CQ's own button does: its Activity Code is set to submitforapproval. */
+    /**
+     * Sends the draft for approval through CQ's approval engine (Lou, 3 Dec 2026). CQ's own Submit save does nothing on a draft here,
+     * so the Document Release Approval is created the way CqFarCommittee creates its approvals (CqApprovalGateway), one open step
+     * per step of the approval matrix chosen when the document was made. The matrix is decided before this point.
+     */
     @AuraEnabled
     public static View submit(Id recordId) {
         compliancequest__SQX_Controlled_Document__c d = load(recordId);
         requireAuthor(d);
         View v = getView(recordId);
         if (!v.blockers.isEmpty()) { throw new AuraHandledException(v.blockers[0]); }
+        List<cqext__CQAPR_Approval_Step__c> steps = new List<cqext__CQAPR_Approval_Step__c>();
+        for (compliancequest__SQX_Approval_Matrix_Step__c m : [
+                SELECT compliancequest__Step__c, compliancequest__SQX_User__c, compliancequest__SQX_Job_Function__c
+                FROM compliancequest__SQX_Approval_Matrix_Step__c
+                WHERE compliancequest__SQX_Approval_Matrix__c = :d.compliancequest__SQX_Approval_Matrix__c
+                ORDER BY compliancequest__Step__c, CreatedDate LIMIT 50]) {
+            if (m.compliancequest__SQX_User__c == null) { throw new AuraHandledException('Step ' + m.compliancequest__Step__c + ' of the approval matrix has no person. Choose a person for every step.'); }
+            steps.add(new cqext__CQAPR_Approval_Step__c(
+                cqext__Step__c = m.compliancequest__Step__c, cqext__CQAPR_Assignee_User__c = m.compliancequest__SQX_User__c,
+                cqext__Assignee_Id__c = m.compliancequest__SQX_User__c, cqext__CQAPR_Job_Function__c = m.compliancequest__SQX_Job_Function__c));
+        }
+        if (steps.isEmpty()) { throw new AuraHandledException('The approval matrix ' + v.matrix + ' has no approvers.'); }
+        cqext__CQAPR_Approval__c approval = new cqext__CQAPR_Approval__c(
+            cqext__Approval_Record__c = 'Controlled Document', cqext__Approval_Type__c = 'Document Release Approval',
+            cqext__Main_Record_Id__c = String.valueOf(recordId), cqext__Child_Record_Id__c = String.valueOf(recordId));
         try {
-            update as user new compliancequest__SQX_Controlled_Document__c(Id = recordId, compliancequest__Activity_Code__c = 'submitforapproval');
-        } catch (DmlException e) { throw new AuraHandledException(e.getDmlMessage(0)); }
-        return getView(recordId);
+            ((CqApprovalGateway) Type.forName('CqApprovalBridge').newInstance()).submit(d, approval, steps);
+        } catch (Exception e) { throw new AuraHandledException(e.getMessage()); }
+        View after = getView(recordId);
+        if (!after.inApproval) { throw new AuraHandledException('CQ Approvals did not accept the submission.'); }
+        return after;
     }
 
     static void requireAuthor(compliancequest__SQX_Controlled_Document__c d) {
