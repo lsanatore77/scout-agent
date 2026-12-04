@@ -148,7 +148,7 @@
             <template if:true={showApprove}>
                 <h3 class="cq-step-title">Approve</h3>
                 <template if:true={canSend}>
-                    <p class="cq-step-instr">When the change is written, the file is attached and someone is chosen to approve, send {v.name} for approval.</p>
+                    <p class="cq-step-instr">When the change is written and the file is attached, send {v.name} for approval. The approvers are the ones chosen when the document was made.</p>
                     <template if:true={hasBlockers}>
                         <div class="cq-msg warn">
                             <template for:each={blockerRows} for:item="b"><div key={b.key}>{b.text}</div></template>
@@ -186,7 +186,7 @@
             <!-- 5 Release -->
             <template if:true={showRelease}>
                 <h3 class="cq-step-title">Release</h3>
-                <p class="cq-step-instr">{releaseLine}</p>
+                <c-cq-doc-release record-id={recordId}></c-cq-doc-release>
                 <section class="cq-sec first">
                     <template for:each={relRows} for:item="r">
                         <div key={r.key} class="line"><span class="k">{r.label}</span><span>{r.value}</span></div>

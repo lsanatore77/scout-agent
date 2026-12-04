@@ -1,0 +1,15 @@
+<template>
+    <template if:true={state}>
+        <p class="cq-step-instr">{line}</p>
+        <template if:true={canRelease}>
+            <div class="rel">
+                <label class="cq-field"><span class="cq-label">Release Date</span>
+                    <input type="date" value={date} min={minDate} onchange={handleDate}>
+                    <span class="cq-hint">Today releases it now. A later date keeps it in Pre-Release until that day.</span>
+                </label>
+                <button class="cq-btn-primary" disabled={busy} onclick={handleRelease}>{buttonLabel}</button>
+            </div>
+        </template>
+    </template>
+    <template if:true={error}><div class="cq-msg crit" role="alert">{error}</div></template>
+</template>
