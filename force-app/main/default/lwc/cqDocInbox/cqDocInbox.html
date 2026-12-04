@@ -6,6 +6,9 @@
         <template if:true={revising}>
             <c-cq-doc-new embedded revise-from={reviseId} onclose={handleBack} oncreated={handleCreated}></c-cq-doc-new>
         </template>
+        <template if:true={templating}>
+            <c-cq-doc-template embedded onclose={handleBack} oncreated={handleCreated}></c-cq-doc-template>
+        </template>
         <template if:true={picking}>
             <div class="head">
                 <h1 class="cq-step-title nom">Revise a Document</h1>
@@ -39,6 +42,7 @@
             <div class="head">
                 <h1 class="cq-step-title nom">Document Inbox</h1>
                 <span class="cq-grow"></span>
+                <button class="cq-btn-outline" onclick={handleTemplate}>Build a Template</button>
                 <button class="cq-btn-outline" onclick={handleRevise}>Revise a Document</button>
                 <button class="cq-btn-primary" onclick={handleNew}>New Document</button>
             </div>

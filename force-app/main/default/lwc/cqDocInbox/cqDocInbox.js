@@ -10,7 +10,7 @@ const msg = (e) => (e && e.body && e.body.message) || (e && e.message) || 'Somet
  * document control. New Document opens inside this page (c-cq-doc-new) so one tab holds both.
  */
 export default class CqDocInbox extends NavigationMixin(LightningElement) {
-    data; loading = true; error = ''; creating = false; reviewId = '';
+    data; loading = true; error = ''; creating = false; templating = false; reviewId = '';
     picking = false; reviseId = ''; q = ''; found = []; searching = false; _timer;
 
     connectedCallback() { this.refresh(); }
@@ -49,7 +49,9 @@ export default class CqDocInbox extends NavigationMixin(LightningElement) {
     handleThumbError(event) { event.target.style.display = 'none'; }
 
     handleNew() { this.creating = true; }
-    handleBack() { this.creating = false; this.reviseId = ''; this.refresh(); }
+    handleBack() { this.creating = false; this.templating = false; this.reviseId = ''; this.refresh(); }
+    // Build a Template (Lou, 3 Dec 2026, board 42)
+    handleTemplate() { this.templating = true; }
 
     // ---- Revise a Document (Lou, 3 Dec 2026): pick a Current document; New Document opens filled in from it
     handleRevise() { this.picking = true; this.q = ''; this.runSearch(); }
@@ -68,9 +70,9 @@ export default class CqDocInbox extends NavigationMixin(LightningElement) {
     handleStartRevise(event) { this.reviseId = event.currentTarget.dataset.id; this.picking = false; }
     get revising() { return !!this.reviseId; }
     /** A draft was just made: open its workspace so the file is the first thing seen (Lou, 3 Dec 2026). */
-    handleCreated(event) { this.creating = false; this.reviseId = ''; this.reviewId = event.detail.id; }
+    handleCreated(event) { this.creating = false; this.templating = false; this.reviseId = ''; this.reviewId = event.detail.id; }
     get reviewing() { return !!this.reviewId; }
-    get listing() { return !this.creating && !this.reviewId && !this.picking && !this.reviseId; }
+    get listing() { return !this.creating && !this.templating && !this.reviewId && !this.picking && !this.reviseId; }
     handleOpen(event) {
         event.preventDefault();
         this.reviewId = event.currentTarget.dataset.id;
