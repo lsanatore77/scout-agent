@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Document Comment</label>
+    <pluralLabel>Document Comments</pluralLabel>
+    <description>The Document Comment object holds a reviewer's comment on a controlled document file, placed on a page. It captures the comment, page and position, and the author's answer (Merged or Not Accepted); each comment is open or resolved. Commonly used for document review.</description>
+    <deploymentStatus>Deployed</deploymentStatus>
+    <sharingModel>ReadWrite</sharingModel>
+    <nameField>
+        <label>Comment Number</label>
+        <type>AutoNumber</type>
+        <displayFormat>DC-{0000}</displayFormat>
+        <startingNumber>1</startingNumber>
+    </nameField>
+</CustomObject>

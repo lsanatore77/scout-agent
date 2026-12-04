@@ -31,6 +31,13 @@ export default class CqDocNew extends NavigationMixin(LightningElement) {
     staged = null; sug = null; note = '';
     why = { title: '', category: '', number: '', description: '' };
     _numberTouched = false;
+    reasonTitle = ''; reasonCategory = ''; reasonNumber = ''; reasonDescription = '';
+
+    /** A reason is asked for when the person overrides CQ.AI's category, or types a number of their own (Lou, 3 Dec 2026). */
+    get needTitleReason() { return !this.info && !this.tplId && !!(this.sug && this.sug.read && this.sug.title) && this.title.trim() !== this.sug.title.trim(); }
+    get needDescriptionReason() { return !this.info && !this.tplId && !!(this.sug && this.sug.read && this.sug.description) && this.description.trim() !== this.sug.description.trim(); }
+    get needCategoryReason() { return !this.info && !this.tplId && !!(this.sug && this.sug.read && this.sug.category) && this.category !== this.sug.category; }
+    get needNumberReason() { return !this.info && !this.tplId && !!(this.sug && this.sug.read && this.sug.documentNumber) && this._numberTouched && this.number.trim() !== this.sug.documentNumber; }
 
     connectedCallback() {
         getSetup().then((s) => {
@@ -179,6 +186,10 @@ export default class CqDocNew extends NavigationMixin(LightningElement) {
         if (!this.title.trim()) { this.error = 'Give the document a title.'; return; }
         if (!this.info && !this.number.trim()) { this.error = 'Give the document a number, or press Suggest.'; return; }
         if (!this.matrix) { this.error = 'Choose who approves it.'; return; }
+        if (this.needTitleReason && !this.reasonTitle.trim()) { this.error = 'Say why you changed the title from what CQ.AI suggested.'; return; }
+        if (this.needDescriptionReason && !this.reasonDescription.trim()) { this.error = 'Say why you changed what the document is for from what CQ.AI suggested.'; return; }
+        if (this.needCategoryReason && !this.reasonCategory.trim()) { this.error = 'Say why you changed the category from what CQ.AI suggested.'; return; }
+        if (this.needNumberReason && !this.reasonNumber.trim()) { this.error = 'Say why you chose a different number from what CQ.AI suggested.'; return; }
         this.busy = true;
         const call = this.info
             ? createRevision({
@@ -188,13 +199,32 @@ export default class CqDocNew extends NavigationMixin(LightningElement) {
             : create({
             title: this.title, category: this.category || null, documentNumber: this.number, description: this.description || null,
             reviewIntervalDays: this.interval ? Number(this.interval) : null, approvalMatrixId: this.matrix || null,
-            versionId: this.staged.versionId, templateId: this.tplId || null
+            versionId: this.staged.versionId, templateId: this.tplId || null, auditJson: this.auditJson()
         });
         call.then((m) => {
             this._created = true;
             if (this.embedded) { this.dispatchEvent(new CustomEvent('created', { detail: { id: m.id, name: m.name, note: m.note, readers: m.readers } })); }
             else { this[NavigationMixin.Navigate]({ type: 'standard__recordPage', attributes: { recordId: m.id, objectApiName: OBJECT, actionName: 'view' } }); }
         }).catch((e) => { this.error = msg(e); }).finally(() => { this.busy = false; });
+    }
+
+    /** What CQ.AI suggested when it read the file, for the audit trail: the server records each with its why, then what the person chose. */
+    auditJson() {
+        const s = this.sug;
+        if (this.tplId || !s || !s.read) { return null; }
+        const one = (v, why) => (v ? { v, why: why || '' } : null);
+        const out = {
+            Title: one(s.title, s.titleWhy), Category: one(s.category, s.categoryWhy),
+            Number: one(s.documentNumber, s.numberWhy), Description: one(s.description, s.descriptionWhy)
+        };
+        Object.keys(out).forEach((k) => { if (!out[k]) { delete out[k]; } });
+        const reasons = {};
+        if (this.needTitleReason && this.reasonTitle.trim()) { reasons.Title = this.reasonTitle.trim(); }
+        if (this.needDescriptionReason && this.reasonDescription.trim()) { reasons.Description = this.reasonDescription.trim(); }
+        if (this.needCategoryReason && this.reasonCategory.trim()) { reasons.Category = this.reasonCategory.trim(); }
+        if (this.needNumberReason && this.reasonNumber.trim()) { reasons.Number = this.reasonNumber.trim(); }
+        out.reasons = reasons;
+        return JSON.stringify(out);
     }
 
     handleBack() { this.dispatchEvent(new CustomEvent('close')); }

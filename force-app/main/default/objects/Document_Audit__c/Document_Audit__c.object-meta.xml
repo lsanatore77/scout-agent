@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>The Document Audit Entry object is the CQ.AI audit trail for Controlled Documents: one locked row for each CQ.AI Suggestion and each decision on it, plus a note of what CQ does not log (Created, Started From Template, Replaced File, Revised). Rows survive the document.</description>
+    <enableReports>true</enableReports>
+    <enableSearch>true</enableSearch>
+    <label>Document Audit Entry</label>
+    <nameField>
+        <displayFormat>DOCA-{000000}</displayFormat>
+        <label>Audit Entry Number</label>
+        <startingNumber>1</startingNumber>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Document Audit Entries</pluralLabel>
+    <sharingModel>ReadWrite</sharingModel>
+    <visibility>Public</visibility>
+</CustomObject>

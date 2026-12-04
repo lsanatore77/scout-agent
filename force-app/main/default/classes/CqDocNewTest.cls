@@ -14,7 +14,7 @@ private class CqDocNewTest {
 
     @IsTest
     static void aTitleIsRequired() {
-        try { CqDocNew.create(' ', 'Policy', null, null, null, null, null, null); System.assert(false, 'should refuse'); }
+        try { CqDocNew.create(' ', 'Policy', null, null, null, null, null, null, null); System.assert(false, 'should refuse'); }
         catch (AuraHandledException e) { System.assert(true); }
     }
 

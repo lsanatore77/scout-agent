@@ -206,7 +206,7 @@ public with sharing class CqDocNew {
     /** Makes the draft and puts the file on it in one step: if either fails, neither is kept. */
     @AuraEnabled
     public static Made create(String title, String category, String documentNumber, String description, Decimal reviewIntervalDays, Id approvalMatrixId,
-                              Id versionId, Id templateId) {
+                              Id versionId, Id templateId, String auditJson) {
         if (String.isBlank(title)) { throw new AuraHandledException('Give the document a title.'); }
         ContentVersion cv = null;
         if (templateId == null) {
@@ -214,7 +214,7 @@ public with sharing class CqDocNew {
             if (!DocPdfDocxReader.isSupported(cv.FileType)) { throw new AuraHandledException(DocPdfDocxReader.unsupportedMessage(cv.Title, cv.FileType)); }
         }
         Savepoint sp = Database.setSavepoint();
-        try { return make(title, category, documentNumber, description, reviewIntervalDays, approvalMatrixId, cv, templateId); }
+        try { return make(title, category, documentNumber, description, reviewIntervalDays, approvalMatrixId, cv, templateId, auditJson); }
         catch (Exception e) {
             Database.rollback(sp);
             if (e instanceof AuraHandledException) { throw e; }
@@ -223,7 +223,7 @@ public with sharing class CqDocNew {
     }
 
     static Made make(String title, String category, String documentNumber, String description, Decimal reviewIntervalDays, Id approvalMatrixId,
-                     ContentVersion cv, Id templateId) {
+                     ContentVersion cv, Id templateId, String auditJson) {
         String num = String.isBlank(documentNumber) ? nextNumber(category) : documentNumber.trim();
         if (num.length() > 80) { throw new AuraHandledException('The document number is too long.'); }
         if ([SELECT COUNT() FROM compliancequest__SQX_Controlled_Document__c WHERE compliancequest__Document_Number__c = :num] > 0) {
@@ -264,6 +264,13 @@ public with sharing class CqDocNew {
             FROM compliancequest__SQX_Controlled_Document__c WHERE Id = :d.Id];
         Made m = new Made();
         m.id = r.Id; m.name = r.Name; m.documentNumber = r.compliancequest__Document_Number__c; m.revision = r.compliancequest__Revision__c; m.note = note; m.readers = readers;
+        // the audit trail (CqDocAudit): CQ.AI's suggestions and the decisions on them, and a note that it was created
+        String tplName = null;
+        if (templateId != null) {
+            for (compliancequest__SQX_Controlled_Document__c t : [SELECT compliancequest__Title__c FROM compliancequest__SQX_Controlled_Document__c WHERE Id = :templateId]) { tplName = t.compliancequest__Title__c; }
+        }
+        CqDocAudit.created(r.Id, r.Name, auditJson, new Map<String, String>{
+            'Title' => title.trim().left(255), 'Category' => category, 'Number' => num, 'Description' => description, 'Revision' => r.compliancequest__Revision__c }, tplName);
         return m;
     }
 

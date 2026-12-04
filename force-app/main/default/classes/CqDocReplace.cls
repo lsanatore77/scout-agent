@@ -22,5 +22,6 @@ public with sharing class CqDocReplace {
         insert new ContentVersion(ContentDocumentId = d.compliancequest__Content_Reference__c, Title = up.Title, PathOnClient = up.PathOnClient,
             VersionData = up.VersionData, ReasonForChange = 'Replaced by the author before approval');
         delete [SELECT Id FROM ContentDocument WHERE Id = :up.ContentDocumentId];
+        CqDocAudit.note(d.Id, [SELECT Name FROM compliancequest__SQX_Controlled_Document__c WHERE Id = :d.Id].Name, CqDocAudit.REPLACED, 'File replaced with ' + up.Title + (String.isBlank(up.FileExtension) ? '' : '.' + up.FileExtension));
     }
 }

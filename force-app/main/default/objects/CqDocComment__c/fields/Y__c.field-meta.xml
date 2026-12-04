@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Y__c</fullName>
+    <label>Down</label>
+    <description>Position down the page, 0 (top) to 1 (bottom).</description>
+    <type>Number</type>
+    <precision>6</precision>
+    <scale>3</scale>
+    <required>false</required>
+    <unique>false</unique>
+    <trackTrending>false</trackTrending>
+</CustomField>

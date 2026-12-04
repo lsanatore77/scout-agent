@@ -107,6 +107,7 @@ public with sharing class CqDocRevise {
         Made m = new Made();
         compliancequest__SQX_Controlled_Document__c r = [SELECT Id, Name FROM compliancequest__SQX_Controlled_Document__c WHERE Id = :d.Id];
         m.id = r.Id; m.name = r.Name;
+        CqDocAudit.note(r.Id, r.Name, CqDocAudit.REVISED, 'Revision ' + d.compliancequest__Revision__c + ' made from ' + cur.Name);
         return m;
     }
 

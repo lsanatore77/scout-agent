@@ -47,6 +47,7 @@ public with sharing class CqAuditTrail {
         if (recordId != null && recordId.getSObjectType() == Field_Action__c.SObjectType) { return fieldAction(recordId); }
         if (recordId != null && recordId.getSObjectType() == compliancequest__SQX_Nonconformance__c.SObjectType) { return nonconformance(recordId); }
         if (recordId != null && recordId.getSObjectType() == compliancequest__SQX_Complaint__c.SObjectType) { return complaint(recordId); }
+        if (recordId != null && recordId.getSObjectType() == compliancequest__SQX_Controlled_Document__c.SObjectType) { return controlledDocument(recordId); }
         if (recordId == null || recordId.getSObjectType() != Field_Action_Review__c.SObjectType) {
             throw new AuraHandledException('The audit trail is not available for this record yet.');
         }
@@ -178,7 +179,47 @@ public with sharing class CqAuditTrail {
         return t;
     }
 
-    /** The CQ.AI entries of an NC or a complaint (same fields on both audit objects): suggestions, with their answer, and decisions. */
+    /**
+     * A Controlled Document's trail (version 1): CQ.AI Suggestions and the decisions on them, and notes of what CQ does not log
+     * (Document_Audit__c); everything CQ keeps in the document's Record Activity: its activity and electronic signatures (also
+     * listed on their own); and the reviewers' comments with the author's decision on each (CqDocComment__c).
+     */
+    private static Trail controlledDocument(Id recordId) {
+        compliancequest__SQX_Controlled_Document__c d;
+        try {
+            d = [SELECT Id, Name FROM compliancequest__SQX_Controlled_Document__c WHERE Id = :recordId WITH USER_MODE];
+        } catch (QueryException e) {
+            throw new AuraHandledException('You do not have access to this record.');
+        }
+        Trail t = new Trail();
+        t.name = d.Name;
+        Reader rd = new Reader();
+        t.entries = auditEntries(rd.docRowsOf(String.valueOf(recordId)));
+        for (compliancequest__SQX_Controlled_Doc_Record_Activity__c a : rd.docActivityOf(recordId)) {
+            cqActivity(t, a.Id, a.CreatedDate, a.CreatedBy.Name, a.compliancequest__Modified_By__c, a.compliancequest__Type_of_Activity__c,
+                a.compliancequest__Purpose_Of_Signature__c, a.compliancequest__Activity_Code2__c, a.compliancequest__Comment_Long__c);
+        }
+        for (CqDocComment__c c : rd.docCommentsOf(recordId)) {
+            Entry x = new Entry();
+            x.id = c.Id; x.at = c.CreatedDate; x.who = c.CreatedBy.Name; x.kind = 'edit';
+            x.title = 'Reviewer comment' + (c.Page__c == null ? '' : ' on page ' + Integer.valueOf(c.Page__c));
+            x.detail = cut(c.Comment__c, 600);
+            t.entries.add(x);
+            if (String.isNotBlank(c.Decision__c)) {
+                Entry y = new Entry();
+                y.id = c.Id + '-decision'; y.at = c.LastModifiedDate; y.who = c.DecidedBy__r.Name; y.kind = 'decision';
+                y.changed = !c.Decision__c.startsWith('Merged');
+                y.title = (y.changed ? 'Did not accept comment: ' : 'Merged comment: ') + cut(c.Comment__c, 80);
+                y.detail = cut(c.Decision__c, 600);
+                t.entries.add(y);
+            }
+        }
+        t.entries.sort();
+        t.signLine = t.signatures.isEmpty() ? 'No signatures yet' : t.signatures.size() == 1 ? '1 signature' : t.signatures.size() + ' signatures';
+        return t;
+    }
+
+    /** The CQ.AI entries of an NC, a complaint or a document (same fields on all audit objects): suggestions, with their answer, decisions, and notes. */
     private static List<Entry> auditEntries(List<SObject> rows) {
         Map<Id, SObject> lastDecision = new Map<Id, SObject>();
         Map<Id, SObject> byId = new Map<Id, SObject>(rows);
@@ -213,6 +254,10 @@ public with sharing class CqAuditTrail {
                 } else {
                     x.result = replaced.contains(e.Id) ? 'Replaced' : 'Not Answered Yet';
                 }
+            } else if (action != CqNcAudit.ACCEPTED && action != CqNcAudit.CHANGED) {
+                // a note of something CQ does not log (documents: Created, Started From Template, Replaced File, Revised)
+                x.kind = action == CqDocAudit.REPLACED ? 'edit' : 'create';
+                x.title = action; x.detail = (String) e.get('New_Value__c');
             } else {
                 x.kind = 'decision';
                 x.changed = action == CqNcAudit.CHANGED;
@@ -435,6 +480,21 @@ public with sharing class CqAuditTrail {
             return [SELECT Id, Name, CreatedDate, Action__c, Changed_By__c, Old_Value__c, New_Value__c, Suggestion_Key__c, Suggestion__c,
                            Facts__c, Sources__c, Reason__c
                     FROM NC_Audit__c WHERE Record_Id__c = :recordId ORDER BY CreatedDate DESC, Name DESC LIMIT 1000];
+        }
+        List<SObject> docRowsOf(String recordId) {
+            return [SELECT Id, Name, CreatedDate, Action__c, Changed_By__c, Old_Value__c, New_Value__c, Suggestion_Key__c, Suggestion__c,
+                           Facts__c, Sources__c, Reason__c
+                    FROM Document_Audit__c WHERE Record_Id__c = :recordId ORDER BY CreatedDate DESC, Name DESC LIMIT 1000];
+        }
+        List<compliancequest__SQX_Controlled_Doc_Record_Activity__c> docActivityOf(Id recordId) {
+            return [SELECT Id, CreatedDate, CreatedBy.Name, compliancequest__Activity_Code2__c, compliancequest__Type_of_Activity__c,
+                           compliancequest__Purpose_Of_Signature__c, compliancequest__Comment_Long__c, compliancequest__Modified_By__c
+                    FROM compliancequest__SQX_Controlled_Doc_Record_Activity__c WHERE compliancequest__SQX_Controlled_Document__c = :recordId
+                    ORDER BY CreatedDate DESC LIMIT 500];
+        }
+        List<CqDocComment__c> docCommentsOf(Id recordId) {
+            return [SELECT Id, CreatedDate, LastModifiedDate, CreatedBy.Name, Comment__c, Page__c, Decision__c, DecidedBy__r.Name
+                    FROM CqDocComment__c WHERE Document__c = :recordId ORDER BY CreatedDate DESC LIMIT 500];
         }
         List<SObject> complaintRowsOf(String recordId) {
             return [SELECT Id, Name, CreatedDate, Action__c, Changed_By__c, Old_Value__c, New_Value__c, Suggestion_Key__c, Suggestion__c,

@@ -76,6 +76,12 @@
                                 <input type="text" maxlength="255" data-f="title" value={title} oninput={handleField}>
                                 <span class="cq-hint">{titleWhy}</span>
                             </label>
+                            <template if:true={needTitleReason}>
+                                <label class="cq-field"><span class="cq-label">Why Change The Title?<span class="cq-req">*</span></span>
+                                    <textarea rows="2" data-f="reasonTitle" value={reasonTitle} oninput={handleField}></textarea>
+                                    <span class="cq-hint">CQ.AI suggested a different title. Your reason goes in the audit trail.</span>
+                                </label>
+                            </template>
                             <label class="cq-field"><span class="cq-label">Category</span>
                                 <select data-f="category" onchange={handleCategory}>
                                     <option value="">Choose a category</option>
@@ -83,6 +89,12 @@
                                 </select>
                                 <span class="cq-hint">{categoryWhy}</span>
                             </label>
+                            <template if:true={needCategoryReason}>
+                                <label class="cq-field"><span class="cq-label">Why Change The Category?<span class="cq-req">*</span></span>
+                                    <textarea rows="2" data-f="reasonCategory" value={reasonCategory} oninput={handleField}></textarea>
+                                    <span class="cq-hint">CQ.AI suggested a different category. Your reason goes in the audit trail.</span>
+                                </label>
+                            </template>
                             <div class="cq-field"><span class="cq-label">Document Number<span class="cq-req">*</span></span>
                                 <div class="numrow">
                                     <input type="text" maxlength="80" data-f="number" value={number} oninput={handleField} aria-label="Document Number" readonly={isRevision}>
@@ -90,12 +102,24 @@
                                 </div>
                                 <span class="cq-hint">{numberWhy} CQ adds the revision, so this one is saved as {numberPreview}.</span>
                             </div>
+                            <template if:true={needNumberReason}>
+                                <label class="cq-field"><span class="cq-label">Why A Different Number?<span class="cq-req">*</span></span>
+                                    <textarea rows="2" data-f="reasonNumber" value={reasonNumber} oninput={handleField}></textarea>
+                                    <span class="cq-hint">CQ.AI suggested the next free number. Your reason goes in the audit trail.</span>
+                                </label>
+                            </template>
                         </div>
                         <div class="stack">
                             <label class="cq-field"><span class="cq-label">What Is This Document For?</span>
                                 <textarea class="big" rows="5" data-f="description" value={description} oninput={handleField}></textarea>
                                 <span class="cq-hint">{descriptionWhy}</span>
                             </label>
+                            <template if:true={needDescriptionReason}>
+                                <label class="cq-field"><span class="cq-label">Why Change This?<span class="cq-req">*</span></span>
+                                    <textarea rows="2" data-f="reasonDescription" value={reasonDescription} oninput={handleField}></textarea>
+                                    <span class="cq-hint">CQ.AI suggested different wording. Your reason goes in the audit trail.</span>
+                                </label>
+                            </template>
                             <label class="cq-field"><span class="cq-label">Review Every (days)</span>
                                 <input type="number" min="1" data-f="interval" value={interval} oninput={handleField}>
                                 <span class="cq-hint">CQ uses 365 days when this is left alone.</span>
