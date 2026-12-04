@@ -8,6 +8,8 @@ import discard from '@salesforce/apex/CqDocNew.discard';
 import create from '@salesforce/apex/CqDocNew.create';
 import getInfo from '@salesforce/apex/CqDocRevise.getInfo';
 import createRevision from '@salesforce/apex/CqDocRevise.create';
+import getTemplates from '@salesforce/apex/CqDocFromTemplate.getTemplates';
+import pickTemplate from '@salesforce/apex/CqDocFromTemplate.pick';
 
 const OBJECT = 'compliancequest__SQX_Controlled_Document__c';
 const msg = (e) => (e && e.body && e.body.message) || (e && e.message) || 'Something went wrong.';
@@ -22,7 +24,8 @@ export default class CqDocNew extends NavigationMixin(LightningElement) {
     @api reviseFrom = '';    // a Current document's Id: the same screen, filled in from it, makes its next revision (Lou, 3 Dec 2026)
     info = null;
     ready = false; loadError = ''; error = ''; busy = false;
-    stage = 'file';          // file, reading, details
+    stage = 'file';          // file, templates, reading, details
+    templates = []; tplId = ''; tplName = ''; tplReaders = 0;
     cats = []; matrices = [];
     title = ''; category = ''; number = ''; description = ''; interval = ''; matrix = '';
     staged = null; sug = null; note = '';
@@ -54,6 +57,18 @@ export default class CqDocNew extends NavigationMixin(LightningElement) {
     get objLabel() { return this.info ? 'Controlled Document \u00b7 Revise' : 'Controlled Document \u00b7 New'; }
     get pageTitle() { return this.info ? 'Revise ' + this.info.fromName : 'New Document'; }
     get isFile() { return this.stage === 'file'; }
+    get isTemplates() { return this.stage === 'templates'; }
+    get noTemplates() { return !this.templates.length; }
+    get isFromTemplate() { return !!this.tplId; }
+    get changeLabel() { return this.tplId ? 'Choose a different template' : 'Choose a different file'; }
+    get templateRows() {
+        return this.templates.map((t) => ({
+            ...t,
+            sub: [t.category, t.fileKind, t.readers ? t.readers + (t.readers === 1 ? ' job function must read it' : ' job functions must read it') : ''].filter((x) => x).join(' \u00b7 ')
+        }));
+    }
+    picking = false;
+    get readingText() { return this.picking ? 'Getting the template\u2026' : 'CQ.AI is reading the file\u2026'; }
     get isReading() { return this.stage === 'reading'; }
     get isDetails() { return this.stage === 'details'; }
     get accept() { return ['.pdf', '.docx']; }
@@ -77,6 +92,11 @@ export default class CqDocNew extends NavigationMixin(LightningElement) {
     }
     get hasNote() { return !!this.note; }
     get sugIntro() {
+        if (this.tplId) {
+            return 'This starts from the template \u201c' + this.tplName + '\u201d: its file is copied into the new draft with the spots filled in'
+                + (this.tplReaders ? ', and the job functions that must read it carry over (switched on once the document is released)' : '')
+                + '. Check these and change anything. Nothing is released or sent for approval from here.';
+        }
         if (this.info) {
             return 'This makes revision ' + this.info.revision + ' of ' + this.info.fromName + ' as a Draft, with a copy of its file. '
                 + 'Change what is different. Nothing is released or sent for approval from here.';
@@ -108,6 +128,28 @@ export default class CqDocNew extends NavigationMixin(LightningElement) {
         }).catch((e) => { this.error = msg(e); this.staged = null; this.stage = 'file'; });
     }
 
+    // ---- or start from a template (optional, beside the file)
+    handleStartTemplate() {
+        this.error = ''; this.busy = true;
+        getTemplates().then((l) => { this.templates = l || []; this.stage = 'templates'; })
+            .catch((e) => { this.error = msg(e); }).finally(() => { this.busy = false; });
+    }
+    handleTemplatesBack() { this.error = ''; this.stage = 'file'; }
+    handlePickTemplate(event) {
+        const id = event.currentTarget.dataset.id;
+        this.error = ''; this.picking = true; this.stage = 'reading';
+        pickTemplate({ templateId: id }).then((t) => {
+            this.tplId = t.id; this.tplName = t.title; this.tplReaders = t.readers || 0;
+            this.staged = { name: t.fileName, kind: t.fileKind, size: t.fileSize, versionId: null };
+            this.sug = { read: false };
+            this.title = (t.title || '').replace(/\s*template\s*$/i, '').trim() || (t.title || '');
+            this.category = t.category || ''; this.number = t.nextNo || ''; this.description = '';
+            this.matrix = t.matrixId && this.matrices.some((m) => m.value === t.matrixId) ? t.matrixId : '';
+            this.why = { title: 'From the template name. Change it to name this document.', category: t.category ? 'From the template' : '', number: 'Next free number', description: '' };
+            this.note = ''; this._numberTouched = false; this.stage = 'details';
+        }).catch((e) => { this.error = msg(e); this.stage = 'templates'; }).finally(() => { this.picking = false; });
+    }
+
     // ---- step 2: check the details
     handleField(event) {
         const f = event.target.dataset.f;
@@ -127,7 +169,8 @@ export default class CqDocNew extends NavigationMixin(LightningElement) {
 
     handleChangeFile() {
         const id = this.staged && this.staged.versionId;
-        this.staged = null; this.sug = null; this.error = ''; this.stage = 'file';
+        const fromTpl = !!this.tplId;
+        this.staged = null; this.sug = null; this.error = ''; this.tplId = ''; this.tplName = ''; this.tplReaders = 0; this.stage = fromTpl ? 'templates' : 'file';
         if (id) { discard({ versionId: id }).catch(() => {}); }
     }
 
@@ -145,11 +188,11 @@ export default class CqDocNew extends NavigationMixin(LightningElement) {
             : create({
             title: this.title, category: this.category || null, documentNumber: this.number, description: this.description || null,
             reviewIntervalDays: this.interval ? Number(this.interval) : null, approvalMatrixId: this.matrix || null,
-            versionId: this.staged.versionId
+            versionId: this.staged.versionId, templateId: this.tplId || null
         });
         call.then((m) => {
             this._created = true;
-            if (this.embedded) { this.dispatchEvent(new CustomEvent('created', { detail: { id: m.id, name: m.name } })); }
+            if (this.embedded) { this.dispatchEvent(new CustomEvent('created', { detail: { id: m.id, name: m.name, note: m.note, readers: m.readers } })); }
             else { this[NavigationMixin.Navigate]({ type: 'standard__recordPage', attributes: { recordId: m.id, objectApiName: OBJECT, actionName: 'view' } }); }
         }).catch((e) => { this.error = msg(e); }).finally(() => { this.busy = false; });
     }

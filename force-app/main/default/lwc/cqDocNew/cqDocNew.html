@@ -23,6 +23,11 @@
                             <span class="cq-hint">PDF or Word (.docx), up to 4 MB</span>
                         </div>
                         <div class="cad">
+                            <span class="cq-strong">No file yet?</span>
+                            <span class="cq-sub">Start from a template instead. The template's Word file is copied into your new draft with the spots filled in. A template is not required.</span>
+                            <div><button class="cq-btn-outline" disabled={busy} onclick={handleStartTemplate}>Start from a template</button></div>
+                        </div>
+                        <div class="cad">
                             <span class="cq-strong">Is this a CAD drawing?</span>
                             <span class="cq-sub">Add the PDF of the drawing here. People review and approve the PDF. The CAD file can be added with it as a source file.</span>
                         </div>
@@ -33,8 +38,25 @@
                     </div>
                 </template>
 
+                <template if:true={isTemplates}>
+                    <div class="start">
+                        <h2 class="cq-step-title nom">Start from a template</h2>
+                        <p class="cq-step-intro">Pick a Current template. Its file is copied into your new draft, and its title, category, approval matrix and must-read job functions come along for you to check.</p>
+                        <template if:true={noTemplates}><div class="cq-msg warn">There are no Current templates with a file yet. Build one from the Inbox, or add your own file.</div></template>
+                        <template for:each={templateRows} for:item="t">
+                            <button key={t.id} class="tpl" data-id={t.id} onclick={handlePickTemplate}>
+                                <span class="cq-strong">{t.title}</span>
+                                <span class="cq-sub">{t.sub}</span>
+                                <span class="cq-sub">{t.description}</span>
+                            </button>
+                        </template>
+                        <template if:true={error}><div class="cq-msg crit cq-mt16">{error}</div></template>
+                        <div class="bar"><button class="cq-btn-outline" onclick={handleTemplatesBack}>Back</button></div>
+                    </div>
+                </template>
+
                 <template if:true={isReading}>
-                    <div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Reading the file"></lightning-spinner></div><span class="cq-sub">CQ.AI is reading the file&hellip;</span></div>
+                    <div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Reading the file"></lightning-spinner></div><span class="cq-sub">{readingText}</span></div>
                 </template>
 
                 <template if:true={isDetails}>
@@ -44,7 +66,7 @@
                             <div class="cq-strong">{staged.name}</div>
                             <div class="cq-sub">{fileMeta}</div>
                         </div>
-                        <template if:true={notRevision}><button class="cq-btn-outline" onclick={handleChangeFile}>Choose a different file</button></template>
+                        <template if:true={notRevision}><button class="cq-btn-outline" onclick={handleChangeFile}>{changeLabel}</button></template>
                     </div>
                     <template if:true={hasNote}><div class="cq-msg warn cq-mt16">{note}</div></template>
                     <p class="cq-step-intro">{sugIntro}</p>

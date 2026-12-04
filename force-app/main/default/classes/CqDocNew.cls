@@ -19,7 +19,7 @@ public with sharing class CqDocNew {
         @AuraEnabled public List<Option> matrices = new List<Option>();
         @AuraEnabled public String author;
     }
-    public class Made { @AuraEnabled public Id id; @AuraEnabled public String name; @AuraEnabled public String documentNumber; @AuraEnabled public String revision; }
+    public class Made { @AuraEnabled public Id id; @AuraEnabled public String name; @AuraEnabled public String documentNumber; @AuraEnabled public String revision; @AuraEnabled public String note; @AuraEnabled public Integer readers = 0; }
     public class Staged { @AuraEnabled public Id versionId; @AuraEnabled public String name; @AuraEnabled public String kind; @AuraEnabled public Decimal size; }
     public class Suggestion {
         @AuraEnabled public Boolean read = false;          // the text of the file was read
@@ -206,12 +206,15 @@ public with sharing class CqDocNew {
     /** Makes the draft and puts the file on it in one step: if either fails, neither is kept. */
     @AuraEnabled
     public static Made create(String title, String category, String documentNumber, String description, Decimal reviewIntervalDays, Id approvalMatrixId,
-                              Id versionId) {
+                              Id versionId, Id templateId) {
         if (String.isBlank(title)) { throw new AuraHandledException('Give the document a title.'); }
-        ContentVersion cv = mine(versionId);
-        if (!DocPdfDocxReader.isSupported(cv.FileType)) { throw new AuraHandledException(DocPdfDocxReader.unsupportedMessage(cv.Title, cv.FileType)); }
+        ContentVersion cv = null;
+        if (templateId == null) {
+            cv = mine(versionId);
+            if (!DocPdfDocxReader.isSupported(cv.FileType)) { throw new AuraHandledException(DocPdfDocxReader.unsupportedMessage(cv.Title, cv.FileType)); }
+        }
         Savepoint sp = Database.setSavepoint();
-        try { return make(title, category, documentNumber, description, reviewIntervalDays, approvalMatrixId, cv); }
+        try { return make(title, category, documentNumber, description, reviewIntervalDays, approvalMatrixId, cv, templateId); }
         catch (Exception e) {
             Database.rollback(sp);
             if (e instanceof AuraHandledException) { throw e; }
@@ -220,7 +223,7 @@ public with sharing class CqDocNew {
     }
 
     static Made make(String title, String category, String documentNumber, String description, Decimal reviewIntervalDays, Id approvalMatrixId,
-                     ContentVersion cv) {
+                     ContentVersion cv, Id templateId) {
         String num = String.isBlank(documentNumber) ? nextNumber(category) : documentNumber.trim();
         if (num.length() > 80) { throw new AuraHandledException('The document number is too long.'); }
         if ([SELECT COUNT() FROM compliancequest__SQX_Controlled_Document__c WHERE compliancequest__Document_Number__c = :num] > 0) {
@@ -239,21 +242,28 @@ public with sharing class CqDocNew {
         if (reviewIntervalDays != null && reviewIntervalDays > 0) { d.compliancequest__Review_Interval__c = reviewIntervalDays; }
         try { insert as user d; }
         catch (DmlException e) { throw new AuraHandledException(e.getDmlMessage(0)); }
-        // The file the person added goes on the record, and into the Draft library like CQ's own files (link type I for a library, V for a record).
+        // The file goes on the record, and into the Draft library like CQ's own files (link type I for a library, V for a record).
+        // From a template (Lou, 3 Dec 2026) the file is a copy of the template's, with its spots filled in.
+        Id docId; String note;
+        if (templateId != null) {
+            CqDocFromTemplate.Copy c = CqDocFromTemplate.copyFile(templateId, num, title.trim());
+            docId = c.docId; note = c.note;
+        } else { docId = cv.ContentDocumentId; }
         List<ContentDocumentLink> links = new List<ContentDocumentLink>{
-            new ContentDocumentLink(ContentDocumentId = cv.ContentDocumentId, LinkedEntityId = d.Id, ShareType = 'V')};
-        if (draftLib != null) { links.add(new ContentDocumentLink(ContentDocumentId = cv.ContentDocumentId, LinkedEntityId = draftLib, ShareType = 'I')); }
+            new ContentDocumentLink(ContentDocumentId = docId, LinkedEntityId = d.Id, ShareType = 'V')};
+        if (draftLib != null) { links.add(new ContentDocumentLink(ContentDocumentId = docId, LinkedEntityId = draftLib, ShareType = 'I')); }
         try { insert as user links; }
         catch (DmlException e) { throw new AuraHandledException(e.getDmlMessage(0)); }
         try {
             update as user new compliancequest__SQX_Controlled_Document__c(
-                Id = d.Id, compliancequest__Content_Reference__c = cv.ContentDocumentId, compliancequest__Primary_Content_Check_In_Method__c = 'Manual');
+                Id = d.Id, compliancequest__Content_Reference__c = docId, compliancequest__Primary_Content_Check_In_Method__c = 'Manual');
         } catch (DmlException e) { throw new AuraHandledException(e.getDmlMessage(0)); }
+        Integer readers = templateId == null ? 0 : CqDocFromTemplate.copyReaders(templateId, d.Id);
         compliancequest__SQX_Controlled_Document__c r = [
             SELECT Id, Name, compliancequest__Document_Number__c, compliancequest__Revision__c
             FROM compliancequest__SQX_Controlled_Document__c WHERE Id = :d.Id];
         Made m = new Made();
-        m.id = r.Id; m.name = r.Name; m.documentNumber = r.compliancequest__Document_Number__c; m.revision = r.compliancequest__Revision__c;
+        m.id = r.Id; m.name = r.Name; m.documentNumber = r.compliancequest__Document_Number__c; m.revision = r.compliancequest__Revision__c; m.note = note; m.readers = readers;
         return m;
     }
 
