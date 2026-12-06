@@ -29,9 +29,9 @@
                                         </template>
                                     </div>
                                 </template>
-                                <button class={pinCls} aria-pressed={pinPressed} title={pinTitle} aria-label={pinTitle} onclick={handlePin} disabled={pinBusy}>
+                                <template if:true={canPin}><button class={pinCls} aria-pressed={pinPressed} title={pinTitle} aria-label={pinTitle} onclick={handlePin} disabled={pinBusy}>
                                     <lightning-icon icon-name={pinIcon} size="x-small" alternative-text=""></lightning-icon>
-                                </button>
+                                </button></template>
                             </div>
                             <span class="cq-sub">{subLine}</span>
                         </div>
@@ -44,6 +44,11 @@
             </header>
 
             <div class="body">
+                <div class="cq-chips procs" role="group" aria-label="Process">
+                    <template for:each={processes} for:item="p">
+                        <button key={p.key} class="cq-chip" aria-pressed={p.pressed} data-key={p.key} onclick={handleProcess}>{p.text}</button>
+                    </template>
+                </div>
                 <template if:true={loading}>
                     <div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div><span class="cq-sub">Loading the inbox&hellip;</span></div>
                 </template>
@@ -191,6 +196,62 @@
                         </template>
                         <template if:false={hasReported}><div class="cq-infobox">You have not reported any NCs yet.</div></template>
                     </template>
+
+                    <!-- My Records, Complaints: the complaints you own (Lou, 6 Dec 2026) -->
+                    <template if:true={showMineComplaint}>
+                        <template if:true={hasComplaintRows}>
+                            <div class="cq-tblwrap">
+                                <table class="cq-tbl compact">
+                                    <thead><tr><th scope="col" class="c-nc">Record</th><th scope="col">Title</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-type">Type</th><th scope="col" class="c-stage">Status</th><th scope="col" class="c-when">Waiting</th><th scope="col" class="c-step"><span class="cq-sr">Actions</span></th></tr></thead>
+                                    <tbody>
+                                        <template for:each={complaintRows} for:item="r">
+                                            <tr key={r.id}>
+                                                <td><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a></td>
+                                                <td class="ttl" title={r.title}>{r.title}</td>
+                                                <td>{r.part}</td>
+                                                <td>{r.type}</td>
+                                                <td><span class={r.statusCls}>{r.status}</span></td>
+                                                <td><span class={r.waitCls}>{r.waiting}</span></td>
+                                                <td><div class="acts"><button class="cq-btn-outline cq-btn-sm next" data-id={r.id} onclick={handleOpen}>{r.stepLabel}</button></div></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
+                        <template if:false={hasComplaintRows}><div class="cq-infobox">{complaintEmpty}</div></template>
+                    </template>
+
+                    <!-- My Records, Field Actions: the reviews waiting on you (Lou, 6 Dec 2026) -->
+                    <template if:true={showMineFa}>
+                        <template if:true={hasFaRows}>
+                            <div class="cq-tblwrap">
+                                <table class="cq-tbl compact">
+                                    <thead><tr><th scope="col" class="c-nc">Record</th><th scope="col">Title</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-type">Risk</th><th scope="col" class="c-stage">Step</th><th scope="col" class="c-when">Due</th><th scope="col" class="c-step"><span class="cq-sr">Actions</span></th></tr></thead>
+                                    <tbody>
+                                        <template for:each={faRows} for:item="r">
+                                            <tr key={r.id}>
+                                                <td><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a></td>
+                                                <td class="ttl" title={r.title}>{r.title}</td>
+                                                <td>{r.part}</td>
+                                                <td>{r.risk}</td>
+                                                <td>{r.step}</td>
+                                                <td><span class={r.dueCls}>{r.dueText}</span></td>
+                                                <td><div class="acts"><button class={r.btnCls} data-id={r.id} onclick={handleOpen}>Review</button></div></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
+                        <template if:false={hasFaRows}><div class="cq-infobox">No Field Action reviews are waiting on you.</div></template>
+                    </template>
+
+                    <!-- Documents (CqDocInbox): My Records, Waiting for Your Approval, Waiting for Your Review -->
+                    <template if:true={showDocList}><c-cq-doc-list view={docView} data={docs} onrefresh={handleDocRefresh}></c-cq-doc-list></template>
+
+                    <!-- a view this process has nothing for yet -->
+                    <template if:true={showNone}><div class="cq-infobox">{noneText}</div></template>
 
                     <!-- All Quality Records -->
                     <template if:true={isFind}><c-cq-record-finder></c-cq-record-finder></template>

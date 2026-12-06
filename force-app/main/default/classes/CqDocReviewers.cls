@@ -85,7 +85,11 @@ public with sharing class CqDocReviewers {
         callApi('submit', new Map<String, Object>{
             'parentId' => d.Id, 'parentName' => d.Name, 'contentId' => d.compliancequest__Content_Reference__c,
             'reviewerIds' => new List<Id>(seen), 'note' => String.isBlank(note) ? null : note.trim().left(32768), 'allowedDays' => allowedDays });
-        return getState(recordId);
+        State after = getState(recordId);
+        List<String> names = new List<String>();
+        for (Rv x : after.reviewers) { names.add(x.who); }
+        CqDocAudit.note(d.Id, d.Name, CqDocAudit.SENT_FOR_REVIEW, 'Sent to ' + String.join(names, ', ') + (String.isBlank(note) ? '' : ': ' + note.trim()));
+        return after;
     }
 
     @AuraEnabled
@@ -120,6 +124,7 @@ public with sharing class CqDocReviewers {
         State s = getState(recordId);
         if (s.myReviewerId == null || s.myStatus != 'Open') { throw new AuraHandledException('You have no open review on this document.'); }
         callApi('reviewer', new Map<String, Object>{ 'reviewerId' => String.valueOf(s.myReviewerId), 'note' => note });
+        CqDocAudit.note(recordId, doc(recordId).Name, CqDocAudit.REVIEWER_FINISHED, 'Finished their review' + (String.isBlank(note) ? '' : ': ' + note.trim()));
         return getState(recordId);
     }
 
@@ -130,6 +135,7 @@ public with sharing class CqDocReviewers {
         State s = getState(recordId);
         if (!s.canComplete) { throw new AuraHandledException('There is no review in progress to complete.'); }
         callApi('complete', new Map<String, Object>{ 'reviewId' => String.valueOf(s.reviewId), 'note' => String.isBlank(note) ? 'Review complete.' : note });
+        CqDocAudit.note(d.Id, d.Name, CqDocAudit.REVIEW_COMPLETED, String.isBlank(note) ? 'Review complete.' : note.trim());
         return getState(recordId);
     }
 

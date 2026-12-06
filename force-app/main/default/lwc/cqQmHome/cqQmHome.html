@@ -52,6 +52,9 @@
                         <div class="thead">
                             <lightning-icon icon-name="standard:document" size="small" alternative-text=""></lightning-icon>
                             <button id="t-doc" class="tname tlink" onclick={handleDocs}>Controlled Documents</button>
+                            <button class="addbtn" onclick={handleDocStart} title="Start a Document" aria-label="Start a Document">
+                                <lightning-icon icon-name="utility:add" size="xx-small" alternative-text=""></lightning-icon>
+                            </button>
                         </div>
                         <div class="big"><span class="bignum">{docWaiting}</span><span class="biglbl">waiting on you</span></div>
                         <template if:true={docLine}><span class="cq-sub cardsub">{docLine}</span></template>

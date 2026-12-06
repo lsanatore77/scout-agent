@@ -20,6 +20,11 @@ public without sharing class CqDocAudit {
     public static final String FROM_TEMPLATE = 'Started From Template';
     public static final String REPLACED = 'Replaced File';
     public static final String REVISED = 'Revised';
+    public static final String SENT_FOR_REVIEW = 'Sent For Review';
+    public static final String REVIEWER_FINISHED = 'Reviewer Finished';
+    public static final String REVIEW_COMPLETED = 'Review Completed';
+    public static final String SENT_FOR_APPROVAL = 'Sent For Approval';
+    public static final String RELEASED = 'Released';
 
     /** The keys of what CQ.AI suggests in New Document, in the order the screen shows them. */
     public static final List<String> KEYS = new List<String>{ 'Title', 'Category', 'Number', 'Description' };

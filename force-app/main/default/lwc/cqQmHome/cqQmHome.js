@@ -10,7 +10,6 @@ import docCounts from '@salesforce/apex/CqDocInbox.counts';
 import CqNcReportModal from 'c/cqNcReportModal';
 
 const INBOX = 'Triage_Inbox';
-const DOC_INBOX = 'Document_Inbox';
 const SUB_MAX = 42;   // the approval detail line: cut at a whole word, then the full text on hover
 const SOON = [
     { key: 'capa', name: 'CAPA', desc: 'Corrective and preventive actions and effectiveness checks.', icon: 'standard:record_update' },
@@ -97,14 +96,19 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
         const a = this.docs.approvals || 0; const d = this.docs.drafts || 0;
         return [a ? a + ' to approve' : '', d ? d + (d === 1 ? ' draft' : ' drafts') : ''].filter((x) => x).join(' · ');
     }
-    handleDocs() { this[NavigationMixin.Navigate]({ type: 'standard__navItemPage', attributes: { apiName: DOC_INBOX } }); }
-    handleFieldAction() { this[NavigationMixin.Navigate]({ type: 'standard__objectPage', attributes: { objectApiName: 'Field_Action_Review__c', actionName: 'list' }, state: { filterName: '__Recent' } }); }
-    handleComplaints() { this.go((this.home && this.home.complaintsView) || 'mine'); }
-    handleLine(event) { this.go(event.currentTarget.dataset.view); }
+    /** + on the Controlled Documents card: the first step (new, revise or template), not the inbox. */
+    handleDocStart() { this[NavigationMixin.Navigate]({ type: 'standard__navItemPage', attributes: { apiName: 'Document_Start' } }); }
+    /** Open Inbox on the Controlled Documents card (Lou, 6 Dec 2026: one Inbox): the Documents process, on approvals when there are any. */
+    handleDocs() { this.go((this.docs.approvals || 0) > 0 ? 'approval' : 'mine', 'doc'); }
+    /** Open Reviews on the Field Action card (Lou, 6 Dec 2026): the Inbox on the Field Actions process, not the standard list. */
+    handleFieldAction() { this.go('mine', 'fa'); }
+    /** Open Inbox on the Complaints card (Lou, 6 Dec 2026): My Records, with the Complaints process chosen. */
+    handleComplaints() { this.go('mine', 'complaint'); }
+    handleLine(event) { this.go(event.currentTarget.dataset.view, 'nc'); }
     /** Open Inbox: the first view with something in it (CqQmHome.defaultView). */
-    handleNc() { this.go((this.home && this.home.defaultView) || 'mine'); }
-    go(view) {
-        this[NavigationMixin.Navigate]({ type: 'standard__navItemPage', attributes: { apiName: INBOX }, state: { c__view: view } });
+    handleNc() { this.go((this.home && this.home.defaultView) || 'mine', 'nc'); }
+    go(view, process) {
+        this[NavigationMixin.Navigate]({ type: 'standard__navItemPage', attributes: { apiName: INBOX }, state: process ? { c__view: view, c__process: process } : { c__view: view } });
     }
 
     // ------------------------------------------------------------ Needs You

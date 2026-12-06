@@ -1,0 +1,28 @@
+<template>
+    <template if:true={reviewing}>
+        <c-cq-doc-review record-id={reviewId} embedded onclose={handleCloseReview}></c-cq-doc-review>
+    </template>
+    <template if:true={listing}>
+        <template if:true={hasRows}>
+            <div class="cq-tblwrap">
+                <table class="cq-tbl compact">
+                    <thead><tr><th scope="col" class="c-thumb"><span class="cq-sr">Page 1</span></th><th scope="col" class="c-doc">Document</th><th scope="col">Title</th><th scope="col" class="c-cat">Category</th><th scope="col" class="c-status">Status</th><th scope="col" class="c-when">{whenHead}</th><th scope="col" class="c-flags">Flags</th></tr></thead>
+                    <tbody>
+                        <template for:each={rows} for:item="r">
+                            <tr key={r.id}>
+                                <td><div class="thumb"><template if:true={r.thumb}><img src={r.thumb} alt="" onerror={handleThumbError}></template></div></td>
+                                <td><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a></td>
+                                <td class="ttl" title={r.title}>{r.title}</td>
+                                <td>{r.category}</td>
+                                <td>{r.statusLine}</td>
+                                <td>{r.age}</td>
+                                <td><div class="flags"><template for:each={r.flagList} for:item="f"><span key={f.key} class="cq-pill soft warn">{f.text}</span></template></div></td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+        </template>
+        <template if:false={hasRows}><div class="cq-infobox">{emptyText}</div></template>
+    </template>
+</template>

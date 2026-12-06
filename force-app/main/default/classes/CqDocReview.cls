@@ -164,6 +164,9 @@ public with sharing class CqDocReview {
         } catch (Exception e) { throw new AuraHandledException(e.getMessage()); }
         View after = getView(recordId);
         if (!after.inApproval) { throw new AuraHandledException('CQ Approvals did not accept the submission.'); }
+        List<String> people = new List<String>();
+        for (Step s : after.steps) { people.add(s.person); }
+        CqDocAudit.note(d.Id, d.Name, CqDocAudit.SENT_FOR_APPROVAL, 'Sent to ' + String.join(people, ', ') + ' (matrix ' + v.matrix + ')');
         return after;
     }
 

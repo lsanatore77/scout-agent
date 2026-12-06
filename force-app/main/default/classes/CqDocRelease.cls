@@ -43,23 +43,28 @@ public with sharing class CqDocRelease implements Schedulable {
         compliancequest__SQX_Controlled_Document__c u = new compliancequest__SQX_Controlled_Document__c(Id = recordId, compliancequest__Effective_Date__c = target);
         u.compliancequest__Document_Status__c = target <= Date.today() ? 'Current' : 'Pre-Release';
         try { update u; } catch (DmlException e) { throw new AuraHandledException(e.getDmlMessage(0)); }
+        CqDocAudit.note(recordId, d.Name, CqDocAudit.RELEASED, target <= Date.today()
+            ? 'Released: now Current, effective ' + target.format()
+            : 'Release scheduled: becomes Current on ' + target.format());
         return getState(recordId);
     }
 
     /** Pre-Release documents whose effective date has come become Current. */
     public static Integer releaseDue() {
         List<compliancequest__SQX_Controlled_Document__c> due = [
-            SELECT Id FROM compliancequest__SQX_Controlled_Document__c
-            WHERE compliancequest__Document_Status__c = 'Pre-Release' AND compliancequest__Effective_Date__c <= TODAY LIMIT 200];
+            SELECT Id, Name FROM compliancequest__SQX_Controlled_Document__c
+            WHERE compliancequest__Document_Status__c = 'Pre-Release' AND compliancequest__Effective_Date__c <= TODAY LIMIT 100];
         for (compliancequest__SQX_Controlled_Document__c d : due) { d.compliancequest__Document_Status__c = 'Current'; }
         if (!due.isEmpty()) { update due; }
+        // 100 a run keeps the notes inside the limit on DML statements; any more are released by the next daily run
+        for (compliancequest__SQX_Controlled_Document__c d : due) { CqDocAudit.note(d.Id, d.Name, CqDocAudit.RELEASED, 'Released automatically: its effective date came, so it is now Current'); }
         return due.size();
     }
 
     public void execute(SchedulableContext c) { releaseDue(); }
 
     static compliancequest__SQX_Controlled_Document__c doc(Id recordId) {
-        return [SELECT Id, OwnerId, Owner.Name, compliancequest__Document_Status__c, compliancequest__Effective_Date__c
+        return [SELECT Id, Name, OwnerId, Owner.Name, compliancequest__Document_Status__c, compliancequest__Effective_Date__c
                 FROM compliancequest__SQX_Controlled_Document__c WHERE Id = :recordId];
     }
 }
