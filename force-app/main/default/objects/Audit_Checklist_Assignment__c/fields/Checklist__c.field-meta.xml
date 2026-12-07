@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Checklist__c</fullName><label>Checklist</label><description>The audit criteria document whose questions this audit gets.</description><inlineHelpText>A released audit criteria document.</inlineHelpText><deleteConstraint>Restrict</deleteConstraint><referenceTo>compliancequest__SQX_Controlled_Document__c</referenceTo><relationshipLabel>Audit Checklist Assignments</relationshipLabel><relationshipName>Audit_Checklist_Assignments</relationshipName><required>true</required><type>Lookup</type>
+</CustomField>

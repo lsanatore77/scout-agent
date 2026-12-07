@@ -58,6 +58,9 @@ public with sharing class CqTriageInbox {
         @AuraEnabled public Boolean admin = false;
         @AuraEnabled public List<String> queues = new List<String>();
         @AuraEnabled public List<Row> waiting = new List<Row>();
+        @AuraEnabled public Boolean inComplaintQueue = false;   // in a complaint queue (or an admin)
+        @AuraEnabled public List<String> complaintQueues = new List<String>();
+        @AuraEnabled public List<Row> waitingComplaints = new List<Row>();
         @AuraEnabled public List<Row> mine = new List<Row>();
         @AuraEnabled public String pinned;                // the view this user pinned (board 10); blank when none
     }
@@ -83,6 +86,11 @@ public with sharing class CqTriageInbox {
         x.queues.sort();
         x.triager = x.inQueue && x.canOwn;
         if (x.inQueue) { x.waiting = waitingRows(qs); }
+        Map<Id, String> cq = myComplaintQueues();
+        x.inComplaintQueue = !cq.isEmpty();
+        x.complaintQueues = cq.values();
+        x.complaintQueues.sort();
+        if (x.inComplaintQueue) { x.waitingComplaints = waitingComplaints(cq); }
         x.mine = mineRows();
         x.pinned = pinnedView();
         return x;
@@ -149,38 +157,162 @@ public with sharing class CqTriageInbox {
         return out;
     }
 
-    /** The open complaints the running user owns, oldest first: one group, Complaints, after the NCs (Lou, 3 Dec). */
+    public static final String COMPLAINT = 'compliancequest__SQX_Complaint__c';
+    /** CQ's complaint stages in the order a complaint moves through them (Lou, 7 Dec 2026: My Records shows them like the NC's). */
+    public static final List<String> COMPLAINT_STAGES = new List<String>{ 'Draft', 'Triage', 'In Progress', 'Verification', 'Closure Review', 'Closure Rejected' };
+
+    /**
+     * The open complaints the running user owns, by CQ stage (Lou, 7 Dec 2026), then the most pressing first. Draft stays in:
+     * our popup sends a complaint straight to Triage, so one left in Draft is one whose move failed. The status is where it
+     * stands (in triage how long, or the nearest open step's due date); the button names the next step.
+     */
     public static List<Row> complaintRows() {
         List<Row> out = new List<Row>();
+        Map<Id, compliancequest__SQX_Complaint__c> cs = new Map<Id, compliancequest__SQX_Complaint__c>([
+                SELECT Id, Name, compliancequest__Complaint_Title__c, compliancequest__Resolution__c, compliancequest__Complaint_Record_Type__c,
+                       compliancequest__Record_Stage__c, compliancequest__SQX_Part__r.Name, compliancequest__SQX_Part__r.compliancequest__Part_Number__c, CreatedDate
+                FROM compliancequest__SQX_Complaint__c
+                WHERE OwnerId = :UserInfo.getUserId() AND compliancequest__Status__c NOT IN :MINE_DONE AND compliancequest__Record_Stage__c != 'Closed'
+                ORDER BY CreatedDate ASC LIMIT 200]);
+        // the open steps of the complaints in progress: the nearest due one is the status and the button
+        Map<Id, List<compliancequest__SQX_Complaint_Task__c>> steps = new Map<Id, List<compliancequest__SQX_Complaint_Task__c>>();
+        if (!cs.isEmpty()) {
+            for (compliancequest__SQX_Complaint_Task__c s : [SELECT Id, compliancequest__SQX_Complaint__c, compliancequest__Task_Type__c, compliancequest__Due_Date__c
+                    FROM compliancequest__SQX_Complaint_Task__c
+                    WHERE compliancequest__SQX_Complaint__c IN :cs.keySet() AND compliancequest__Status__c = 'Open'
+                    ORDER BY compliancequest__Step__c, Name]) {
+                if (!steps.containsKey(s.compliancequest__SQX_Complaint__c)) { steps.put(s.compliancequest__SQX_Complaint__c, new List<compliancequest__SQX_Complaint_Task__c>()); }
+                steps.get(s.compliancequest__SQX_Complaint__c).add(s);
+            }
+        }
+        for (compliancequest__SQX_Complaint__c c : cs.values()) {
+            Row r = complaintBase(c);
+            String st = c.compliancequest__Record_Stage__c;
+            if (st == 'Draft') {
+                r.status = 'Not sent to triage'; r.statusWarn = true; r.primary = 'Open';
+            } else if (st == 'Triage') {
+                r.status = r.waitDays <= 0 ? 'In triage since today' : 'In triage ' + r.waiting;
+                r.statusWarn = r.old; r.primary = 'Continue Triage';
+            } else if (st == 'In Progress') {
+                List<Object[]> dues = new List<Object[]>();
+                String first;
+                for (compliancequest__SQX_Complaint_Task__c s : steps.containsKey(c.Id) ? steps.get(c.Id) : new List<compliancequest__SQX_Complaint_Task__c>()) {
+                    String kind = stepKind(s.compliancequest__Task_Type__c);
+                    if (first == null) { first = kind; }
+                    dues.add(new Object[]{ kind, s.compliancequest__Due_Date__c, null });
+                }
+                dueLine(r, dues, first == null ? 'No step open' : first + ' open, no due date');
+                // the button: the open step due first, else the first open step
+                String next = first;
+                Date best;
+                for (Object[] d : dues) { Date dd = (Date) d[1]; if (dd != null && (best == null || dd < best)) { best = dd; next = (String) d[0]; } }
+                r.primary = next == null ? 'Open' : 'Continue ' + next;
+            } else if (st == 'Verification') {
+                r.status = 'Waiting for verification'; r.primary = 'Continue Verification';
+            } else if (st == 'Closure Review') {
+                r.status = 'Waiting for closure review'; r.primary = 'Continue Closure Review';
+            } else if (st == 'Closure Rejected') {
+                r.status = 'Closure rejected'; r.statusWarn = true; r.primary = 'Open';
+            } else {
+                r.status = st; r.primary = 'Open';
+            }
+            out.add(r);
+        }
+        List<RowSort> sorted = new List<RowSort>();
+        for (Row r : out) { sorted.add(new RowSort(r)); }
+        sorted.sort();
+        out.clear();
+        for (RowSort x : sorted) { out.add(x.r); }
+        return out;
+    }
+    /** Product_History_Review → Product History Review. */
+    @TestVisible
+    static String stepKind(String t) { return String.isBlank(t) ? 'Step' : t.replace('_', ' '); }
+
+    private static Row complaintBase(compliancequest__SQX_Complaint__c c) {
+        Row r = new Row();
+        r.id = c.Id; r.name = c.Name; r.title = c.compliancequest__Complaint_Title__c; r.type = c.compliancequest__Complaint_Record_Type__c;
+        r.stage = c.compliancequest__Record_Stage__c; r.stageLabel = r.stage; r.complaint = true;
+        String pn = c.compliancequest__SQX_Part__r?.compliancequest__Part_Number__c;
+        r.part = String.isNotBlank(pn) ? pn : c.compliancequest__SQX_Part__r?.Name;
+        r.waitDays = c.CreatedDate == null ? 0 : c.CreatedDate.date().daysBetween(today());
+        r.waiting = r.waitDays <= 0 ? 'Today' : r.waitDays == 1 ? '1 day' : r.waitDays + ' days';
+        r.old = r.waitDays >= OLD_DAYS;
+        return r;
+    }
+
+    /** The complaints in Triage owned by these complaint queues, oldest first (Lou, 7 Dec 2026: coordinators see them here). */
+    public static List<Row> waitingComplaints(Map<Id, String> queues) {
+        List<Row> out = new List<Row>();
+        if (queues == null || queues.isEmpty()) { return out; }
+        Set<Id> qids = queues.keySet();
         for (compliancequest__SQX_Complaint__c c : [
                 SELECT Id, Name, compliancequest__Complaint_Title__c, compliancequest__Resolution__c, compliancequest__Complaint_Record_Type__c,
-                       compliancequest__SQX_Part__r.Name, compliancequest__SQX_Part__r.compliancequest__Part_Number__c, CreatedDate
+                       compliancequest__Record_Stage__c, compliancequest__SQX_Part__r.Name, compliancequest__SQX_Part__r.compliancequest__Part_Number__c, CreatedDate, OwnerId
                 FROM compliancequest__SQX_Complaint__c
-                WHERE OwnerId = :UserInfo.getUserId() AND compliancequest__Status__c NOT IN :MINE_DONE
+                WHERE compliancequest__Record_Stage__c = 'Triage' AND OwnerId IN :qids AND compliancequest__Status__c NOT IN :MINE_DONE
                 ORDER BY CreatedDate ASC LIMIT 200]) {
-            Row r = new Row();
-            r.id = c.Id; r.name = c.Name; r.title = c.compliancequest__Complaint_Title__c; r.type = c.compliancequest__Complaint_Record_Type__c;
-            r.stage = 'Complaint'; r.stageLabel = 'Complaints'; r.complaint = true;
-            String pn = c.compliancequest__SQX_Part__r?.compliancequest__Part_Number__c;
-            r.part = String.isNotBlank(pn) ? pn : c.compliancequest__SQX_Part__r?.Name;
-            r.waitDays = c.CreatedDate == null ? 0 : c.CreatedDate.date().daysBetween(today());
-            r.waiting = r.waitDays <= 0 ? 'Today' : r.waitDays == 1 ? '1 day' : r.waitDays + ' days';
-            r.old = r.waitDays >= OLD_DAYS;
-            Boolean decided = String.isNotBlank(c.compliancequest__Resolution__c);
-            r.status = decided ? 'Decided: ' + c.compliancequest__Resolution__c : 'Needs a decision';
-            r.statusWarn = !decided && r.old;
-            r.primary = 'Continue Review';
+            Row r = complaintBase(c);
+            r.queue = queues.get(c.OwnerId);
+            r.primary = 'Take Ownership';
             out.add(r);
         }
         return out;
     }
 
+    /** The complaint queues the person is in (every one, for an administrator). */
+    public static Map<Id, String> myComplaintQueues() {
+        Map<Id, String> all = new Map<Id, String>();
+        for (QueueSobject q : [SELECT QueueId, Queue.Name FROM QueueSobject WHERE SobjectType = :COMPLAINT]) { all.put(q.QueueId, q.Queue.Name); }
+        if (complaintQueuesOverride != null) {
+            Map<Id, String> m = new Map<Id, String>();
+            for (Id q : complaintQueuesOverride) { m.put(q, all.containsKey(q) ? all.get(q) : 'Queue'); }
+            return m;
+        }
+        if (isAdmin() || all.isEmpty()) { return all; }
+        Map<Id, String> mine = new Map<Id, String>();
+        for (GroupMember g : [SELECT GroupId FROM GroupMember WHERE GroupId IN :all.keySet() AND UserOrGroupId = :UserInfo.getUserId()]) {
+            mine.put(g.GroupId, all.get(g.GroupId));
+        }
+        return mine;
+    }
+    /** Tests set this to stand in for complaint queue membership. */
+    @TestVisible static Set<Id> complaintQueuesOverride;
+
+    /** Takes one complaint from a complaint queue the person is in. Stays on the inbox: the answer says what happened. */
+    @AuraEnabled
+    public static Taken takeComplaint(Id complaintId) {
+        Taken t = new Taken();
+        if (complaintId == null) { throw new AuraHandledException('Choose a complaint to take.'); }
+        Id me = UserInfo.getUserId();
+        compliancequest__SQX_Complaint__c c = new Sys().lockComplaint(complaintId);
+        t.id = c.Id; t.name = c.Name;
+        if (c.OwnerId == me) { t.ok = true; t.message = c.Name + ' is already yours.'; return t; }
+        if (String.valueOf(c.OwnerId).startsWith('005')) { t.message = 'Already taken by ' + c.Owner.Name + '.'; return t; }
+        if (!myComplaintQueues().containsKey(c.OwnerId)) { throw new AuraHandledException(c.Name + ' is not in one of your complaint queues.'); }
+        if (c.compliancequest__Record_Stage__c != 'Triage') { throw new AuraHandledException(c.Name + ' is no longer waiting for triage.'); }
+        try {
+            new Sys().setComplaintOwner(complaintId, me);
+        } catch (DmlException e) {
+            throw new AuraHandledException('CQ did not let you take ' + c.Name + ': ' + e.getDmlMessage(0));
+        }
+        t.ok = true;
+        t.message = c.Name + ' is yours.';
+        return t;
+    }
+
+    /** Where a row's stage falls: CQ's complaint stages for a complaint, the NC's otherwise. */
+    @TestVisible
+    static Integer order(Row r) {
+        Integer i = r.complaint ? COMPLAINT_STAGES.indexOf(r.stage) : stageOrder(r.stage);
+        return i < 0 ? 9 : i;
+    }
     private class RowSort implements Comparable {
         Row r;
         RowSort(Row r) { this.r = r; }
         public Integer compareTo(Object o) {
             Row b = ((RowSort) o).r;
-            Integer sa = stageOrder(r.stage), sb = stageOrder(b.stage);
+            Integer sa = order(r), sb = order(b);
             if (sa != sb) { return sa - sb; }
             Integer da = r.dueDays == null ? 100000 : r.dueDays, db = b.dueDays == null ? 100000 : b.dueDays;
             if (da != db) { return da - db; }
@@ -581,6 +713,13 @@ public with sharing class CqTriageInbox {
         compliancequest__SQX_Nonconformance__c lockNc(Id ncId) {
             return [SELECT Id, Name, OwnerId, Owner.Name, compliancequest__Record_Stage__c
                     FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ncId FOR UPDATE];
+        }
+        compliancequest__SQX_Complaint__c lockComplaint(Id id) {
+            return [SELECT Id, Name, OwnerId, Owner.Name, compliancequest__Record_Stage__c
+                    FROM compliancequest__SQX_Complaint__c WHERE Id = :id FOR UPDATE];
+        }
+        void setComplaintOwner(Id id, Id userId) {
+            update new compliancequest__SQX_Complaint__c(Id = id, OwnerId = userId);
         }
         void setOwner(Id ncId, Id userId) {
             update new compliancequest__SQX_Nonconformance__c(Id = ncId, OwnerId = userId);

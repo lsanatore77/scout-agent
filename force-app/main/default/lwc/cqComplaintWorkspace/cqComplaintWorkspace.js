@@ -117,6 +117,10 @@ export default class CqComplaintWorkspace extends LightningElement {
     href(id) { return '/lightning/r/' + id + '/view'; }
 
     get ready() { return !!this.v; }
+    /** Triage (Lou, 7 Dec 2026): c-cq-complaint-triage shows while CQ has the complaint in Triage; finishing it reloads into Product History. */
+    get isTriage() { return !!this.v && this.v.stage === 'Triage'; }
+    get showWorkspace() { return !!this.v && this.v.stage !== 'Triage'; }
+    async handleTriageDone() { await this.load(); this.go(1); }
     get readOnly() { return !this.v.canWork; }
     get headerFields() {
         return [

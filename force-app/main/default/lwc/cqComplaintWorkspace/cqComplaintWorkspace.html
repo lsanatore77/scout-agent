@@ -1,6 +1,8 @@
 <template>
     <template if:true={loadError}><div class="cq-msg crit">{loadError}</div></template>
-    <template if:true={ready}>
+    <!-- Triage (Lou, 7 Dec 2026): while CQ has the complaint in Triage, the three triage steps show instead -->
+    <template if:true={isTriage}><c-cq-complaint-triage record-id={recordId} onfinished={handleTriageDone}></c-cq-complaint-triage></template>
+    <template if:true={showWorkspace}>
         <c-cq-ws-shell record-id={v.complaintId} icon="standard:case" object-label="Complaint" record-name={v.name} audit-trail
             fields={headerFields} agent-name="CQAI_Quality" placeholder="Ask about this complaint…" ask-step={askStep} ask-suggestions={askSuggestions}
             steps={railSteps} progress={progress} error={error}

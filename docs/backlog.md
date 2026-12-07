@@ -395,3 +395,26 @@ Implement now has: the header and page card full width like every workspace; the
 - **Next Steps on a repeat problem (board 25, Lou picked Option A, 29 Nov; waiting for "build it"):** Field Action Review,
   Disposition and Investigation three across; CAPA as a full-width amber strip at the bottom of the Decisions card
   (suggestion left, choices right, what each does with links to the earlier NC and CAPA under them); count 3 of 3.
+
+## Complaint roles (Lou, 7 Dec 2026)
+
+Decided: each role is a group (a queue) that people pick work from. Start with these roles and change them as needed.
+
+| Role | Does |
+|---|---|
+| Reporter (anyone: customer service, sales, field) | Creates the complaint with the Report a Complaint popup (+ on the Complaints card) |
+| Complaint Coordinator | Triage (Review, Decide, Assign and Finish); owns the complaint to closure |
+| Quality Engineer | Product History Review |
+| Investigator | Investigation |
+| Regulatory Affairs | Decision trees (FDA, EU vigilance, any other) and regulatory reports |
+| Field Action Reviewer / committee | Field Action Review, when sent |
+| Customer Service | Respond to the customer |
+| Closure Reviewer | Closure review, when required (CQ: never the owner) |
+
+Related decisions, same day:
+- The popup is our Draft. Create should submit the complaint straight to Triage (CQ activity code `submit`); finishing triage is CQ's `takeownershipandinitiate` (In Progress). Not built yet.
+- A complaint made from Quality Home is a Complaint (Resolution set at Create); triage picks the type.
+- Triage is 3 steps (mockup "Create a Complaint Mockup", boards Triage 1-3). Step 3 lists one row per CQ Complaint Step on the complaint (dynamic), each assigned to a person or queue (Complaint Step: Assignee / Assignee/Queue).
+- One generic Decision Tree workspace for any CQ decision tree (CQ: Task Question -> Answer Option -> Next Question; per complaint Decision Tree + DT Answer; Reportable result).
+- Org today has one complaint queue: CQ Complaints Default Queue (Complaint, PHR, Investigation, Complaint Regulatory, Task). The role queues do not exist yet.
+- Triage built (7 Dec 2026): CqComplaintTriage + c-cq-complaint-triage, shown by the complaint workspace while Stage = Triage. Popup Create now submits (CQ `submit`); finish runs `takeownershipandinitiate`. Tried on COM-0000000037 by REST (CQ cleared the Description on insert: the popup now puts it back). Test complaint for Lou: COM-0000000038. Not yet: the Inbox does not list Triage complaints owned by a queue; the popup's done screen still says "in your Inbox".

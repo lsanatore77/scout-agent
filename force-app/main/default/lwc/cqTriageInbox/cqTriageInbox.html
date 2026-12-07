@@ -37,18 +37,21 @@
                         </div>
                     </div>
                     <div class="cq-hl-actions">
-                        <template if:true={isMine}><button class="cq-link bulk" onclick={handleReassignTicked} disabled={cantReassignTicked}>{reassignLinkLabel}</button></template>
+                        <template if:true={showReassignLink}><button class="cq-link bulk" onclick={handleReassignTicked} disabled={cantReassignTicked}>{reassignLinkLabel}</button></template>
                         <button class="cq-btn-outline" onclick={refresh}>Refresh</button>
                     </div>
                 </div>
             </header>
 
             <div class="body">
-                <div class="cq-chips procs" role="group" aria-label="Process">
-                    <template for:each={processes} for:item="p">
-                        <button key={p.key} class="cq-chip" aria-pressed={p.pressed} data-key={p.key} onclick={handleProcess}>{p.text}</button>
-                    </template>
-                </div>
+                <!-- the Process row; All Quality Records has its own record-type row instead (Lou, 7 Dec 2026) -->
+                <template if:false={isFind}>
+                    <div class="cq-chips procs" role="group" aria-label="Process">
+                        <template for:each={processes} for:item="p">
+                            <button key={p.key} class="cq-chip" aria-pressed={p.pressed} data-key={p.key} onclick={handleProcess}>{p.text}</button>
+                        </template>
+                    </div>
+                </template>
                 <template if:true={loading}>
                     <div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div><span class="cq-sub">Loading the inbox&hellip;</span></div>
                 </template>
@@ -65,7 +68,7 @@
                 <template if:false={loading}>
                     <!-- Waiting for Triage -->
                     <template if:true={isWaiting}>
-                        <template if:true={showNoQueue}><div class="cq-infobox">You are not in a triage queue. NCs are triaged by the members of a triage queue.</div></template>
+                        <template if:true={showNoQueue}><div class="cq-infobox">{noQueueText}</div></template>
                         <template if:true={showCantOwn}><div class="cq-infobox">You can see your queue, but taking an NC needs CQ's <strong>Can Own NC</strong> permission. Ask your administrator.</div></template>
                         <template if:true={hasWaiting}>
                             <div class="cq-tblwrap">
@@ -80,7 +83,7 @@
                                                 <td>{r.type}</td>
                                                 <td><span class={r.waitCls}>{r.waiting}</span></td>
                                                 <td><div class="flags"><template for:each={r.flagList} for:item="f"><span key={f.key} class="cq-pill soft warn">{f.text}</span></template></div></td>
-                                                <td><div class="acts"><button class="cq-btn-primary cq-btn-sm" data-id={r.id} onclick={handleTake} disabled={r.cantTake}>{r.takeLabel}</button></div></td>
+                                                <td><div class="acts"><button class="cq-btn-primary cq-btn-sm" data-id={r.id} data-kind={r.kind} onclick={handleTake} disabled={r.cantTake}>{r.takeLabel}</button></div></td>
                                             </tr>
                                         </template>
                                     </tbody>
@@ -195,31 +198,6 @@
                             </div>
                         </template>
                         <template if:false={hasReported}><div class="cq-infobox">You have not reported any NCs yet.</div></template>
-                    </template>
-
-                    <!-- My Records, Complaints: the complaints you own (Lou, 6 Dec 2026) -->
-                    <template if:true={showMineComplaint}>
-                        <template if:true={hasComplaintRows}>
-                            <div class="cq-tblwrap">
-                                <table class="cq-tbl compact">
-                                    <thead><tr><th scope="col" class="c-nc">Record</th><th scope="col">Title</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-type">Type</th><th scope="col" class="c-stage">Status</th><th scope="col" class="c-when">Waiting</th><th scope="col" class="c-step"><span class="cq-sr">Actions</span></th></tr></thead>
-                                    <tbody>
-                                        <template for:each={complaintRows} for:item="r">
-                                            <tr key={r.id}>
-                                                <td><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a></td>
-                                                <td class="ttl" title={r.title}>{r.title}</td>
-                                                <td>{r.part}</td>
-                                                <td>{r.type}</td>
-                                                <td><span class={r.statusCls}>{r.status}</span></td>
-                                                <td><span class={r.waitCls}>{r.waiting}</span></td>
-                                                <td><div class="acts"><button class="cq-btn-outline cq-btn-sm next" data-id={r.id} onclick={handleOpen}>{r.stepLabel}</button></div></td>
-                                            </tr>
-                                        </template>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </template>
-                        <template if:false={hasComplaintRows}><div class="cq-infobox">{complaintEmpty}</div></template>
                     </template>
 
                     <!-- My Records, Field Actions: the reviews waiting on you (Lou, 6 Dec 2026) -->

@@ -8,12 +8,15 @@ import myApprovals from '@salesforce/apex/CqApprovals.mine';
 import act from '@salesforce/apex/CqApprovals.act';
 import docCounts from '@salesforce/apex/CqDocInbox.counts';
 import CqNcReportModal from 'c/cqNcReportModal';
+import CqComplaintReportModal from 'c/cqComplaintReportModal';
+import CqAuditCreateModal from 'c/cqAuditCreateModal';
+import auditsWaiting from '@salesforce/apex/CqAuditHome.waitingOnMe';
+import loadPrograms from '@salesforce/apex/CqAuditProgramHome.load';
 
 const INBOX = 'Triage_Inbox';
 const SUB_MAX = 42;   // the approval detail line: cut at a whole word, then the full text on hover
 const SOON = [
     { key: 'capa', name: 'CAPA', desc: 'Corrective and preventive actions and effectiveness checks.', icon: 'standard:record_update' },
-    { key: 'audits', name: 'Audits', desc: 'Internal and supplier audits and their findings.', icon: 'standard:survey' },
     { key: 'training', name: 'Training', desc: 'Training assigned to you and your team.', icon: 'standard:education' },
     { key: 'personnel', name: 'Personnel', desc: 'People, roles and qualifications.', icon: 'standard:user' }
 ];
@@ -30,6 +33,8 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
     home;
     approvals = [];
     docs = { approvals: 0, drafts: 0 };
+    programs = { active: 0, programs: [] };   // the Audit Programs card (Lou, 7 Dec 2026)
+    audits = 0;     // the Audits card (Lou, 7 Dec 2026): open audits where the person leads or holds a checklist
     loading = true;
     error;
     apError;
@@ -44,11 +49,15 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
 
     async refresh() {
         this.error = undefined; this.apError = undefined;
-        const [h, a, dc] = await Promise.all([
+        const [h, a, dc, au, pg] = await Promise.all([
             loadHome().catch((e) => { this.error = this.errText(e); return null; }),
             myApprovals().catch((e) => { this.apError = this.errText(e); return []; }),
-            docCounts().catch(() => null)
+            docCounts().catch(() => null),
+            auditsWaiting().catch(() => 0),
+            loadPrograms().catch(() => null)
         ]);
+        this.audits = au || 0;
+        if (pg) { this.programs = pg; }
         this.home = h;
         if (dc) { this.docs = dc; }
         this.approvals = a || [];
@@ -69,6 +78,16 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
     async handleNew() {
         let result;
         try { result = await CqNcReportModal.open({ size: 'small', description: 'Report a Nonconformance' }); } catch (e) { result = null; }
+        if (result && result.recordId) {
+            this[NavigationMixin.Navigate]({ type: 'standard__recordPage', attributes: { recordId: result.recordId, actionName: 'view' } });
+            return;
+        }
+        loadHome().then((h) => { this.home = h; }).catch(() => {});
+    }
+    /** + on the Complaints card (Lou, 7 Dec 2026): the Report a Complaint popup. Opening a complaint from it goes there; else the counts refresh. */
+    async handleComplaintNew() {
+        let result;
+        try { result = await CqComplaintReportModal.open({ size: 'small', description: 'Report a Complaint' }); } catch (e) { result = null; }
         if (result && result.recordId) {
             this[NavigationMixin.Navigate]({ type: 'standard__recordPage', attributes: { recordId: result.recordId, actionName: 'view' } });
             return;
@@ -110,6 +129,31 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
     go(view, process) {
         this[NavigationMixin.Navigate]({ type: 'standard__navItemPage', attributes: { apiName: INBOX }, state: process ? { c__view: view, c__process: process } : { c__view: view } });
     }
+
+    // ------------------------------------------------------------ the Audits card
+    /** + on the Audits card (Lou, 7 Dec 2026): the Create an Audit popup. Creating one opens it; else the count refreshes. */
+    async handleAuditNew() {
+        let result;
+        try { result = await CqAuditCreateModal.open({ size: 'medium', description: 'Create an Audit' }); } catch (e) { result = null; }
+        if (result && result.recordId) {
+            this[NavigationMixin.Navigate]({ type: 'standard__recordPage', attributes: { recordId: result.recordId, actionName: 'view' } });
+            return;
+        }
+        auditsWaiting().then((n) => { this.audits = n || 0; }).catch(() => {});
+    }
+
+    // ------------------------------------------------------------ the Audit Programs card
+    get programCount() { return this.programs.active || 0; }
+    get programRows() {
+        return (this.programs.programs || []).slice(0, 3).map((p) => ({
+            ...p, url: '/' + p.id, label: p.title || p.name,
+            line: p.name + ' \u00b7 ' + p.audits + (p.audits === 1 ? ' audit' : ' audits') + ' \u00b7 ' + p.open + ' open' + (p.status === 'Draft' ? ' \u00b7 Draft' : '')
+        }));
+    }
+    get hasPrograms() { return this.programRows.length > 0; }
+    get moreProgramsText() { const n = (this.programs.programs || []).length - 3; return n > 0 ? '+' + n + ' more' : ''; }
+    /** + on the Audit Programs card: CQ's new program page, until our own program page is built (mockup board Main). */
+    handleProgramNew() { this[NavigationMixin.Navigate]({ type: 'standard__objectPage', attributes: { objectApiName: 'compliancequest__SQX_Audit_Program__c', actionName: 'new' } }); }
 
     // ------------------------------------------------------------ Needs You
 

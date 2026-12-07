@@ -2,6 +2,7 @@ import { LightningElement, wire } from 'lwc';
 import { NavigationMixin, CurrentPageReference } from 'lightning/navigation';
 import load from '@salesforce/apex/CqTriageInbox.load';
 import takeOwnership from '@salesforce/apex/CqTriageInbox.takeOwnership';
+import takeComplaint from '@salesforce/apex/CqTriageInbox.takeComplaint';
 import reassignTo from '@salesforce/apex/CqTriageInbox.reassignTo';
 import reassignMany from '@salesforce/apex/CqTriageInbox.reassignMany';
 import pinView from '@salesforce/apex/CqTriageInbox.pinView';
@@ -9,10 +10,10 @@ import getWork from '@salesforce/apex/CqMyWork.work';
 import loadDocs from '@salesforce/apex/CqDocInbox.load';
 import loadFa from '@salesforce/apex/CqFaInbox.load';
 
-const VIEWS = { waiting: 'Waiting for Triage (NC)', mine: 'My Records', assigned: 'Assigned to You', toclose: 'To Close', reported: 'Reported by You',
+const VIEWS = { waiting: 'Waiting for Triage', mine: 'My Records', assigned: 'Assigned to You', toclose: 'To Close', reported: 'Reported by You',
     approval: 'Waiting for Your Approval', review: 'Waiting for Your Review', find: 'All Quality Records' };
 const KEYS = Object.keys(VIEWS);
-// the Process row (Lou, 6 Dec 2026): every view but Waiting for Triage works for every process; the row filters it
+// the Process row (Lou, 6 Dec 2026): the views work for every process; the row filters them
 const PROCESSES = [{ key: 'all', text: 'All' }, { key: 'nc', text: 'Nonconformance' }, { key: 'complaint', text: 'Complaints' }, { key: 'doc', text: 'Documents' }, { key: 'fa', text: 'Field Actions' }];
 const PROCESS_NAME = { nc: 'Nonconformances', complaint: 'Complaints', doc: 'Documents', fa: 'Field Actions' };
 const DOC_VIEW = { mine: 'docdrafts', approval: 'docapprove', review: 'docreview' };   // the c-cq-doc-list view for a view
@@ -37,9 +38,10 @@ const PART_OF = { Disposition: 'disposition', Investigation: 'investigation' }; 
  * each row and Reassign beside Refresh, for one NC or many (CqTriageInbox.reassignMany).
  * Process row (Lou, 6 Dec 2026: one Inbox for everything): All, Nonconformance, Complaints, Documents. The views are the same for
  * every process, so a person on My Records can switch to Complaints and see the same view with only complaints. Waiting for
- * Triage is the one view only NCs have. Documents come from CqDocInbox and are drawn by c-cq-doc-list (My Records is the drafts,
+ * Triage has NCs and complaints. Documents come from CqDocInbox and are drawn by c-cq-doc-list (My Records is the drafts,
  * Waiting for Your Approval and Waiting for Your Review the other two); complaints are the complaint rows CqTriageInbox.load
- * returns in mine. Where a process has nothing for a view yet, the view says so. The page state c__process picks the process
+ * returns in mine, by CQ stage, and the complaints in your complaint queues' Triage join Waiting for Triage (Lou, 7 Dec
+ * 2026: complaints work like NCs). Where a process has nothing for a view yet, the view says so. The page state c__process picks the process
  * (c__view picks the view); the pin keeps the view only, and is offered on the views CqTriageInbox.VIEWS knows.
  */
 export default class CqTriageInbox extends NavigationMixin(LightningElement) {
@@ -101,17 +103,27 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
     firstView() {
         const d = this.data || {}; const w = this.work || {}; const p = this.process;
         const nc = this.ncProcess;
-        if (p === 'all' && d.pinned && (d.pinned !== 'waiting' || d.inQueue)) { return d.pinned; }   // the view the person pinned
-        if (nc && d.inQueue && (d.waiting || []).length) { return 'waiting'; }
+        if (p === 'all' && d.pinned && (d.pinned !== 'waiting' || this.canWait)) { return d.pinned; }   // the view the person pinned
+        if (this.waitingCount) { return 'waiting'; }
         if (nc && (w.assigned || []).length) { return 'assigned'; }
         if (nc && (w.toClose || []).length) { return 'toclose'; }
         if (this.mineCount) { return 'mine'; }
         if (nc && (w.reported || []).length) { return 'reported'; }
         if (this.docProcess && ((this.docs && this.docs.approvals) || []).length) { return 'approval'; }
         if (this.docProcess && ((this.docs && this.docs.reviews) || []).length) { return 'review'; }
-        return nc && d.inQueue ? 'waiting' : 'mine';
+        return this.canWait ? 'waiting' : 'mine';
     }
     get ncProcess() { return this.process === 'all' || this.process === 'nc'; }
+    get complaintProcess() { return this.process === 'all' || this.process === 'complaint'; }
+    /** Waiting for Triage: the NCs in your triage queues and the complaints in your complaint queues, as the process allows. */
+    get ncWaitOn() { return this.ncProcess && !!this.data && this.data.inQueue; }
+    get complaintWaitOn() { return this.complaintProcess && !!this.data && this.data.inComplaintQueue; }
+    get canWait() { return this.ncWaitOn || this.complaintWaitOn; }
+    get waitingList() {
+        const d = this.data || {};
+        return [...(this.ncWaitOn ? d.waiting || [] : []), ...(this.complaintWaitOn ? d.waitingComplaints || [] : [])];
+    }
+    get waitingCount() { return this.waitingList.length; }
     get docProcess() { return this.process === 'all' || this.process === 'doc'; }
     get ncMine() { return ((this.data && this.data.mine) || []).filter((r) => !r.complaint); }
     get complaintMine() { return ((this.data && this.data.mine) || []).filter((r) => r.complaint); }
@@ -130,9 +142,6 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
         this.menuOpen = false; this.msg = undefined; this.ticked = {};
         if (!this.views.some((v) => v.key === this.view)) { this.view = this.firstView(); }
     }
-    get complaintRows() {
-        return this.complaintMine.map((r) => ({ ...r, url: '/' + r.id, part: r.part || '\u2013', statusCls: r.statusWarn ? 'cq-marktext warn' : '', waitCls: r.old ? 'cq-marktext warn' : '', stepLabel: 'Review' }));
-    }
     get faRows() {
         return (this.fa || []).map((r) => ({ ...r, url: '/' + r.id, title: r.title || '\u2013', part: r.part || '\u2013', risk: r.risk || '\u2013', step: r.step || '\u2013',
             dueText: r.due ? (r.overdue ? 'Overdue \u00b7 ' : 'Due ') + this.dateText(r.due) : 'No due date', dueCls: r.overdue ? 'cq-marktext warn' : '',
@@ -140,18 +149,17 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
     }
     get hasFaRows() { return this.faRows.length > 0; }
     get showMineFa() { return this.view === 'mine' && this.process === 'fa'; }
-    get hasComplaintRows() { return this.complaintRows.length > 0; }
     get docView() { return DOC_VIEW[this.view]; }
     get docCount() { return ((this.docs && this.docs[DOC_LIST[this.view]]) || []).length; }
     handleDocRefresh() { this.refresh(); }
     get viewName() { return VIEWS[this.view] || VIEWS.waiting; }
-    get isWaiting() { return this.view === 'waiting' && this.ncProcess; }
-    get showMineNc() { return this.view === 'mine' && this.ncProcess; }
-    get showMineComplaint() { return this.view === 'mine' && this.process === 'complaint'; }
+    get isWaiting() { return this.view === 'waiting' && (this.ncProcess || this.complaintProcess); }
+    get showMineNc() { return this.view === 'mine' && (this.ncProcess || this.process === 'complaint'); }
     get showMineDoc() { return this.view === 'mine' && this.process === 'doc'; }
     get showApprovalDocs() { return (this.view === 'approval' || this.view === 'review') && this.docProcess; }
     get showDocList() { return this.showMineDoc || this.showApprovalDocs; }
     get isMine() { return this.showMineNc; }
+    get showReassignLink() { return this.isMine && this.process !== 'complaint'; }
     get isAssigned() { return this.view === 'assigned' && this.ncProcess; }
     get isToClose() { return this.view === 'toclose' && this.ncProcess; }
     get isReported() { return this.view === 'reported' && this.ncProcess; }
@@ -159,12 +167,12 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
     /** A view this process has nothing for yet. */
     get showNone() {
         const v = this.view;
-        if (['waiting', 'assigned', 'toclose', 'reported'].includes(v)) { return !this.ncProcess; }
+        if (v === 'waiting') { return !this.ncProcess && !this.complaintProcess; }
+        if (['assigned', 'toclose', 'reported'].includes(v)) { return !this.ncProcess; }
         if (v === 'approval' || v === 'review') { return !this.docProcess; }
         return false;
     }
     get noneText() { return 'Nothing here for ' + (PROCESS_NAME[this.process] || 'this process') + ' yet.'; }
-    get complaintEmpty() { return 'You do not own any open complaints.'; }
     get menuExpanded() { return String(this.menuOpen); }
     get views() {
         const d = this.data || { waiting: [], mine: [] };
@@ -172,7 +180,7 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
         const nc = this.ncProcess; const doc = this.docProcess;
         const n = (x) => (x || []).length;
         const list = [];
-        if (nc && d.inQueue) { list.push({ key: 'waiting', label: VIEWS.waiting, n: n(d.waiting) }); }
+        if (this.canWait) { list.push({ key: 'waiting', label: VIEWS.waiting, n: this.waitingCount }); }
         list.push({ key: 'mine', label: VIEWS.mine, n: this.mineCount });
         // only the views the chosen process has (Lou, 6 Dec 2026: the Process row cuts the choices down)
         if (nc) {
@@ -213,12 +221,12 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
         if (!d) { return ''; }
         if (this.isFind) { return 'Any quality record, by type, search, owner or date'; }
         if (this.showNone) { return ''; }
-        if (this.showMineComplaint) { const n = this.complaintRows.length; return n + (n === 1 ? ' complaint' : ' complaints') + ' \u00b7 Oldest first'; }
         if (this.showMineFa) { const n = this.faRows.length; return n + (n === 1 ? ' review' : ' reviews') + ' \u00b7 Soonest due first'; }
         if (this.showDocList) { const n = this.docCount; return n + (n === 1 ? ' document' : ' documents'); }
         if (this.isWaiting) {
-            const n = d.waiting.length;
-            return n + (n === 1 ? ' item' : ' items') + ' · Oldest first' + (d.queues.length ? ' · ' + d.queues.join(', ') : '');
+            const n = this.waitingCount;
+            const qs = [...(this.ncWaitOn ? d.queues || [] : []), ...(this.complaintWaitOn ? d.complaintQueues || [] : [])];
+            return n + (n === 1 ? ' item' : ' items') + ' · Oldest first' + (qs.length ? ' · ' + qs.join(', ') : '');
         }
         const w = this.work || { assigned: [], toClose: [], reported: [] };
         const count = (n) => n + (n === 1 ? ' item' : ' items');
@@ -245,23 +253,28 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
     // ------------------------------------------------------------ rows
 
     get waitingRows() {
-        return ((this.data && this.data.waiting) || []).map((r) => ({
+        return this.waitingList.map((r) => ({
             ...r,
+            kind: r.complaint ? 'complaint' : 'nc',
             url: '/' + r.id,
             part: r.part || '–',
             waitCls: r.old ? 'cq-marktext warn' : '',
             flagList: (r.flags || []).map((f, i) => ({ key: r.id + '-' + i, text: f })),
             busy: this.busyId === r.id,
             takeLabel: this.busyId === r.id ? 'Taking…' : 'Take Ownership',
-            cantTake: !this.data.canOwn || !!this.busyId
+            cantTake: (!r.complaint && !this.data.canOwn) || !!this.busyId
         }));
     }
     get hasWaiting() { return this.waitingRows.length > 0; }
     get mineGroups() {
         const groups = [];
         let g;
-        (this.process === 'all' ? ((this.data && this.data.mine) || []) : this.ncMine).forEach((r) => {
-            if (!g || g.label !== r.stageLabel) { g = { key: r.stage, label: r.stageLabel, rows: [] }; groups.push(g); }
+        const p = this.process;
+        const rows = p === 'all' ? ((this.data && this.data.mine) || []) : p === 'complaint' ? this.complaintMine : this.ncMine;
+        rows.forEach((r) => {
+            // in All, a complaint's stage says it is a complaint's (Lou, 7 Dec 2026: complaints grouped by CQ stage, like NCs)
+            const label = r.complaint && p === 'all' ? 'Complaints \u00b7 ' + r.stageLabel : r.stageLabel;
+            if (!g || g.label !== label) { g = { key: (r.complaint ? 'c-' : '') + r.stage, label, rows: [] }; groups.push(g); }
             const ticked = !!this.ticked[r.id];
             g.rows.push({
                 ...r,
@@ -309,8 +322,14 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
         }));
     }
     get hasReported() { return this.reportedRows.length > 0; }
-    get showNoQueue() { return this.data && !this.data.inQueue; }
-    get showCantOwn() { return this.data && this.data.inQueue && !this.data.canOwn; }
+    /** Not in a queue for the process shown: NCs need a triage queue, complaints a complaint queue. */
+    get showNoQueue() { return !!this.data && !this.canWait; }
+    get noQueueText() {
+        if (this.process === 'complaint') { return 'You are not in a complaint queue. Complaints are triaged by the members of a complaint queue.'; }
+        if (this.process === 'nc') { return 'You are not in a triage queue. NCs are triaged by the members of a triage queue.'; }
+        return 'You are not in a triage or complaint queue. Their members triage NCs and complaints.';
+    }
+    get showCantOwn() { return this.ncWaitOn && !this.data.canOwn; }
     get msgCls() { return 'cq-msg msgline ' + (this.msg ? this.msg.tone : ''); }
 
     handleOpen(event) {
@@ -333,7 +352,7 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
         this.busyId = id;
         this.msg = undefined;
         try {
-            const t = await takeOwnership({ ncId: id });
+            const t = event.currentTarget.dataset.kind === 'complaint' ? await takeComplaint({ complaintId: id }) : await takeOwnership({ ncId: id });
             this.msg = { tone: t.ok ? 'pos' : 'warn', text: t.message, id: t.ok ? t.id : null };
         } catch (e) {
             this.msg = { tone: 'crit', text: this.errText(e) };

@@ -67,3 +67,8 @@
 .biglbl { font-size: var(--cq-fs-body); color: var(--cq-ink); }
 .cardsub { display: block; }
 .openbtn { margin-top: auto; align-self: flex-start; }
+
+/* the Audit Programs card (Lou, 7 Dec 2026): up to three programs, each a link and a line */
+.plist { display: flex; flex-direction: column; gap: var(--cq-s2); margin-top: var(--cq-s2); }
+.prow { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.prow a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

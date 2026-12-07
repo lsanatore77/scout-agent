@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Complaint__c</fullName>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <label>Complaint</label>
+    <referenceTo>compliancequest__SQX_Complaint__c</referenceTo>
+    <relationshipLabel>Reportability Questions</relationshipLabel>
+    <relationshipName>Question_Answers</relationshipName>
+    <required>true</required>
+    <type>Lookup</type>
+</CustomField>

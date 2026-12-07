@@ -34,6 +34,9 @@
                         <div class="thead">
                             <lightning-icon icon-name="standard:case" size="small" alternative-text=""></lightning-icon>
                             <button id="t-co" class="tname tlink" onclick={handleComplaints}>Complaints</button>
+                            <button class="addbtn" onclick={handleComplaintNew} title="Report a Complaint" aria-label="Report a Complaint">
+                                <lightning-icon icon-name="utility:add" size="xx-small" alternative-text=""></lightning-icon>
+                            </button>
                         </div>
                         <div class="big"><span class="bignum">{complaintsWaiting}</span><span class="biglbl">waiting on you</span></div>
                         <template if:true={complaintsUndecidedText}><span class="cq-sub cardsub"><span class="cq-marktext warn sn">{complaintsUndecidedText}</span></span></template>
@@ -59,6 +62,36 @@
                         <div class="big"><span class="bignum">{docWaiting}</span><span class="biglbl">waiting on you</span></div>
                         <template if:true={docLine}><span class="cq-sub cardsub">{docLine}</span></template>
                         <button class="cq-btn-outline openbtn" onclick={handleDocs}>Open Inbox</button>
+                    </section>
+                    <section class="tile" aria-labelledby="t-ap">
+                        <div class="thead">
+                            <lightning-icon icon-name="standard:planogram" size="small" alternative-text=""></lightning-icon>
+                            <span id="t-ap" class="tname">Audit Programs</span>
+                            <button class="addbtn" onclick={handleProgramNew} title="Create an Audit Program" aria-label="Create an Audit Program">
+                                <lightning-icon icon-name="utility:add" size="xx-small" alternative-text=""></lightning-icon>
+                            </button>
+                        </div>
+                        <div class="big"><span class="bignum">{programCount}</span><span class="biglbl">active programs</span></div>
+                        <template if:true={hasPrograms}>
+                            <div class="plist">
+                                <template for:each={programRows} for:item="p">
+                                    <div key={p.id} class="prow"><a href={p.url} data-id={p.id} onclick={handleRecord}>{p.label}</a><span class="cq-sub">{p.line}</span></div>
+                                </template>
+                                <template if:true={moreProgramsText}><span class="cq-sub">{moreProgramsText}</span></template>
+                            </div>
+                        </template>
+                        <template if:false={hasPrograms}><span class="cq-sub cardsub">No programs yet. Use + to create one.</span></template>
+                    </section>
+                    <section class="tile" aria-labelledby="t-au">
+                        <div class="thead">
+                            <lightning-icon icon-name="standard:survey" size="small" alternative-text=""></lightning-icon>
+                            <span id="t-au" class="tname">Audits</span>
+                            <button class="addbtn" onclick={handleAuditNew} title="Create an Audit" aria-label="Create an Audit">
+                                <lightning-icon icon-name="utility:add" size="xx-small" alternative-text=""></lightning-icon>
+                            </button>
+                        </div>
+                        <div class="big"><span class="bignum">{audits}</span><span class="biglbl">open audits you lead or audit</span></div>
+                        <span class="cq-sub cardsub">Internal and supplier audits</span>
                     </section>
                     <template for:each={soon} for:item="p">
                         <section key={p.key} class="tile soon" aria-label={p.name}>

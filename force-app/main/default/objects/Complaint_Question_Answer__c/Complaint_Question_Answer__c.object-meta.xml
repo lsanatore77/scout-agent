@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One answer to one up-front question on a complaint (reportability). The question wording is copied in, so later changes to the question list do not change old answers.</description>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Complaint Question Answer</label>
+    <nameField>
+        <displayFormat>CQA-{00000}</displayFormat>
+        <label>Answer Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Reportability Questions</pluralLabel>
+    <sharingModel>ReadWrite</sharingModel>
+</CustomObject>

@@ -1,0 +1,163 @@
+<template>
+    <template if:true={loadError}><div class="cq-msg crit">{loadError}</div></template>
+    <template if:true={ready}>
+        <c-cq-ws-shell record-id={recordId} icon="standard:case" object-label="Complaint" record-name={v.name} audit-trail show-edit
+            fields={headerFields} agent-name="CQAI_Quality" placeholder="Ask about this complaint…" ask-step="Triage"
+            ask-suggestions="Is this a complaint or an inquiry?,Could this be reportable?,What else is open on this lot?"
+            rail-title="Triage" steps={railSteps} progress={progress} error={error}
+            show-foot back-disabled={cantBack} next-disabled={cantNext} next-outline={cantNext} next-label={nextLabel}
+            onstep={handleStep} onback={handleBack} onnext={handleNext} onedit={handleEdit}>
+
+            <template if:true={showClaim}>
+                <div class="cq-msg info claim"><span class="cq-grow">{v.owner} has this complaint. Take it to triage it.</span>
+                    <button class="cq-btn-primary cq-btn-sm" onclick={handleClaim} disabled={busy}>Take It</button></div>
+            </template>
+            <template if:true={readOnly}><div class="cq-msg info">{v.owner} has this complaint. You can read it; only someone in that queue, or an administrator, can triage it.</div></template>
+            <template if:true={notice}><div class="cq-msg pos">{notice}</div></template>
+
+            <!-- 1 Review -->
+            <template if:true={isReview}>
+                <h3 class="cq-step-title">Review</h3>
+                <p class="cq-step-instr">Read what was reported. Fill in anything CQ still needs before you decide.</p>
+                <section class="cq-sec first">
+                    <div class="story">
+                        <span class="eyebrow">What happened</span>
+                        <h2 class="wtitle">{v.title}</h2>
+                        <p class="wdesc">{v.description}</p>
+                        <template if:true={hasAsReported}><details class="cq-know"><summary>As reported (the person's own words)</summary><p class="cq-para">{t.asReported}</p></details></template>
+                        <template if:true={hasAnswers}>
+                            <div class="chips" aria-label="Reportability answers">
+                                <template for:each={answerChips} for:item="c"><span key={c.k} class={c.cls}>{c.label}</span></template>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="factline">
+                        <template for:each={factLine} for:item="f"><span key={f.k}>{f.pre}<strong>{f.val}</strong>{f.post}</span></template>
+                    </div>
+                </section>
+                <template if:true={hasGaps}>
+                    <section class="cq-sec">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">CQ Still Needs</h3><span class="cq-sec-count">{gapText}</span></div>
+                        <lightning-record-edit-form record-id={recordId} object-api-name="compliancequest__SQX_Complaint__c" onsuccess={handleGapSaved} onerror={handleGapError}>
+                            <div class="cq-formgrid">
+                                <template for:each={gapFields} for:item="f"><lightning-input-field key={f} field-name={f}></lightning-input-field></template>
+                            </div>
+                            <lightning-button class="savegap" variant="brand" type="submit" label="Save"></lightning-button>
+                        </lightning-record-edit-form>
+                    </section>
+                </template>
+                <template if:false={hasGaps}><div class="cq-msg pos">Nothing missing. Everything CQ needs to finish triage is filled in.</div></template>
+                <section class="cq-sec">
+                    <div class="cq-sec-head"><h3 class="cq-step-title nom">Possible Duplicates</h3><template if:true={hasDups}><span class="cq-sec-count">{dups.length} found</span></template></div>
+                    <template if:true={hasDups}>
+                        <template for:each={dups} for:item="d">
+                            <div key={d.id} class="duprow"><a href={d.href} class="b">{d.name}</a><span class="cq-grow">{d.line}</span><span class="cq-pill soft neu">{d.status}</span>
+                                <button class="cq-btn-outline cq-btn-sm" data-id={d.id} onclick={handleLinkDup} disabled={readOnly}>Link as Duplicate</button></div>
+                        </template>
+                    </template>
+                    <template if:false={hasDups}><p class="cq-note">No similar complaints found.</p></template>
+                </section>
+            </template>
+
+            <!-- 2 Decide (mockup board Triage 2) -->
+            <template if:true={isDecide}>
+                <h3 class="cq-step-title">Decide</h3>
+                <div class="decide">
+                    <div class="cq-ai-card"><span class="cq-ai-eyebrow">&#10022; CQ.AI Suggests</span><p class="cq-ai-text"><strong>{suggestHead}</strong> {suggestWhy}</p></div>
+                    <div class="dsec">
+                        <div class="recline"><span class="dh">What Is This Record?</span><span class="b">{recordValue}</span><span class="cq-sub">{recordNote}</span>
+                            <template if:false={readOnly}><button class="linkbtn" onclick={handleChangeRes}>{changeLabel}</button></template></div>
+                        <template if:true={showRes}>
+                            <div class="radios" role="radiogroup" aria-label="What is this record">
+                                <template for:each={resOptions} for:item="o">
+                                    <button key={o.v} class={o.cls} role="radio" aria-checked={o.checked} data-v={o.v} onclick={handleRes} disabled={readOnly}>
+                                        <span class="rdot" aria-hidden="true"></span><span class="rt"><template if:true={o.ai}><span class="rstar">&#10022;</span></template>{o.v}</span><span class="rd">{o.d}</span></button>
+                                </template>
+                            </div>
+                        </template>
+                        <template if:true={isDuplicate}>
+                            <label class="cq-field"><span class="cq-label">Duplicate of</span>
+                                <select onchange={handleDupPick}><option value="">Choose…</option>
+                                    <template for:each={dupOptions} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template></select></label>
+                        </template>
+                    </div>
+                    <template if:true={needsType}>
+                        <div class="dsec">
+                            <span class="dh">Complaint Type</span>
+                            <div class="cq-optcards three" aria-label="Complaint type">
+                                <template for:each={typeOptions} for:item="o">
+                                    <button key={o.v} class="cq-optcard" aria-pressed={o.checked} data-v={o.v} onclick={handleType} disabled={readOnly}>
+                                        <span class="cq-optcard-title"><template if:true={o.ai}><span class="rstar">&#10022;</span></template>{o.v}</span><span class="cq-optcard-desc">{o.d}</span></button>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                    <template if:true={unsaved}>
+                        <div class="dsec">
+                            <template if:true={differs}>
+                                <label class="cq-field"><span class="cq-label">Why differently from CQ.AI?<span class="cq-req">*</span></span>
+                                    <textarea rows="2" value={reason} onchange={handleReason}></textarea></label>
+                            </template>
+                            <div class="row"><button class="cq-btn-primary" onclick={handleSaveDecision} disabled={cantSaveDecision}>Save Decision</button></div>
+                        </div>
+                    </template>
+                    <div class="dsec">
+                        <span class="dh">First Reportability Call</span>
+                        <template if:true={hasAnswers}><p class="cq-note nom">From the answers: {answerLine}. The full decision trees come after triage.</p></template>
+                        <div class="row" role="radiogroup" aria-label="Reportability">
+                            <template for:each={callOptions} for:item="c"><button key={c.v} class={c.cls} aria-pressed={c.pressed} data-v={c.v} onclick={handleCall} disabled={readOnly}>{c.v}</button></template>
+                        </div>
+                    </div>
+                    <template if:true={faOn}>
+                        <div class="dsec">
+                            <span class="dh">Field Action Review</span>
+                            <p class="cq-note nom">&#10022; CQ.AI suggests {v.fa.suggestion}. {v.fa.suggestionWhy}</p>
+                            <div class="row">
+                                <template for:each={faOptions} for:item="o"><button key={o.v} class={o.cls} aria-pressed={o.pressed} data-v={o.v} onclick={handleFa} disabled={readOnly}>{o.label}</button></template>
+                            </div>
+                            <template if:true={faNeedsReason}>
+                                <label class="cq-field"><span class="cq-label">{faReasonLabel}<span class="cq-req">*</span></span><textarea rows="2" value={faReason} oninput={handleFaReason}></textarea></label>
+                                <div class="row"><button class="cq-btn-primary" onclick={handleFaSave} disabled={faCantSave}>{faSaveLabel}</button></div>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+            </template>
+
+            <!-- 3 Assign and Finish -->
+            <template if:true={isFinish}>
+                <h3 class="cq-step-title">Assign and Finish</h3>
+                <section class="cq-sec first">
+                    <div class="cq-sec-head"><h3 class="cq-step-title nom">Who Does What From Here</h3></div>
+                    <p class="cq-note">One row for every step CQ added to this complaint. Give each to a person or a queue.</p>
+                    <div class="assign">
+                        <span class="b">Complaint owner</span>
+                        <select aria-label="Complaint owner" onchange={handleOwner} disabled={readOnly}>
+                            <template for:each={people} for:item="p"><option key={p.value} value={p.value} selected={p.selected}>{p.label}</option></template>
+                        </select>
+                        <span class="cq-sub">Runs the complaint to closure</span>
+                        <template for:each={stepRows} for:item="s">
+                            <span key={s.k1} class="b">{s.name}</span>
+                            <select key={s.k2} aria-label={s.name} data-id={s.id} onchange={handlePick} disabled={readOnly}>
+                                <option value="">Choose…</option>
+                                <template for:each={s.opts} for:item="o"><option key={o.key} value={o.value} selected={o.selected}>{o.label}</option></template>
+                            </select>
+                            <span key={s.k3} class="cq-sub">{s.sub}</span>
+                        </template>
+                    </div>
+                    <template if:false={hasSteps}><p class="cq-note">CQ has not added any steps to this complaint.</p></template>
+                </section>
+                <section class="cq-sec">
+                    <div class="cq-sec-head"><h3 class="cq-step-title nom">When You Finish Triage</h3></div>
+                    <ol class="next">
+                        <li>The complaint moves from Triage to In Progress, and the owner is set.</li>
+                        <li>CQ opens its steps (Product History Review and Investigation first; decision trees follow in CQ's order).</li>
+                        <li>Each person or queue gets their step.</li>
+                    </ol>
+                </section>
+                <template if:true={finishBlocker}><div class="cq-msg warn">{finishBlocker}</div></template>
+                <div class="row end"><button class="cq-btn-primary" onclick={handleFinish} disabled={cantFinish}>Finish Triage</button></div>
+            </template>
+        </c-cq-ws-shell>
+    </template>
+</template>
