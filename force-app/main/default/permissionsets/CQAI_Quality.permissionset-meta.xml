@@ -521,4 +521,8 @@
         <tab>Triage_Inbox</tab>
         <visibility>Visible</visibility>
     </tabSettings>
+    <tabSettings>
+        <tab>Document_Start</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
 </PermissionSet>
