@@ -169,10 +169,17 @@ public with sharing class CqEventIntake {
     @TestVisible static final String TRIAGE_HARM = 'Product_Caused_Harm__c';
     @TestVisible static final String TRIAGE_SAFETY = 'Impact_on_Safety_or_Environment__c';
 
+    /** This code's namespace: blank in dev, the package's namespace when installed from the managed package. */
+    static final String NS = CqEventIntake.class.getName().contains('.') ? CqEventIntake.class.getName().substringBefore('.') : '';
+
     @TestVisible
     static void put(Case c, String fieldName, String ans) {
         if (String.isBlank(fieldName) || String.isBlank(ans)) { return; }
-        Schema.SObjectField f = Schema.SObjectType.Case.fields.getMap().get(fieldName.trim());
+        Map<String, Schema.SObjectField> fieldMap = Schema.SObjectType.Case.fields.getMap();
+        Schema.SObjectField f = fieldMap.get(fieldName.trim());
+        // in a namespaced (managed) package our Case fields carry the prefix (enablement__Where_Found__c), while the
+        // stored field names stay plain: try the prefixed name too
+        if (f == null && String.isNotBlank(NS)) { f = fieldMap.get(NS + '__' + fieldName.trim()); }
         if (f == null) { return; }
         Schema.DescribeFieldResult d = f.getDescribe();
         if (!d.isCreateable()) { return; }

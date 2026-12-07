@@ -17,7 +17,9 @@ param(
     [int]$Days = 7
 )
 
-$ErrorActionPreference = 'Stop'
+# Continue, not Stop: Windows PowerShell 5.1 turns any warning sf prints (such as "update available") into a
+# terminating error under Stop. Each step checks sf's exit code instead.
+$ErrorActionPreference = 'Continue'
 Set-Location $PSScriptRoot
 
 function Step([string]$title, [scriptblock]$run) {
@@ -36,7 +38,7 @@ if ($LASTEXITCODE -eq 0) {
     Write-Host "== Scratch org '$Alias' already exists: using it" -ForegroundColor Cyan
 } else {
     Step "Create scratch org '$Alias' from CQ16BaseSnap (about 5 minutes)" {
-        sf org create scratch --definition-file config\cq16-snapshot-def.json --alias $Alias --duration-days $Days --target-dev-hub $DevHub --no-namespace --wait 30
+        sf org create scratch --definition-file config\cq16-snapshot-def.json --alias $Alias --duration-days $Days --target-dev-hub $DevHub --wait 30
     }
 }
 

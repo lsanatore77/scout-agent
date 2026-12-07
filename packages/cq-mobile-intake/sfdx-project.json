@@ -3,10 +3,10 @@
     {
       "path": "force-app",
       "default": true,
-      "package": "CQ Mobile Intake",
+      "package": "CQ Mobile Intake Managed",
       "versionName": "Mobile Intake 1.3",
       "versionNumber": "1.3.0.NEXT",
-      "versionDescription": "Mobile intake (talk it through with CQ.AI, read-aloud questions) that sends a Quality Event, or a Case when the problem was found at a customer. 1.3: font sizes from the shared CQ.AI style scale (same look as the rest of CQ.AI).",
+      "versionDescription": "Managed (code locked), enablement namespace. Mobile intake (talk it through with CQ.AI, read-aloud questions) that sends a Quality Event, or a Case when the problem was found at a customer. 1.3: font sizes from the shared CQ.AI style scale (same look as the rest of CQ.AI).",
       "definitionFile": "config/cq16-snapshot-def.json",
       "dependencies": [
         {
@@ -19,10 +19,12 @@
     "ComplianceQuest@16.0.0": "04tRn000000qxC5IAI",
     "CQ Mobile Intake": "0Hofn0000001aHZCAY",
     "CQ Mobile Intake@1.1.0-1": "04tfn000007wQpJAAU",
-    "CQ Mobile Intake@1.2.0-1": "04tfn000007wVnNAAU"
+    "CQ Mobile Intake@1.2.0-1": "04tfn000007wVnNAAU",
+    "CQ Mobile Intake Managed": "0Hofn0000001aZJCAY",
+    "CQ Mobile Intake Managed@1.3.0-1": "04tfn000007wyJ7AAI"
   },
   "name": "cq-mobile-intake",
-  "namespace": "",
+  "namespace": "enablement",
   "sfdcLoginUrl": "https://login.salesforce.com",
   "sourceApiVersion": "67.0"
 }

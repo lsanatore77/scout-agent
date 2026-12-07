@@ -17,6 +17,7 @@ main project, then rebuild:
 
 | Version | Id | Install | Notes |
 |---|---|---|---|
+| Managed 1.3.0-1 (beta) | `04tfn000007wyJ7AAI` | Sandbox: https://test.salesforce.com/packaging/installPackage.apexp?p0=04tfn000007wyJ7AAI | 2026-12-07. Managed package **CQ Mobile Intake Managed** (`0Hofn0000001aZJCAY`), `enablement` namespace, code locked. Needs **CQ 16.0**: orgs on CQ 15.6 upgrade CQ first. Fix: Case fields found by their namespaced name. 45 of 45 tests in a namespaced scratch org, 91% coverage. Not promoted yet (promote when ready: `sf package version promote --package 04tfn000007wyJ7AAI --target-dev-hub golden`). Never install it in dev (cqse-golden--dev). |
 | 1.2.0-1 (beta) | `04tfn000007wVnNAAU` | Sandbox: https://test.salesforce.com/packaging/installPackage.apexp?p0=04tfn000007wVnNAAU · Scratch: `sf package install --package 04tfn000007wVnNAAU --target-org <alias> --wait 30` | 2026-11-21. The first question is read aloud on a first load (it was silent until a refresh). Built from CQ16BaseSnap. Beta. |
 | 1.1.0-1 (beta) | `04tfn000007wQpJAAU` | Sandbox: https://test.salesforce.com/packaging/installPackage.apexp?p0=04tfn000007wQpJAAU · Scratch: `sf package install --package 04tfn000007wQpJAAU --target-org <alias> --wait 30` | First working version (2026-11-20). Built from CQ16BaseSnap. Beta: promote before installing in a production or trial org. |
 
