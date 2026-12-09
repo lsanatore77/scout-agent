@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Complaint__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The complaint this entry belongs to. Cleared if the complaint is deleted; Record Id and Record Name keep the link.</description>
+    <label>Complaint</label>
+    <referenceTo>compliancequest__SQX_Complaint__c</referenceTo>
+    <relationshipLabel>CQ.AI Audit Entries</relationshipLabel>
+    <relationshipName>CQAI_Audit_Entries</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

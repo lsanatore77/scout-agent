@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Assigned_Auditor__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>LPA POC: the auditor for this criteria's whole checklist. Carried onto each audit created from the program as that criteria's LPA section. Blank means the lead auditor.</description>
+    <inlineHelpText>Who answers this criteria's checklist on audits created from this program. Leave blank to use the audit's lead auditor.</inlineHelpText>
+    <label>Assigned Auditor</label>
+    <referenceTo>User</referenceTo>
+    <relationshipName>LPA_Program_Scopes</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>

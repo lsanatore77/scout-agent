@@ -77,17 +77,26 @@ Objects and fields from earlier work are listed below; their history is in git (
 | `Field_Action_Customer__c` | Field Action Customer | Lookup | to Field_Action_Customer__c | The customer row on the field action that this Case tracks. |
 | `Field_Action__c` | Field Action | Lookup | to Field_Action__c | The field action this Case notifies a customer about. Set on Cases created from a confirmed strategy. |
 | `Found_By__c` | Found By (Test or Inspection) | Text | 255 chars | Mobile intake answer: which test or inspection found the problem. |
+| `Impact_on_Safety_or_Environment__c` | Impact on Safety or Environment | Picklist | Yes, No | Case triage flag set by the CQ Case Triage Agent: Yes or No. |
 | `Injured_Person__c` | Who Was Hurt | Text | 255 chars | Mobile intake answer: who was hurt. Personal information: keep access to people who need it. |
 | `Injury_Reported__c` | Injury Reported | Picklist | Yes, No | Mobile intake answer: was anyone injured, as the reporter said it. Product Caused Harm is the triage value. |
 | `Lot_Number__c` | Lot Number | Text | 80 chars | Lot or batch number the reporter gave in the mobile intake. Carried to the Complaint when one is created from the Case. |
 | `Notice_Sent_On__c` | Notice Sent On | Date |  | When the field action notice went to this customer. |
 | `Product_Affected__c` | Product Affected | Picklist | Yes, No | Mobile intake answer: did this affect a product. |
+| `Product_Caused_Harm__c` | Product Caused Harm | Picklist | Yes, No | Case triage flag set by the CQ Case Triage Agent: Yes or No. |
+| `Product__c` | Product | Lookup | to compliancequest__SQX_Part__c |  |
 | `Reported_By__c` | Reported By | Lookup | to User | The employee who reported the problem in the mobile intake. Contact stays for the customer. |
 | `Response_Due__c` | Response Due | Date |  | When the customer response is due. An open Case past this date is overdue on the field action. |
 | `Response_Outcome__c` | Response Outcome | Picklist | Response Received, No Response | How a field action Case closed. Response Received marks the customer Acknowledged; No Response leaves it not acknowledged. |
 | `Safety_Risk_Reported__c` | Safety Risk Reported | Picklist | Yes, No, Not Sure | Mobile intake answer: could anyone get hurt or is product safety at risk, as the reporter said it. Impact on Safety or Environment is the triage value. |
 | `Supplier_Reported__c` | Supplier (As Reported) | Text | 255 chars | Mobile intake answer: the supplier as the reporter named it. |
 | `Where_Found__c` | Where Found | Picklist | In Our Plant, At a Customer, At a Supplier, Not Known | Mobile intake answer: where the problem happened. |
+
+### compliancequest__SQX_Audit_Program_Scope__c
+
+| API name | Label | Type | Details | Description |
+|---|---|---|---|---|
+| `Assigned_Auditor__c` | Assigned Auditor | Lookup | to User | LPA POC: the auditor for this criteria's whole checklist. Carried onto each audit created from the program as that criteria's LPA section. Blank means the lead auditor. |
 
 ### compliancequest__SQX_CAPA__c
 
@@ -99,8 +108,27 @@ Objects and fields from earlier work are listed below; their history is in git (
 
 | API name | Label | Type | Details | Description |
 |---|---|---|---|---|
+| `Close_Asked_By__c` | Close Asked By | Lookup | to User |  |
+| `Close_Asked__c` | Close Asked | Checkbox |  |  |
 | `Draft_Investigation_Summaries__c` | PHR Summary | Html |  | Formatted (rich text) PHR Summary saved by the Save PHR Summary agent action. Also saved to the Summary on the Product History Review and copied to the primary investigation. |
 | `Draft_Investigation_Summary__c` | Draft Investigation Summary | LongTextArea | 131072 chars | AI-generated draft investigation summary built by the Complaint Investigation Summary agent from all Complaint fields and linked Product History Review records. Requires investigator review. |
+| `Field_Action_Review_By__c` | Field Action Review Set By | Lookup | to User |  |
+| `Field_Action_Review_On__c` | Field Action Review Set On | DateTime |  |  |
+| `Field_Action_Review_Reason__c` | Field Action Review Reason | LongTextArea | 2000 chars | Why this complaint was sent for field action review. |
+| `Field_Action_Review__c` | Field Action Review | Picklist | Not Needed, Sent for Review | Set at triage: whether this complaint was sent to the recall coordinator for field action review. |
+| `Reply_Body__c` | Reply Body | LongTextArea | 32000 chars |  |
+| `Reply_Note__c` | Reply Note | Text | 255 chars |  |
+| `Reply_Sent_By__c` | Reply Sent By | Lookup | to User |  |
+| `Reply_Sent_On__c` | Reply Sent On | DateTime |  |  |
+| `Reply_Status__c` | Reply Status | Text | 20 chars |  |
+| `Reply_Subject__c` | Reply Subject | Text | 255 chars |  |
+| `Triage_Reportability__c` | Triage Reportability | Text | 30 chars | The first reportability call made in triage: May Be Reportable or Not Reportable. The full decision trees come after triage. |
+
+### compliancequest__SQX_Containment__c
+
+| API name | Label | Type | Details | Description |
+|---|---|---|---|---|
+| `Impacted_Lot__c` | Lot | Lookup | to compliancequest__SQX_NC_Impacted_Product__c | The NC lot (CQ Impacted Product) this containment holds. Blank: it covers every lot on the NC. Set by the Triage Impact step (CqTriageImpact). |
 
 ### compliancequest__SQX_Lot_Info__c
 
@@ -121,14 +149,25 @@ Objects and fields from earlier work are listed below; their history is in git (
 | `Supplier_Lot__c` | Supplier Lot | Text | 80 chars | The supplier's own lot number for a purchased lot. |
 | `Supplier__c` | Supplier | Lookup | to Account | The supplier of a purchased lot. An Account, as on CQ nonconformances, so a lot and its supplier NCs name the same supplier. |
 
+### compliancequest__SQX_NC_Impacted_Product__c
+
+| API name | Label | Type | Details | Description |
+|---|---|---|---|---|
+| `Where_Is_It__c` | Where Is It | Picklist | In Stock, In Production, At Receiving, Shipped, In Finished Goods, Unknown | Where the lot is now, said in triage (Impact step). Drives the containment suggestions. |
+
 ### compliancequest__SQX_Nonconformance__c
 
 | API name | Label | Type | Details | Description |
 |---|---|---|---|---|
+| `Closer_Asked_On__c` | Closer Asked On | DateTime |  | When the owner sent the NC to the closer (CQ.AI). |
+| `Closer_Note__c` | Note to Closer | TextArea |  | The owner's note when sending the NC to the closer (CQ.AI). |
+| `Closer_Sent_Back__c` | Closer Sent Back | TextArea |  | Why the closer sent the NC back to the owner, and who (CQ.AI). Cleared when the owner sends it again. |
+| `Closer__c` | Closer | Lookup | to User | The approver the owner sent the NC to for closing (CQ.AI, NC Roles Standard). Blank: the owner closes. |
 | `Field_Action_Review_By__c` | Field Action Review Set By | Lookup | to User |  |
 | `Field_Action_Review_On__c` | Field Action Review Set On | DateTime |  |  |
 | `Field_Action_Review_Reason__c` | Field Action Review Reason | LongTextArea | 2000 chars | Why this nonconformance was sent for field action review. |
 | `Field_Action_Review__c` | Field Action Review | Picklist | Not Needed, Sent for Review | Set at triage: whether this nonconformance was sent to the recall coordinator for field action review. |
+| `Possibly_Related__c` | Possibly Related NCs | LongTextArea | 32768 chars | The other NCs on the same lots that were marked Possibly Related on the triage Impact step, as Ids separated by commas: ones to look at, not a decision that they are the same problem. Undo takes one out. |
 | `Quick_Log_Category__c` | Quick Log Category | Lookup | to Quick_Log_Category__c | The quick-log category this NC was logged under. |
 | `Quick_Log__c` | Quick Log | Checkbox |  | Logged on Quick Log for trending only and closed at once with the category's disposition. |
 | `Repeat_Decision_Reason__c` | Repeat Decision Reason | TextArea |  | Why the repeat was not escalated to a CAPA (CQ.AI Triage). |
@@ -139,6 +178,7 @@ Objects and fields from earlier work are listed below; their history is in git (
 | `Triage_Disposition_Instructions__c` | Triage Disposition Instructions | LongTextArea | 5000 chars | Optional instructions from triage for whoever disposes the affected lots. Entered in Next Steps of CQ.AI Triage. |
 | `Triage_Draft__c` | Triage Draft | LongTextArea | 20000 chars | Work in progress in the Triage workspace, so a triager can leave and pick up where they left off. Cleared when triage is completed. |
 | `Triage_Investigation_Focus__c` | Triage Investigation Focus | LongTextArea | 5000 chars | Optional note from triage on what the investigation should look into. Entered in Next Steps of CQ.AI Triage. |
+| `Triage_Investigator_Id__c` | Investigator (picked at triage) | Text | 18 chars | User Id of the analyst picked at triage (CQ.AI). Text, not a lookup: the NC is at its 40 lookup limit. The investigation's owner is set to this person once CQ makes it. |
 | `Triage_Notes__c` | Triage Notes | LongTextArea | 5000 chars | What the triager decided at each step of the Triage Assistant. |
 | `Triage_On__c` | Triaged On | DateTime |  |  |
 | `Triage_Path__c` | Triage Path | Picklist | Continue with Investigation, Join Investigation, New Investigation, Log Only | Path chosen by the triager in the Triage Assistant. |
@@ -149,6 +189,7 @@ Objects and fields from earlier work are listed below; their history is in git (
 | API name | Label | Type | Details | Description |
 |---|---|---|---|---|
 | `Has_NC__c` | Has NC? | Checkbox |  |  |
+| `Serialized__c` | Serialized | Checkbox |  | Whether each unit of the part has its own serial number. When on, NCs on the part scope, contain and disposition units by serial number. |
 
 ### compliancequest__SQX_Product_History_Review__c
 
@@ -169,17 +210,13 @@ Custom fields on existing objects found in the dev org (snapshot 14 Nov 2026) th
 | Object | Field | Created |
 |---|---|---|
 | `Case` | `Country_of_Origin__c` | 2026-11-04 |
-| `Case` | `Impact_on_Safety_or_Environment__c` | 2026-11-04 |
-| `Case` | `Product_Caused_Harm__c` | 2026-11-04 |
 | `Case` | `Product_Damaged_Upon_Receipt__c` | 2026-11-04 |
 | `Case` | `Product_Does_Not_Meet_Expectations__c` | 2026-11-04 |
 | `Case` | `Product_Malfunction__c` | 2026-11-04 |
-| `Case` | `Product__c` | 2026-11-04 |
 | `Case` | `Triage_Comments__c` | 2026-11-04 |
 | `compliancequest__SQX_Action__c` | `Waiver__c` | 2026-09-09 |
 | `compliancequest__SQX_Audit_Checklist__c` | `LPA_Assigned_Auditor__c` | 2026-10-20 |
 | `compliancequest__SQX_Audit_Checklist__c` | `LPA_Section__c` | 2026-10-20 |
-| `compliancequest__SQX_Audit_Program_Scope__c` | `Assigned_Auditor__c` | 2026-10-21 |
 | `compliancequest__SQX_Audit__c` | `LPA_Layer__c` | 2026-10-20 |
 | `compliancequest__SQX_Audit__c` | `LPA_Process__c` | 2026-10-20 |
 | `compliancequest__SQX_Audit__c` | `LPA_Schedule__c` | 2026-10-20 |
@@ -201,14 +238,108 @@ Custom fields on existing objects found in the dev org (snapshot 14 Nov 2026) th
 
 ## Objects this project created
 
+### Audit Checklist Assignment (`Audit_Checklist_Assignment__c`)
+
+One checklist on an audit and the auditor who answers it (Lou, 7 Dec 2026: an audit gets only the checklists picked for it, one auditor per checklist; the same auditor may hold several). Created by Create an Audit (CqAuditCreate).
+
+| API name | Label | Type | Details | Description |
+|---|---|---|---|---|
+| `Audit__c` | Audit | Lookup | to compliancequest__SQX_Audit__c | The audit this checklist is on. |
+| `Auditor__c` | Auditor | Lookup | to User | Who answers this whole checklist. Create an Audit always sets it. |
+| `Checklist__c` | Checklist | Lookup | to compliancequest__SQX_Controlled_Document__c | The audit criteria document whose questions this audit gets. |
+| `Order__c` | Order | Number | 3,0 | The checklist's place on the audit. |
+
+### CAPA Audit Entry (`CAPA_Audit__c`)
+
+The CAPA Audit Entry object is the CQ.AI audit trail for CAPAs: one locked row for each CQ.AI Suggestion and each decision on it, plus a note of what CQ does not log. Rows survive the CAPA.
+
+| API name | Label | Type | Details | Description |
+|---|---|---|---|---|
+| `Action__c` | Action | Text | 40 chars | What happened: CQ.AI Suggested, Accepted, Changed, or a note of something CQ does not record. |
+| `CAPA__c` | CAPA | Lookup | to compliancequest__SQX_CAPA__c | The CAPA this entry belongs to. Cleared if the CAPA is deleted; Record Id and Record Name keep the link. |
+| `Changed_By__c` | Changed By | Text | 255 chars | Name and username of the person who made the change, kept as text so it survives user renames. |
+| `Facts__c` | Facts | LongTextArea | 32768 chars | For a CQ.AI Suggestion: the facts it rests on, one per line, as they stood when the suggestion was made. |
+| `Field_Label__c` | Field | Text | 255 chars | The name of the suggestion, as people see it. |
+| `New_Value__c` | New Value | LongTextArea | 32768 chars | For a CQ.AI Suggestion: how the trail words it. For a decision: the value the person chose. |
+| `Old_Value__c` | Old Value | LongTextArea | 32768 chars | For a CQ.AI Suggestion: what CQ.AI chose. For a decision: the value CQ.AI suggested. |
+| `Reason__c` | Reason | LongTextArea | 32768 chars | For a Changed decision: why the person chose differently from the CQ.AI Suggestion. |
+| `Record_Id__c` | Record Id | Text | 18 chars | Id of the CAPA, kept even after it is deleted. |
+| `Record_Name__c` | Record Name | Text | 80 chars | Number of the CAPA, kept even after it is deleted. |
+| `Request_Id__c` | Request Id | Text | 80 chars | Salesforce request id: entries with the same value were saved together. |
+| `Sources__c` | Sources | LongTextArea | 32768 chars | For a CQ.AI Suggestion: the records the facts come from, as JSON [{label, id}]. |
+| `Suggestion_Key__c` | Suggestion | Text | 40 chars | For a CQ.AI Suggestion and the decision on it: what was suggested (for example Title, CAPA Type or Severity). |
+| `Suggestion__c` | CQ.AI Suggestion | Lookup | to CAPA_Audit__c | For an Accepted or Changed decision: the CQ.AI Suggestion entry it answers. |
+
 ### CQ.AI Workspace Settings (`CQ_AI_Workspace_Settings__c`)
 
 How the CQ.AI workspaces look, for the whole org, a profile or one user. Steps Position puts the step list on the left (default) or across the top; Theme names a cqStyles theme (blank is the standard look).
 
 | API name | Label | Type | Details | Description |
 |---|---|---|---|---|
+| `Inbox_Pinned_View__c` | Inbox Pinned View | Text | 40 chars | The Inbox view a user pinned (waiting, mine, assigned, toclose, reported or find); the Inbox opens on it. Set per user from the Inbox's pin. |
 | `Steps_Position__c` | Steps Position | Text | 10 chars | Where the workspace steps sit: Left (the default, also when blank) or Top. |
 | `Theme__c` | Theme | Text | 40 chars | The cqStyles theme the workspaces use. Blank is the standard look; Harbor is the backup style. |
+
+### Complaint Audit Entry (`Complaint_Audit__c`)
+
+The Complaint Audit Entry object is the CQ.AI audit trail for Complaints: one locked row for each CQ.AI Suggestion and each decision on it, with the facts they rest on, who decided and why. Rows survive the complaint. CQ's own Complaint Record Activity keeps CQ's activity and signatures; this keeps what CQ does not.
+
+| API name | Label | Type | Details | Description |
+|---|---|---|---|---|
+| `Action__c` | Action | Text | 20 chars | What happened: CQ.AI Suggested, Accepted or Changed. |
+| `Changed_By__c` | Changed By | Text | 255 chars | Name and username of the person who made the change, kept as text so it survives user renames. |
+| `Complaint__c` | Complaint | Lookup | to compliancequest__SQX_Complaint__c | The complaint this entry belongs to. Cleared if the complaint is deleted; Record Id and Record Name keep the link. |
+| `Facts__c` | Facts | LongTextArea | 32768 chars | For a CQ.AI Suggestion: the facts it rests on, one per line, as they stood when the suggestion was made. |
+| `Field_Label__c` | Field | Text | 255 chars | The name of the suggestion, as people see it. |
+| `New_Value__c` | New Value | LongTextArea | 32768 chars | For a CQ.AI Suggestion: how the trail words it. For a decision: the value the person chose. |
+| `Old_Value__c` | Old Value | LongTextArea | 32768 chars | For a CQ.AI Suggestion: what CQ.AI chose. For a decision: the value CQ.AI suggested. |
+| `Reason__c` | Reason | LongTextArea | 32768 chars | For a Changed decision: why the person chose differently from the CQ.AI Suggestion. Required in that case. |
+| `Record_Id__c` | Record Id | Text | 18 chars | Id of the complaint, kept even after the complaint is deleted. |
+| `Record_Name__c` | Record Name | Text | 80 chars | Number of the complaint (COM-...), kept even after the complaint is deleted. |
+| `Request_Id__c` | Request Id | Text | 80 chars | Salesforce request id: entries with the same value were saved together. |
+| `Sources__c` | Sources | LongTextArea | 32768 chars | For a CQ.AI Suggestion: the records the facts come from, as JSON [{"label","id"}]. |
+| `Suggestion_Key__c` | Suggestion | Text | 40 chars | For a CQ.AI Suggestion and the decision on it: what was suggested (Triage Risk, Triage Path, Disposition, Investigation Summary, Root Cause Code). |
+| `Suggestion__c` | CQ.AI Suggestion | Lookup | to NC_Audit__c | For an Accepted or Changed decision: the CQ.AI Suggestion entry it answers. |
+
+### Complaint Question Answer (`Complaint_Question_Answer__c`)
+
+One answer to one up-front question on a complaint (reportability). The question wording is copied in, so later changes to the question list do not change old answers.
+
+| API name | Label | Type | Details | Description |
+|---|---|---|---|---|
+| `Answer__c` | Answer | Text | 20 chars |  |
+| `Answered_By__c` | Answered By | Lookup | to User |  |
+| `Answered_On__c` | Answered On | DateTime |  |  |
+| `Complaint__c` | Complaint | Lookup | to compliancequest__SQX_Complaint__c |  |
+| `Order__c` | Order | Number | 3,0 |  |
+| `Question__c` | Question | Text | 255 chars |  |
+| `Source__c` | Source | Text | 20 chars | Person (answered on the create screen) or Intake (answered by intake). |
+
+### Complaint Question (`Complaint_Question__mdt`)
+
+The questions asked up front on a new complaint (reportability). Change the wording, order or Active here; no code change needed.
+
+| API name | Label | Type | Details | Description |
+|---|---|---|---|---|
+| `Active__c` | Active | Checkbox |  |  |
+| `Order__c` | Order | Number | 3,0 |  |
+| `Question__c` | Question | Text | 255 chars |  |
+
+### Document Comment (`CqDocComment__c`)
+
+The Document Comment object holds a reviewer's comment on a controlled document file, placed on a page. It captures the comment, page and position, and the author's answer (Merged or Not Accepted); each comment is open or resolved. Commonly used for document review.
+
+| API name | Label | Type | Details | Description |
+|---|---|---|---|---|
+| `Comment__c` | Comment | LongTextArea | 32768 chars | What the reviewer says should change. |
+| `DecidedBy__c` | Decided By | Lookup | to User | Who answered the comment. |
+| `Decision__c` | Decision | LongTextArea | 5000 chars | The author's answer: Merged, or Not accepted with the reason. |
+| `Document__c` | Document | Lookup | to compliancequest__SQX_Controlled_Document__c | The controlled document the comment is on. |
+| `Page__c` | Page | Number | 5,0 | Page of the file the comment is on. |
+| `Review__c` | Review | Text | 18 chars | Id of CQ's review record this comment belongs to. |
+| `Status__c` | Status | Text | 20 chars | Open until the author answers it, then Resolved. |
+| `X__c` | Across | Number | 6,3 | Position across the page, 0 (left) to 1 (right). |
+| `Y__c` | Down | Number | 6,3 | Position down the page, 0 (top) to 1 (bottom). |
 
 ### Customer Response Line (`Customer_Response_Line__c`)
 
@@ -221,6 +352,27 @@ The Customer Response Line object records what a customer reported for one lot o
 | `Units_Destroyed__c` | Units Destroyed | Number | 10,0 | Units the customer says it destroyed on site. |
 | `Units_Returning__c` | Units Returning | Number | 10,0 | Units the customer says it is sending back. |
 | `Units_Used__c` | Units Used | Number | 10,0 | Units the customer reports as used (for example on patients), so they cannot come back. |
+
+### Document Audit Entry (`Document_Audit__c`)
+
+The Document Audit Entry object is the CQ.AI audit trail for Controlled Documents: one locked row for each CQ.AI Suggestion and each decision on it, plus a note of what CQ does not log (Created, Started From Template, Replaced File, Revised). Rows survive the document.
+
+| API name | Label | Type | Details | Description |
+|---|---|---|---|---|
+| `Action__c` | Action | Text | 40 chars | What happened: CQ.AI Suggested, Accepted, Changed, or a note of what CQ does not record (Created, Started From Template, Replaced File, Revised, Built Matrix). |
+| `Changed_By__c` | Changed By | Text | 255 chars | Name and username of the person who made the change, kept as text so it survives user renames. |
+| `Controlled_Document__c` | Controlled Document | Lookup | to compliancequest__SQX_Controlled_Document__c | The controlled document this entry belongs to. Cleared if the document is deleted; Record Id and Record Name keep the link. |
+| `Facts__c` | Facts | LongTextArea | 32768 chars | For a CQ.AI Suggestion: the facts it rests on, one per line, as they stood when the suggestion was made. |
+| `Field_Label__c` | Field | Text | 255 chars | The name of the suggestion, as people see it. |
+| `New_Value__c` | New Value | LongTextArea | 32768 chars | For a CQ.AI Suggestion: how the trail words it. For a decision: the value the person chose. |
+| `Old_Value__c` | Old Value | LongTextArea | 32768 chars | For a CQ.AI Suggestion: what CQ.AI chose. For a decision: the value CQ.AI suggested. |
+| `Reason__c` | Reason | LongTextArea | 32768 chars | For a Changed decision: why the person chose differently from the CQ.AI Suggestion. |
+| `Record_Id__c` | Record Id | Text | 18 chars | Id of the controlled document, kept even after it is deleted. |
+| `Record_Name__c` | Record Name | Text | 80 chars | Name of the controlled document (number and revision), kept even after it is deleted. |
+| `Request_Id__c` | Request Id | Text | 80 chars | Salesforce request id: entries with the same value were saved together. |
+| `Sources__c` | Sources | LongTextArea | 32768 chars | For a CQ.AI Suggestion: the records the facts come from, as JSON [{label, id}]. |
+| `Suggestion_Key__c` | Suggestion | Text | 40 chars | For a CQ.AI Suggestion and the decision on it: what was suggested (Title, Category, Number, Description). |
+| `Suggestion__c` | CQ.AI Suggestion | Lookup | to Document_Audit__c | For an Accepted or Changed decision: the CQ.AI Suggestion entry it answers. |
 
 ### Event Answer (`Event_Answer__c`)
 
@@ -514,6 +666,7 @@ Org-wide settings for Field Actions. Demo Mode lets a Field Action close and be 
 | API name | Label | Type | Details | Description |
 |---|---|---|---|---|
 | `Demo_Mode__c` | Demo Mode | Checkbox |  | On: units recovered, customers confirmed and recall tasks completed do not stop closing (demo use). Off: every checklist item must be done before the Recall Coordinator can sign and close. |
+| `NC_Field_Action_Review_On__c` | Field Action Review in Triage | Checkbox |  | On: the Field Action Review card on the triage Next Steps step can be used. Off (the default, Lou 29 Nov): the card is greyed out and nothing on it can be clicked. |
 | `NC_Quarantines_Whole_Lot__c` | NC Quarantines Whole Lot | Checkbox |  | On: any NC with quantity left to dispose quarantines the whole lot. Off (default): only an NC that covers all of the lot's stock does; a smaller quantity shows on the lot's Quality list. |
 
 ### Field Action (`Field_Action__c`)
@@ -696,6 +849,57 @@ The Lot Stock object records the units of one lot on hand at one CQ Location: Lo
 | `Lot__c` | Lot | Lookup | to compliancequest__SQX_Lot_Info__c | The CQ lot record the stock belongs to, when there is one. |
 | `Source__c` | Source | Picklist | ERP, Manual | Where the figure came from: ERP, or Manual for test data. |
 | `Units_On_Hand__c` | Units On Hand | Number | 9,0 | Units of the lot on hand at the location. |
+
+### Lot Unit (`Lot_Unit__c`)
+
+The Lot Unit object records one serialized unit of a lot, as the ERP reports it: Serial Number, Lot, Lot Number, Part, Status, Location or Customer, Shipped On, As Of and Source. Loaded from the ERP; our screens only read it. Triage picks an NC's units from it.
+
+| API name | Label | Type | Details | Description |
+|---|---|---|---|---|
+| `As_Of__c` | As Of | DateTime |  | When the source last reported this unit. |
+| `Customer__c` | Customer | Lookup | to Account | The customer the unit was shipped to. |
+| `Location__c` | Location | Lookup | to compliancequest__SQX_Location__c | The CQ Location where the unit is held, when it is on site. |
+| `Lot_Number__c` | Lot Number | Text | 80 chars | The lot number, as the ERP sends it. |
+| `Lot__c` | Lot | Lookup | to compliancequest__SQX_Lot_Info__c | The CQ lot record the unit belongs to, when there is one. |
+| `Part__c` | Part | Lookup | to compliancequest__SQX_Part__c | The CQ part the unit is. |
+| `Shipped_On__c` | Shipped On | Date |  | When the unit was shipped. |
+| `Source__c` | Source | Picklist | ERP, Manual | Where the record came from: ERP, or Manual for test data. |
+| `Status__c` | Status | Picklist | In Stock, In Production, At Receiving, In Finished Goods, Shipped, Returned, Scrapped | Where the unit is, as the ERP reports it. |
+
+### Nonconformance Audit Entry (`NC_Audit__c`)
+
+The Nonconformance Audit Entry object is the CQ.AI audit trail for Nonconformances: one locked row for each CQ.AI Suggestion and each decision on it, with the facts and records it rests on, who decided and why. Rows survive the NC. CQ's own NC Record Activity keeps CQ's activity and signatures; this keeps what CQ does not.
+
+| API name | Label | Type | Details | Description |
+|---|---|---|---|---|
+| `Action__c` | Action | Text | 20 chars | What happened: CQ.AI Suggested, Accepted or Changed. |
+| `Changed_By__c` | Changed By | Text | 255 chars | Name and username of the person who made the change, kept as text so it survives user renames. |
+| `Facts__c` | Facts | LongTextArea | 32768 chars | For a CQ.AI Suggestion: the facts it rests on, one per line, as they stood when the suggestion was made. |
+| `Field_Label__c` | Field | Text | 255 chars | The name of the suggestion, as people see it. |
+| `New_Value__c` | New Value | LongTextArea | 32768 chars | For a CQ.AI Suggestion: how the trail words it. For a decision: the value the person chose. |
+| `Nonconformance__c` | Nonconformance | Lookup | to compliancequest__SQX_Nonconformance__c | The NC this entry belongs to. Cleared if the NC is deleted; Record Id and Record Name keep the link. |
+| `Old_Value__c` | Old Value | LongTextArea | 32768 chars | For a CQ.AI Suggestion: what CQ.AI chose. For a decision: the value CQ.AI suggested. |
+| `Reason__c` | Reason | LongTextArea | 32768 chars | For a Changed decision: why the person chose differently from the CQ.AI Suggestion. Required in that case. |
+| `Record_Id__c` | Record Id | Text | 18 chars | Id of the NC, kept even after the NC is deleted. |
+| `Record_Name__c` | Record Name | Text | 80 chars | Number of the NC (NC-...), kept even after the NC is deleted. |
+| `Request_Id__c` | Request Id | Text | 80 chars | Salesforce request id: entries with the same value were saved together. |
+| `Sources__c` | Sources | LongTextArea | 32768 chars | For a CQ.AI Suggestion: the records the facts come from, as JSON [{"label","id"}]. |
+| `Suggestion_Key__c` | Suggestion | Text | 40 chars | For a CQ.AI Suggestion and the decision on it: what was suggested (Triage Risk, Triage Path, Disposition, Investigation Summary, Root Cause Code). |
+| `Suggestion__c` | CQ.AI Suggestion | Lookup | to NC_Audit__c | For an Accepted or Changed decision: the CQ.AI Suggestion entry it answers. |
+
+### NC Unit (`NC_Unit__c`)
+
+The NC Unit object records one serialized unit on a nonconformance: the Nonconformance, its Impacted Lot, the Lot Unit from the ERP, Serial Number (required, kept as text) and the CQ Disposition and Disposition Type once decided. Commonly used to scope, contain and disposition units.
+
+| API name | Label | Type | Details | Description |
+|---|---|---|---|---|
+| `Disposition_Type__c` | Disposition Type | Text | 80 chars | The disposition type decided for this unit, copied from the CQ disposition (Scrap, Rework, Use As Is, Return To Vendor). |
+| `Disposition__c` | Disposition | Lookup | to compliancequest__SQX_Disposition__c | The CQ disposition that decided this unit. |
+| `Impacted_Lot__c` | Impacted Lot | Lookup | to compliancequest__SQX_NC_Impacted_Product__c | The NC's impacted part and lot line the unit belongs to. |
+| `Lot_Unit__c` | Lot Unit | Lookup | to Lot_Unit__c | The ERP's record of the unit, when there is one. |
+| `Nonconformance__c` | Nonconformance | Lookup | to compliancequest__SQX_Nonconformance__c | The nonconformance this unit is on. |
+| `Not_In_ERP_Reason__c` | Not In ERP Reason | Text | 255 chars | Why a unit the ERP does not know for its lot was added anyway. Blank for units picked from the ERP. |
+| `Serial_Number__c` | Serial Number | Text | 80 chars | The unit's serial number, kept as text so the NC still reads it without an ERP record. |
 
 ### PHR Lead (`PHR_Lead__c`)
 
