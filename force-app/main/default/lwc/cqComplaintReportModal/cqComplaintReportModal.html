@@ -190,7 +190,7 @@
                 <template if:true={isDone}>
                     <lightning-modal-body><div class="body">
                         <div class="cq-donehead"><span class="cq-okdot" aria-hidden="true">&#10003;</span><span class="big"><a href={recUrl} onclick={handleOpenRec}>{result.name}</a> Created</span></div>
-                        <p class="cq-para nom">{doneTitle}. It is in your Inbox under Complaints, with its answers on the Reportability Questions list.</p>
+                        <p class="cq-para nom">{doneText}</p>
                         <template if:true={hasWarnings}><div class="cq-msg warn">{warningsText}</div></template>
                     </div></lightning-modal-body>
                     <lightning-modal-footer><div class="foot">

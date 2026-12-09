@@ -112,33 +112,53 @@ public with sharing class CqComplaintTriage {
         return load(recordId);
     }
 
-    /** assignments: [{ stepId, assigneeId }] (a user or a queue). ownerId: who owns the complaint after triage (blank: you). */
+    /**
+     * assignments: [{ stepId, assigneeId }] (a user or a queue). ownerId: who owns the complaint after triage (blank: you).
+     * Signed (Lou, 8 Dec 2026) when CQ's policy asks for a signature on its action takeownershipandinitiate for a complaint
+     * (CQ Admin > eSig Settings): CqEsign checks the password first, and the signature goes into the complaint's CQ activity
+     * (CqComplaintSignable). comment and password come from the signature pop-up; both are blank when no signature is asked.
+     */
     @AuraEnabled
-    public static Triage finish(Id recordId, String ownerId, String assignments) {
-        mustOwn(recordId);
-        Triage t = load(recordId);
-        if (!t.inTriage) { throw new AuraHandledException('This complaint is not in Triage.'); }
-        if (t.v.resolution != 'Complaint') { throw new AuraHandledException('Finish triage is for a Complaint. Decide in step 2 first; an Inquiry, Feedback or Duplicate is closed instead.'); }
-        if (String.isBlank(t.v.complaintType)) { throw new AuraHandledException('Choose the complaint type in step 2.'); }
-        if (String.isBlank(t.reportability)) { throw new AuraHandledException('Make the first reportability call in step 2.'); }
-        if (t.v.fa != null && t.v.fa.enabled == true && String.isBlank(t.v.fa.status)) { throw new AuraHandledException('Decide Field Action Review in step 2.'); }
-        if (!t.gaps.isEmpty()) { throw new AuraHandledException('Fill in ' + String.join(t.gaps, ', ') + ' first (step 1).'); }
+    public static Triage finish(Id recordId, String ownerId, String assignments, String comment, String password) {
+        // Light on queries (Lou, 8 Dec 2026): CQ's move out of triage (its TakeOwnershipAndInitiate flow) opens every step
+        // and uses most of the request's 100 queries, and the signature check uses more. So the checks read one complaint
+        // and its steps, not the whole triage view, and nothing is reloaded here: the page reloads itself when finished.
+        compliancequest__SQX_Complaint__c c = [SELECT Id, Name, OwnerId, compliancequest__Record_Stage__c,
+                compliancequest__Complaint_Title__c, compliancequest__Description__c, compliancequest__SQX_Part__c,
+                compliancequest__Occurrence_Date__c, compliancequest__Aware_Date__c, compliancequest__Reported_Date__c,
+                compliancequest__Complaint_Quantity__c, compliancequest__Requested_Action__c, compliancequest__Country_of_Origin__c,
+                compliancequest__Resolution__c, compliancequest__Complaint_Record_Type__c, Triage_Reportability__c, Field_Action_Review__c,
+                (SELECT Id, compliancequest__User_Queue__c FROM compliancequest__SQX_Complaint_Tasks__r)
+            FROM compliancequest__SQX_Complaint__c WHERE Id = :recordId];
+        if (c.OwnerId != UserInfo.getUserId() && !CqAccess.isAdmin()) {
+            throw new AuraHandledException('Take the complaint first: only its owner, or an administrator, can triage it.');
+        }
+        String why = blocker(c, CqTriageController.reviewOn() == true);
+        if (why != null) { throw new AuraHandledException(why); }
 
-        Set<Id> mine = new Set<Id>();
-        for (Step s : t.steps) { mine.add(s.id); }
+        // only the steps whose assignee changes are written, so CQ's step trigger runs no more than it must
+        Map<Id, Id> current = new Map<Id, Id>();
+        for (compliancequest__SQX_Complaint_Task__c s : c.compliancequest__SQX_Complaint_Tasks__r) { current.put(s.Id, s.compliancequest__User_Queue__c); }
         List<compliancequest__SQX_Complaint_Task__c> rows = new List<compliancequest__SQX_Complaint_Task__c>();
         List<Object> given = String.isBlank(assignments) ? new List<Object>() : (List<Object>) JSON.deserializeUntyped(assignments);
         for (Object o : given) {
             Map<String, Object> m = (Map<String, Object>) o;
             Id stepId = idOf(m.get('stepId'));
             Id who = idOf(m.get('assigneeId'));
-            if (stepId == null || who == null || !mine.contains(stepId)) { continue; }
+            if (stepId == null || who == null || !current.containsKey(stepId) || current.get(stepId) == who) { continue; }
             compliancequest__SQX_Complaint_Task__c r = new compliancequest__SQX_Complaint_Task__c(Id = stepId, compliancequest__User_Queue__c = who);
             if (String.valueOf(who).startsWith('005')) { r.compliancequest__SQX_User__c = who; }
             rows.add(r);
         }
         Id newOwner = idOf(ownerId);
         Savepoint sp = Database.setSavepoint();
+        try {
+            // signed first, when CQ's policy asks; a refused signature changes nothing
+            CqComplaintSignable.signing = 'finishing triage of ' + c.Name;
+            CqEsign.sign(recordId, FINISH, comment, password, true);
+        } catch (AuraHandledException e) {
+            Database.rollback(sp); throw e;
+        }
         try {
             if (!rows.isEmpty()) { update as user rows; }
             update as user new compliancequest__SQX_Complaint__c(Id = recordId, compliancequest__Activity_Code__c = FINISH);
@@ -149,7 +169,24 @@ public with sharing class CqComplaintTriage {
             Database.rollback(sp);
             throw new AuraHandledException('Triage was not finished: ' + CqSave.why(e));
         }
-        return load(recordId);
+        return null;   // the page reloads into the complaint's next steps (cqComplaintWorkspace, on 'finished')
+    }
+
+    /**
+     * Why triage cannot finish yet, or null when it can: everything Finish Triage checks (also CqTriageSignoff, so the
+     * Quality Home list and the button agree). c needs the stage, the fields gaps() reads, Resolution, Complaint Record Type,
+     * Triage_Reportability__c and Field_Action_Review__c.
+     */
+    public static String blocker(compliancequest__SQX_Complaint__c c, Boolean faOn) {
+        if (c.compliancequest__Record_Stage__c != 'Triage') { return 'This complaint is not in Triage.'; }
+        Triage t = new Triage();
+        gaps(c, t);
+        if (!t.gaps.isEmpty()) { return 'Fill in ' + String.join(t.gaps, ', ') + ' first (step 1).'; }
+        if (c.compliancequest__Resolution__c != 'Complaint') { return 'Finish triage is for a Complaint. Decide in step 2 first; an Inquiry, Feedback or Duplicate is closed instead.'; }
+        if (String.isBlank(c.compliancequest__Complaint_Record_Type__c)) { return 'Choose the complaint type in step 2.'; }
+        if (String.isBlank(c.Triage_Reportability__c)) { return 'Make the first reportability call in step 2.'; }
+        if (faOn && String.isBlank(c.Field_Action_Review__c)) { return 'Decide Field Action Review in step 2.'; }
+        return null;
     }
 
     // ---------------------------------------------------------------- helpers
@@ -165,9 +202,8 @@ public with sharing class CqComplaintTriage {
         return [SELECT COUNT() FROM GroupMember WHERE GroupId = :queueId AND UserOrGroupId = :UserInfo.getUserId()] > 0;
     }
 
-    /** What CQ requires before a complaint can leave Draft (its validation rules), so triage can finish. */
-    @TestVisible
-    static void gaps(compliancequest__SQX_Complaint__c c, Triage t) {
+    /** What CQ requires before a complaint can leave Draft (its validation rules), so triage can finish. Also used by CqTriageSignoff. */
+    public static void gaps(compliancequest__SQX_Complaint__c c, Triage t) {
         Map<String, Object> need = new Map<String, Object>{
             'Title' => c.compliancequest__Complaint_Title__c, 'Description' => c.compliancequest__Description__c,
             'Part' => c.compliancequest__SQX_Part__c, 'Occurrence Date' => c.compliancequest__Occurrence_Date__c,

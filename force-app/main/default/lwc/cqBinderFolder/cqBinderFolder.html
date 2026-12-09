@@ -1,0 +1,42 @@
+<template>
+    <lightning-modal-header label={heading}>
+        <span class="sub">{pathText}</span>
+    </lightning-modal-header>
+    <lightning-modal-body><div class="body">
+        <template if:true={loading}><div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div></div></template>
+        <template if:true={error}><div class="cq-msg crit">{error}</div></template>
+        <template if:true={ready}>
+            <label class="cq-field search"><span class="cq-label">Search this folder</span>
+                <input type="search" placeholder="Number or title" value={term} oninput={handleSearch} /></label>
+            <template if:true={hasRows}>
+                <div class="cq-tblwrap">
+                    <table class="cq-tbl">
+                        <thead><tr><th scope="col" class="c-thumb"><span class="sr">Preview</span></th><th scope="col">Number</th><th scope="col">Title</th><th scope="col">Revision</th><th scope="col">Effective</th></tr></thead>
+                        <tbody>
+                            <template for:each={rows} for:item="d">
+                                <tr key={d.id}>
+                                    <td class="c-thumb">
+                                        <a href={d.url} data-id={d.id} onclick={handleThumb} class="thumb" title={d.thumbLabel} aria-label={d.thumbLabel}>
+                                            <template if:true={d.thumb}><img src={d.thumb} alt="" loading="lazy" data-id={d.id} onerror={handleThumbError} /></template>
+                                            <template if:false={d.thumb}><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4M9 12h6M9 15h6M9 18h4"></path></svg></template>
+                                        </a>
+                                    </td>
+                                    <td><a href={d.url} data-id={d.id} onclick={handleDoc} class="num">{d.num}</a></td>
+                                    <td>{d.title}</td>
+                                    <td>{d.revision}</td>
+                                    <td>{d.effectiveText}</td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </template>
+            <template if:false={hasRows}><p class="cq-note">{noneText}</p></template>
+        </template>
+    </div></lightning-modal-body>
+    <lightning-modal-footer><div class="foot">
+        <span class="cq-sub">Click a preview to read the file; click a number to open the document.</span>
+        <span class="grow"></span>
+        <button class="cq-btn-outline" onclick={handleClose}>Back to Binders</button>
+    </div></lightning-modal-footer>
+</template>

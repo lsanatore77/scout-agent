@@ -33,7 +33,7 @@ private class CqComplaintTriageTest {
         compliancequest__SQX_Complaint__c c = draft();
         System.assertEquals(c.Id, CqComplaintTriage.claim(c.Id).v.complaintId, 'a person-owned complaint needs no claim');
         try {
-            CqComplaintTriage.finish(c.Id, null, '[]');
+            CqComplaintTriage.finish(c.Id, null, '[]', null, null);
             System.assert(false, 'a Draft complaint cannot finish triage');
         } catch (AuraHandledException e) {
             System.assert(true);

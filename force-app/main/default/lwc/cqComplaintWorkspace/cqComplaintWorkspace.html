@@ -6,173 +6,40 @@
         <c-cq-ws-shell record-id={v.complaintId} icon="standard:case" object-label="Complaint" record-name={v.name} audit-trail
             fields={headerFields} agent-name="CQAI_Quality" placeholder="Ask about this complaint…" ask-step={askStep} ask-suggestions={askSuggestions}
             steps={railSteps} progress={progress} error={error}
-            show-foot blocker={blocker} back-disabled={cantBack} next-disabled={cantNext} next-outline={cantNext} next-label={nextLabel}
+            show-foot back-disabled={cantBack} next-disabled={cantNext} next-outline={cantNext} next-label={nextLabel}
             header-link={glanceLink} onheaderlink={handleGlance}
             onstep={handleStep} onback={handleBack} onnext={handleNext} onopen={handleShellOpen}>
 
             <template if:true={readOnly}>
-                <div class="cq-msg info">{v.owner} owns this complaint. You can read it; only {v.owner}, or an administrator, can decide it.</div>
+                <div class="cq-msg info">{v.owner} owns this complaint. You can read it; only {v.owner}, or an administrator, can work on it.</div>
             </template>
 
-            <!-- 1 Is It a Complaint? (board 36) -->
-            <template if:true={showDecide}>
-                <h3 class="cq-step-title">Is It a Complaint?</h3>
-                <p class="cq-step-instr">Read what the customer reported, then decide what this record is and what kind of problem it describes.</p>
-                <div class="two">
-                    <section class="cq-sec first">
-                        <div class="cq-sec-head"><h3 class="cq-step-title nom">What Was Reported</h3><span class="cq-sec-count">{reportedLine}</span></div>
-                        <p class="story"><strong>{v.title}</strong> {v.description}</p>
-                        <div class="facts">
-                            <span class="k">Part</span><span>{v.partName}</span>
-                            <span class="k">Lot</span><span>{v.lot}</span>
-                        </div>
-                    </section>
-                    <div class="cq-ai-card">
-                        <div class="cq-ai-head"><span class="star" aria-hidden="true">&#10022;</span> CQ.AI Suggests</div>
-                        <div class="cq-ai-says"><template if:true={sugLine}><strong>{sugLine}</strong> </template>{v.suggestWhy}</div>
-                        <template if:true={hasRelated}>
-                            <div class="cq-ai-says">Also open on lot {v.lot}:</div>
-                            <template for:each={relatedRows} for:item="r">
-                                <div key={r.id} class="cq-ai-says rel"><a class="cq-link" href={r.href} target="_blank">{r.name}</a> {r.line}</div>
-                            </template>
-                        </template>
-                    </div>
-                </div>
-
-                <section class="cq-sec">
-                    <div class="cq-sec-head"><h3 class="cq-step-title nom">Possible Duplicates</h3><template if:true={hasDups}><span class="cq-sec-count">{dupCount}</span></template></div>
-                    <p class="cq-note">Complaints that look like this one, found by CQ's similar-records search and by our own search of part, lot and wording. <template if:false={isDuplicate}>Choose Duplicate below to pick the original.</template><template if:true={isDuplicate}>Pick the complaint this one duplicates.</template></p>
-                    <input class="pickin" type="search" placeholder="Search for another complaint by number, lot or wording" value={dupTerm} oninput={handleDupTerm}/>
-                    <template for:each={pickRows} for:item="d">
-                        <div key={d.id} class={d.rowCls}>
-                            <template if:true={isDuplicate}><button class="dsel" data-id={d.id} onclick={handleDupPick} role="radio" aria-checked={d.checked} aria-label="Pick as the original"><span class="rdot" aria-hidden="true"></span></button></template>
-                            <a class="cq-link" href={d.href} target="_blank">{d.name}</a><span class="drowtext">{d.line}</span>
-                            <template for:each={d.tags} for:item="t"><span key={t.k} class={t.cls}>{t.text}</span></template>
-                            <span class="cq-pill soft neu">{d.status}</span>
-                        </div>
-                    </template>
-                    <template if:true={noPick}><p class="cq-note">No similar complaints found.</p></template>
-                </section>
-
-                <template if:true={needsType}>
-                    <section class="cq-sec">
-                        <div class="cq-sec-head"><h3 class="cq-step-title nom">What Kind of Problem?</h3><span class="cq-sec-count">CQ's complaint type</span></div>
-                        <div class="radios" role="radiogroup" aria-label="What kind of problem">
-                            <template for:each={typeOpts} for:item="o">
-                                <button key={o.value} class={o.cls} data-v={o.value} onclick={handleType} role="radio" aria-checked={o.checked}>
-                                    <span class="rdot" aria-hidden="true"></span><span class="rt"><template if:true={o.ai}><span class="rstar">&#10022;</span></template>{o.value}</span><span class="rd">{o.desc}</span>
-                                </button>
-                            </template>
-                        </div>
-                    </section>
-                </template>
-                <section class="cq-sec">
-                    <div class="cq-sec-head"><h3 class="cq-step-title nom">What Is This Record?</h3><span class={resTag.cls}>{resTag.text}</span></div>
-                    <div class="radios" role="radiogroup" aria-label="What is this record">
-                        <template for:each={resOpts} for:item="o">
-                            <button key={o.value} class={o.cls} data-v={o.value} onclick={handleRes} role="radio" aria-checked={o.checked}>
-                                <span class="rdot" aria-hidden="true"></span><span class="rt"><template if:true={o.ai}><span class="rstar">&#10022;</span></template>{o.value}</span><span class="rd">{o.desc}</span>
-                            </button>
-                        </template>
-                    </div>
-                    <template if:true={isNotComplaint}><p class="cq-note">Saved as not a complaint. Closing it from here comes next.</p></template>
-                    <template if:true={decDiffers}>
-                        <label class="cq-field"><span class="cq-label">Why Did You Choose Differently From CQ.AI?<span class="cq-req">*</span></span>
-                            <textarea class="pickin wideinput" rows="3" data-f="decReason" oninput={handleDecReason} placeholder="For example: the customer confirmed no one was hurt"></textarea>
-                            <span class="cq-hint">Kept in the Audit Trail beside CQ.AI&#39;s suggestion.</span>
-                        </label>
-                    </template>
-                </section>
-
-
-                <section class="cq-sec">
-                    <div class="cq-sec-head"><h3 class="cq-step-title nom">Field Action Review</h3><span class="cq-sec-count">Optional</span></div>
-                    <div class={faCls} aria-disabled={faOff}>
-                        <div>
-                            <div class="cq-dcard-name">Field Action Review</div>
-                            <div class="cq-dcard-state">{faState}<template if:true={faHasReview}> &middot; <button class="cq-link" data-id={fa.reviewId} onclick={handleFaOpen}>{faReviewLine}</button></template></div>
-                        </div>
-                        <div class="cq-dcard-sug">
-                            <c-cq-ai-why variant="label" text="CQ.AI Suggests:" subject={fa.suggestion}></c-cq-ai-why> <strong>{fa.suggestion}.</strong> {fa.suggestionWhy}
-                        </div>
-                        <div class="cq-dcard-chips">
-                            <template for:each={faOpts} for:item="o">
-                                <button key={o.id} class={o.cls} data-id={o.id} aria-pressed={o.pressed} disabled={o.off} onclick={handleFaPick}>{o.label}</button>
-                            </template>
-                        </div>
-                        <template if:true={faDoneNote}><p class="cq-note">{faDoneNote}</p></template>
-                        <template if:true={faError}><div class="cq-msg crit">{faError}</div></template>
-                    </div>
-                </section>
-
-                <section class="cq-sec">
-                    <div class="cq-sec-head"><h3 class="cq-step-title nom">Your Decision</h3><span class={resTag.cls}>{resTag.text}</span></div>
-                    <p class="story">{decisionText}</p>
-                    <template if:true={notice}><div class="cq-msg pos okbox">{notice}</div></template>
-                </section>
+            <!-- 1 Overview (Lou, 8 Dec 2026): the owner's page, every CQ step in one table -->
+            <!-- a decision tree step runs here, in place of the Overview's table (Lou, 8 Dec 2026) -->
+            <template if:true={showTree}>
+                <c-cq-decision-tree step-id={treeStepId} onback={handleTreeBack} ondone={handleTreeDone}></c-cq-decision-tree>
             </template>
-
-            <!-- 2 Product History (board 37): the review's own page runs the PHR Workspace -->
-            <template if:true={showHistory}>
-                <h3 class="cq-step-title">Product History</h3>
-                <p class="cq-step-instr">Review what else has happened on this part and lot. The Product History Review opens with the complaint's part and lot.</p>
-                <template if:true={hasStandsOut}>
-                    <div class="cq-ai-card">
-                        <div class="cq-ai-head"><span class="star" aria-hidden="true">&#10022;</span> What Stands Out</div>
-                        <div class="cq-ai-says">{v.standsOut}</div>
-                    </div>
-                </template>
-                <template if:true={hasPhr}>
-                    <section class="cq-sec">
-                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Product History Review {v.phrName}</h3><span class={phrTag.cls}>{phrTag.text}</span></div>
-                        <div class="facts">
-                            <template for:each={phrLines} for:item="l">
-                                <div key={l.key} style="display:contents"><span class="k">{l.label}</span><span>{l.value}</span></div>
-                            </template>
-                        </div>
-                        <p class="cq-note">The review's own page has Relevant Records, the Checklist, the PHR Summary and Reports. A Back link there returns here.</p>
-                        <button class="cq-btn-primary" onclick={handleOpenPhr}>Open the Product History Review</button>
-                    </section>
-                    <section class="cq-sec">
-                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Complete the Review</h3></div>
-                        <c-cq-phr-complete complaint-id={recordId} ondone={load}></c-cq-phr-complete>
-                    </section>
-                </template>
-                <template if:true={noPhr}>
-                    <div class="cq-infobox">There is no Product History Review yet. CQ creates it when triage is completed on this complaint.</div>
-                </template>
-            </template>
-
-            <!-- 3 Investigate (board 38): the investigation's own page runs the Investigation Workspace -->
-            <template if:true={showInvestigate}>
-                <h3 class="cq-step-title">Investigate</h3>
-                <p class="cq-step-instr">Find the cause and decide what to do about it. The investigation opens in the Investigation Workspace with this complaint's part and lot.</p>
+            <template if:true={showOverviewBody}>
+                <h3 class="cq-step-title">Overview</h3>
+                <p class="cq-step-instr">Every step on this complaint, who has it and where it stands. As the owner you can open any step and do it, or give it to someone else.</p>
+                <template if:true={notice}><div class="cq-msg pos" role="status">{notice}</div></template>
                 <template if:true={hasStandsOut}>
                     <div class="cq-ai-card">
                         <div class="cq-ai-head"><span class="star" aria-hidden="true">&#10022;</span> Where This Stands</div>
                         <div class="cq-ai-says">{v.standsOut}</div>
                     </div>
                 </template>
-                <template if:true={undecided}><div class="cq-infobox">Is It a Complaint? is not decided yet. Decide it in step 1 before you investigate.</div></template>
-                <template if:true={hasInv}>
+                <template if:true={hasSt}>
                     <section class="cq-sec">
-                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Investigation {v.invName}</h3><span class={invTag.cls}>{invTag.text}</span></div>
-                        <div class="facts">
-                            <template for:each={invLines} for:item="l">
-                                <div key={l.key} style="display:contents"><span class="k">{l.label}</span><span>{l.value}</span></div>
-                            </template>
-                        </div>
-                        <template if:true={manyInv}><p class="cq-note">{invMany}</p></template>
-                        <p class="cq-note">The investigation's own page has the root causes, actions and conclusion. Completing it there completes the Investigation task on this complaint.</p>
-                        <button class="cq-btn-primary" onclick={handleOpenInv}>Open the Investigation</button>
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Steps</h3><span class={overviewTag.cls}>{overviewTag.text}</span></div>
+                        <c-cq-complaint-steps rows={stepRows} mode="overview" can-work={canWorkSteps} busy={stepBusy}
+                            onopen={handleStepOpen} onopentree={handleOpenTree} onreassign={handleReassign}></c-cq-complaint-steps>
+                        <p class="cq-note">{overviewNote}</p>
                     </section>
-                </template>
-                <template if:true={noInv}>
-                    <div class="cq-infobox">There is no investigation yet. CQ creates it when triage is completed on this complaint.</div>
                 </template>
             </template>
 
-            <!-- 4 Respond to Customer (board 39) -->
+            <!-- 2 Respond to Customer (board 39) -->
             <template if:true={showRespond}>
                 <h3 class="cq-step-title">Respond to Customer</h3>
                 <p class="cq-step-instr">CQ.AI wrote a reply from the complaint and its investigation. Read it, change anything, then send it.</p>
@@ -212,13 +79,20 @@
                 </section>
             </template>
 
-            <!-- 5 Close (board 40): CQ's own Close -->
-            <template if:true={showClose}>
-                <h3 class="cq-step-title">Close</h3>
+            <!-- 3 Verification (Lou, 8 Dec 2026): the Overview's table, every step complete; verify each, then close below -->
+            <template if:true={showVerification}>
+                <h3 class="cq-step-title">Verification</h3>
+                <p class="cq-step-instr">The same steps as the Overview. Check each one is done properly: verify it, or send it back to its assignee with what needs more work. Then close the complaint below.</p>
                 <template if:true={notice}><div class="cq-msg pos" role="status">{notice}</div></template>
-                <template if:true={cs.closed}>
-                    <p class="cq-step-instr">This complaint is closed. What was written when it closed is kept below.</p>
-                    <section class="cq-sec first">
+                <template if:true={notYetVerification}><div class="cq-infobox">{waitLine}</div></template>
+                <div class="pills">
+                    <template for:each={verifyPills} for:item="p"><span key={p.k} class={p.cls}>{p.text}</span></template>
+                </div>
+                <c-cq-complaint-steps rows={stepRows} mode="verify" can-work={canWorkSteps} in-verification={inVerification} busy={stepBusy}
+                    onopen={handleStepOpen} onopentree={handleOpenTree} onverify={handleVerify} onsendback={handleStepBack}></c-cq-complaint-steps>
+                <p class="cq-note">Verify is signed when CQ asks for a signature. Send Back reopens the step for its assignee with your reason, and Close waits until it is done and verified again.</p>
+                                <template if:true={cs.closed}>
+                    <section class="cq-sec">
                         <div class="cq-sec-head"><h3 class="cq-step-title nom">Closing Summary</h3><span class="cq-pill soft pos">Closed</span></div>
                         <p class="story">{cs.summary}</p>
                         <div class="facts wide">
@@ -229,9 +103,8 @@
                     </section>
                 </template>
                 <template if:true={showCloseForm}>
-                    <p class="cq-step-instr">Check that every step is done, write the closing summary, and close the complaint.</p>
-                    <section class="cq-sec first">
-                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Before You Close</h3><span class={doneTag.cls}>{doneTag.text}</span></div>
+                    <section class="cq-sec">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Close the Complaint</h3><span class={doneTag.cls}>{doneTag.text}</span></div>
                         <template for:each={checkRows} for:item="k">
                             <div key={k.key} class={k.cls}>
                                 <span class="mk" aria-hidden="true">{k.mark}</span>
@@ -243,8 +116,8 @@
                     </section>
                     <section class="cq-sec">
                         <div class="cq-sec-head"><h3 class="cq-step-title nom">Closing Summary</h3><span class="cq-sec-count">Goes in CQ's closure comment</span></div>
-                        <textarea class="pickin wideinput" rows="5" value={summary} oninput={handleSummary} disabled={closeBusy}></textarea>
-                        <p class="cq-note">&#10022; Written by CQ.AI from steps 1 to 4. Edit it before you close.</p>
+                        <textarea class="pickin wideinput closesum" rows="5" value={summary} oninput={handleSummary} disabled={closeBusy}></textarea>
+                        <p class="cq-note">&#10022; Written by CQ.AI from the steps and the reply. Edit it before you close.</p>
                         <label class="cq-field"><span class="cq-label">Conclusion Code<span class="cq-req">*</span></span>
                             <select class="pickin" onchange={handleCode} disabled={closeBusy}>
                                 <option value="">Choose a code</option>
@@ -296,27 +169,55 @@
                 </template>
             </template>
 
-            <template if:true={showSave}><button slot="foot" class="cq-btn-primary" onclick={handleSave} disabled={cantSave}>{saveLabel}</button></template>
 
-            <!-- Send for Field Action Review: the reason, as on a nonconformance -->
-            <template if:true={faAsking}>
-                <div class="cq-modal-back" onkeydown={handleFaKey}>
-                    <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="far-head">
-                        <header class="cq-modal-head">
-                            <h2 id="far-head" class="cq-modal-title">{faDialogTitle}</h2>
-                            <button class="cq-modal-x" aria-label="Close" onclick={handleFaCancel}>&times;</button>
-                        </header>
+            <!-- Reassign a step that is not complete -->
+            <template if:true={reOpen}>
+                <div class="cq-modal-back" onkeydown={handleReKey}>
+                    <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="re-head">
+                        <header class="cq-modal-head"><h2 id="re-head" class="cq-modal-title">{reTitle}</h2><button class="cq-modal-x" aria-label="Close" onclick={handleReCancel}>&times;</button></header>
                         <div class="cq-modal-body">
-                            <label class="cq-field"><span class="cq-label">{faDialogLabel}<span class="cq-req">*</span></span>
-                                <textarea class="pickin" rows="4" oninput={handleFaReason} placeholder={faDialogHint}></textarea>
-                                <span class="cq-hint">{faDialogNote}</span>
+                            <label class="cq-field"><span class="cq-label">Who Should Do It?<span class="cq-req">*</span></span>
+                                <select class="pickin" onchange={handleReWho} disabled={stepBusy}>
+                                    <option value="">Choose a person</option>
+                                    <template for:each={peopleOpts} for:item="p"><option key={p.value} value={p.value} selected={p.selected}>{p.label}</option></template>
+                                </select>
                             </label>
-                            <template if:true={faError}><div class="cq-msg crit">{faError}</div></template>
+                            <template if:true={error}><div class="cq-msg crit">{error}</div></template>
                         </div>
-                        <footer class="cq-modal-foot">
-                            <button class="cq-btn-outline" onclick={handleFaCancel}>Cancel</button>
-                            <button class="cq-btn-primary" onclick={handleFaSend} disabled={faCannotSend}>{faDialogButton}</button>
-                        </footer>
+                        <footer class="cq-modal-foot"><button class="cq-btn-outline" onclick={handleReCancel}>Cancel</button><button class="cq-btn-primary" onclick={handleReSave} disabled={cantRe}>Reassign</button></footer>
+                    </section>
+                </div>
+            </template>
+
+            <!-- Send a step back: CQ's Redo reopens it for its assignee -->
+            <template if:true={stepBackOpen}>
+                <div class="cq-modal-back" onkeydown={handleStepBackKey}>
+                    <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="sb-head">
+                        <header class="cq-modal-head"><h2 id="sb-head" class="cq-modal-title">{stepBackTitle}</h2><button class="cq-modal-x" aria-label="Close" onclick={handleStepBackCancel}>&times;</button></header>
+                        <div class="cq-modal-body">
+                            <label class="cq-field"><span class="cq-label">What Needs More Work?<span class="cq-req">*</span></span>
+                                <textarea class="pickin wideinput" rows="3" oninput={handleStepBackWhy}></textarea>
+                                <span class="cq-hint">The step reopens for {stepBackWho}, who sees this reason.</span>
+                            </label>
+                            <template if:true={error}><div class="cq-msg crit">{error}</div></template>
+                        </div>
+                        <footer class="cq-modal-foot"><button class="cq-btn-outline" onclick={handleStepBackCancel}>Cancel</button><button class="cq-btn-primary" onclick={handleStepBackSend} disabled={cantStepBack}>Send Back</button></footer>
+                    </section>
+                </div>
+            </template>
+
+            <!-- Sign to verify a step, when CQ's policy asks for a signature -->
+            <template if:true={verifyOpen}>
+                <div class="cq-modal-back" onkeydown={handleVerifyKey}>
+                    <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="vf-head">
+                        <header class="cq-modal-head"><h2 id="vf-head" class="cq-modal-title">Sign to Verify</h2><button class="cq-modal-x" aria-label="Close" onclick={handleVerifyClose}>&times;</button></header>
+                        <div class="cq-modal-body">
+                            <c-cq-sign-seat record-id={recordId} policy-key={verifySignKey} actions={verifyActions}
+                                seat="Verified By" person="You" sub={verifyFor} status="Your Signature" tone="you" mine popup short-meaning
+                                meaning="this step was done properly" comment-hint="Optional"
+                                submit={verifySubmit}>
+                            </c-cq-sign-seat>
+                        </div>
                     </section>
                 </div>
             </template>
@@ -367,7 +268,6 @@
                     </section>
                 </div>
             </template>
-
             <!-- Complaint at a Glance: the header link, read-only in a pop-up -->
             <template if:true={glanceOpen}>
                 <div class="cq-modal-back" onkeydown={handleGlanceKey}>

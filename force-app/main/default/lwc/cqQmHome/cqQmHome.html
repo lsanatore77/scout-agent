@@ -103,12 +103,21 @@
                             <span class="cq-sub">{p.desc}</span>
                         </section>
                     </template>
+                    <!-- CQ's binders and their folders (Lou, 7 Dec 2026) -->
+                    <c-cq-binders class="span"></c-cq-binders>
                 </div>
 
                 <!-- what needs the person -->
                 <div class="cq-col side">
-                    <section class="cq-card" aria-labelledby="ap">
-                        <div class="cq-sechead"><h2 id="ap" class="cq-card-title nom">Waiting for Your Approval</h2><span class="cq-pill soft neu">{approvalCount}</span></div>
+                    <!-- Approvals, Triage Sign-off and Verify Complaint in one card, as tabs (Lou, 8 Dec 2026) -->
+                    <section class="cq-card" aria-label="Waiting for You">
+                        <div class="aptabs" role="tablist" aria-label="Waiting for you">
+                            <button id="tab-ap" class={apTabCls} role="tab" aria-selected={apSelected} aria-controls="pane-ap" data-tab="approvals" onclick={handleApTab}>Approvals <span class="cq-pill soft neu">{approvalCount}</span></button>
+                            <button id="tab-ts" class={tsTabCls} role="tab" aria-selected={tsSelected} aria-controls="pane-ts" data-tab="signoff" onclick={handleApTab}>Triage Sign-off <span class="cq-pill soft neu">{signoffCount}</span></button>
+                            <button id="tab-vc" class={vcTabCls} role="tab" aria-selected={vcSelected} aria-controls="pane-vc" data-tab="verify" onclick={handleApTab}>Verify Complaint <span class="cq-pill soft neu">{verifyCount}</span></button>
+                        </div>
+                        <template if:true={showApprovals}>
+                        <div id="pane-ap" role="tabpanel" aria-labelledby="tab-ap" class="pane">
                         <template if:true={apError}><div class="cq-msg crit">{apError}</div></template>
                         <template if:true={hasApprovals}>
                             <div class="cq-checks list">
@@ -136,6 +145,63 @@
                             </div>
                         </template>
                         <template if:false={hasApprovals}><p class="cq-note">Nothing is waiting for your approval.</p></template>
+                        </div>
+                        </template>
+                        <!-- the complaints you own whose triage is done: only your sign-off is left (Lou, 8 Dec 2026) -->
+                        <template if:true={showSignoffs}>
+                        <div id="pane-ts" role="tabpanel" aria-labelledby="tab-ts" class="pane">
+                        <template if:true={hasSignoffs}>
+                            <div class="cq-checks list">
+                                <template for:each={signoffRows} for:item="s">
+                                    <div key={s.id} class="cq-check appr">
+                                        <div class="cq-check-body">
+                                            <div class="atop">
+                                                <a href={s.url} data-id={s.id} onclick={handleTriage}>{s.name}</a>
+                                                <span class="age">{s.asked}</span>
+                                            </div>
+                                            <span class="cq-strong">Complaint Triage</span>
+                                            <span class="cq-sub block one" title={s.sub}>{s.subShort}</span>
+                                            <div class="aacts">
+                                                <span class="cq-grow"></span>
+                                                <button class="cq-btn-primary cq-btn-sm" data-id={s.id} onclick={handleTriage}>Sign Off</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                        <template if:false={hasSignoffs}><p class="cq-note">No triage is waiting for your sign-off.</p></template>
+                        </div>
+                        </template>
+                        <!-- the steps on your complaints in Verification, verified or sent back right here (Lou, 8 Dec 2026) -->
+                        <template if:true={showVerifies}>
+                        <div id="pane-vc" role="tabpanel" aria-labelledby="tab-vc" class="pane">
+                        <template if:true={verifyError}><div class="cq-msg crit">{verifyError}</div></template>
+                        <template if:true={hasVerifies}>
+                            <div class="cq-checks list">
+                                <template for:each={verifyRows} for:item="s">
+                                    <div key={s.id} class="cq-check appr">
+                                        <div class="cq-check-body">
+                                            <div class="atop">
+                                                <a href={s.url} data-id={s.complaintId} onclick={handleRecord}>{s.complaintName}</a>
+                                                <span class="age">{s.asked}</span>
+                                            </div>
+                                            <span class="cq-strong">{s.what}</span>
+                                            <span class="cq-sub block one" title={s.sub}>{s.subShort}</span>
+                                            <div class="aacts">
+                                                <a href={s.url} class="cq-link" data-id={s.complaintId} onclick={handleRecord}>Review</a>
+                                                <span class="cq-grow"></span>
+                                                <button class="cq-btn-outline cq-btn-sm" data-id={s.id} onclick={handleStepBackOpen}>Send Back</button>
+                                                <button class="cq-btn-primary cq-btn-sm" data-id={s.id} onclick={handleVerifyOpen}>Verify</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                        <template if:false={hasVerifies}><p class="cq-note">No complaint step is waiting for your verification.</p></template>
+                        </div>
+                        </template>
                     </section>
 
                     <section class="cq-card" aria-labelledby="ny">
@@ -179,6 +245,52 @@
                     </div>
                     <footer class="cq-modal-foot">
                         <button class="cq-btn-outline" onclick={handleSignClose}>Cancel</button>
+                    </footer>
+                </section>
+            </div>
+        </template>
+
+        <!-- Verify a complaint step: the signature seat in a popup, signed when CQ's policy asks (CqComplaintSteps.verify) -->
+        <template if:true={verifying}>
+            <div class="cq-modal-back" onkeydown={handleVerifyKey}>
+                <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="vt">
+                    <header class="cq-modal-head">
+                        <h2 id="vt" class="cq-modal-title">Verify {verifying.step}</h2>
+                        <span class="cq-sub block">{verifying.complaintName}<template if:true={verifying.recordName}> &middot; {verifying.recordName}</template></span>
+                        <button class="cq-modal-x" onclick={handleVerifyClose} aria-label="Close">&times;</button>
+                    </header>
+                    <div class="cq-modal-body">
+                        <c-cq-sign-seat record-id={verifying.complaintId} policy-key={complaintKey} actions={verifyActions}
+                            seat="Verified By" person={myName} sub={verifying.step} status="Your Signature" tone="you" mine short-meaning
+                            meaning="this step was done properly" comment-hint="Optional." ref={verifying.id} submit={verifySubmit}>
+                        </c-cq-sign-seat>
+                    </div>
+                    <footer class="cq-modal-foot">
+                        <button class="cq-btn-outline" onclick={handleVerifyClose}>Cancel</button>
+                    </footer>
+                </section>
+            </div>
+        </template>
+
+        <!-- Send a complaint step back: CQ's Redo reopens it for its assignee, with the reason (CqComplaintSteps.sendBack) -->
+        <template if:true={stepBack}>
+            <div class="cq-modal-back" onkeydown={handleStepBackKey}>
+                <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="sbt">
+                    <header class="cq-modal-head">
+                        <h2 id="sbt" class="cq-modal-title">Send Back {stepBack.step}</h2>
+                        <span class="cq-sub block">{stepBack.complaintName}<template if:true={stepBack.recordName}> &middot; {stepBack.recordName}</template></span>
+                        <button class="cq-modal-x" onclick={handleStepBackClose} aria-label="Close">&times;</button>
+                    </header>
+                    <div class="cq-modal-body">
+                        <label class="cq-field"><span class="cq-label">What Needs More Work?<span class="cq-req">*</span></span>
+                            <textarea rows="3" oninput={handleStepBackWhy}></textarea>
+                            <span class="cq-hint">The step reopens for {stepBackWho}, who sees this reason.</span>
+                        </label>
+                        <template if:true={stepBackError}><div class="cq-msg crit">{stepBackError}</div></template>
+                    </div>
+                    <footer class="cq-modal-foot">
+                        <button class="cq-btn-outline" onclick={handleStepBackClose}>Cancel</button>
+                        <button class="cq-btn-primary" onclick={handleStepBackSend} disabled={cantStepBack}>Send Back</button>
                     </footer>
                 </section>
             </div>

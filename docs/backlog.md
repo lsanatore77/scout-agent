@@ -418,3 +418,72 @@ Related decisions, same day:
 - One generic Decision Tree workspace for any CQ decision tree (CQ: Task Question -> Answer Option -> Next Question; per complaint Decision Tree + DT Answer; Reportable result).
 - Org today has one complaint queue: CQ Complaints Default Queue (Complaint, PHR, Investigation, Complaint Regulatory, Task). The role queues do not exist yet.
 - Triage built (7 Dec 2026): CqComplaintTriage + c-cq-complaint-triage, shown by the complaint workspace while Stage = Triage. Popup Create now submits (CQ `submit`); finish runs `takeownershipandinitiate`. Tried on COM-0000000037 by REST (CQ cleared the Description on insert: the popup now puts it back). Test complaint for Lou: COM-0000000038. Not yet: the Inbox does not list Triage complaints owned by a queue; the popup's done screen still says "in your Inbox".
+
+## Training (Lou, 7 Dec 2026; not started)
+Large; built one piece at a time. Everything known so far, the decisions, the modes and the order are in docs/training.md.
+
+## Controlled documents: PDFs (Lou, 7 Dec 2026)
+- A document whose main file is a PDF works with the binder viewer as it is (tested with SOP-PDF-001[001], made in dev on 7 Dec).
+- CQ's own PDF copy (Secondary Content = Auto) has never produced a PDF in dev. If we turn it on from our screens, we must also set
+  Secondary Format Setting (CQ_Portrait, CQ_Landscape or CQ_Landscape_11x17): Auto with that left empty makes CQ fail on Submit with
+  "Attempt to de-reference a null object" (found on PROC-000001[002], 7 Dec; put back to Disabled).
+- Binder thumbnail: a LightningModal cannot navigate, so c-cq-binder-folder closes with { fileId } and c-cq-binders opens the viewer.
+- Lou, 7 Dec: leave CQ's PDF copy as it is in dev; test it again in another org.
+
+## Complaints in the Inbox (Lou, 7 Dec 2026)
+- My Records splits In Progress by open step: Product History Review, Investigation, and Other (every Decision Tree step and any other kind; the row names the step). Both buttons still open the complaint page, which cannot open on a chosen step yet.
+- The 8 old Draft complaints in dev (COM-0000000002, 008-013, 030) were submitted to Triage on 7 Dec, so there is triage work to try.
+- CQ's complaint flow submits one complaint per save: submitting several in one update fails ("Expected only one CQTaskRequest"). Any bulk submit must go one at a time.
+
+## Complaints after triage (Lou, 8 Dec 2026; mockup "Create a Complaint Mockup", boards Owner Overview and Verification)
+- Owner page after triage: Overview (one row per CQ step: assignee, status, due, Open, Reassign; the owner can work any step),
+  Respond to Customer, Verification (verify or send back each finished step, then Close at the bottom, as for NCs).
+- Every step must be complete before In Progress -> Verification: our screens, plus a guard (trigger) for CQ's own Complete.
+  COM-0000000032-034 reached Verification with Draft steps through CQ's Complete (3 Dec), so CQ alone does not stop it.
+  Open question: does Send Back from Verification take the complaint back to In Progress?
+- Verification here is a check that the steps were done and agree; effectiveness belongs to a CAPA opened from the Investigation.
+- Corrections (fixes for this complaint) are extra steps: + Add a Correction at triage (Assign and Finish) and on the Overview.
+  They use the org's own Complaint Management Step templates of Task Type "Task", listed by their names; none: a line for the admin.
+- CQ Task template "Correction" (a4kW4000000hR9pIAE) made in dev for testing: Complaint Management Step, Task, Step 1, 5 days,
+  INACTIVE, because CQ seems to add every active step template to every new complaint (not yet tested).
+- Later (Lou, 8 Dec): a setup or pre-deploy script that creates the CQ Task templates we rely on (Correction first) when an org
+  has none, since templates are records and cannot ship in the package. Active or inactive: decide after testing how CQ adds them.
+- Finish Triage is signed when CQ's policy asks (action takeownershipandinitiate) and checks only what it needs, because CQ's
+  move out of triage uses most of the 100-query limit (hit 101 on COM-0000000002 before the change).
+- A complaint code must have Type = Complaint Code, or CQ refuses the Investigation it creates at Finish Triage ("Defect Code
+  does not match filter criteria"). Intermittent Power Loss and Balloon Failed to Deflate were fixed in dev on 8 Dec.
+  Idea: warn on triage Review when the complaint's code is not a Complaint Code.
+- Built (8 Dec, dev): the workspace after triage is Overview / Respond to Customer / Verification (c-cq-complaint-steps, the same
+  table on both; CqComplaintSteps). Verify is our own signed action (verifystep; Lou chose it over CQ's Step Review, which needs
+  Review Required on the template); the verification is a Record Activity row, since CQ locks a complete step. Send Back runs
+  CQ's own Redo (invocable SQX_Complaint_Task_Redo). Close waits for every step verified and the reply. Not yet tried in dev on a
+  complaint whose steps are all complete (none exists): Redo's effect on the stage is unchecked.
+- Escalate to CAPA on a complaint (Lou, 8 Dec): mockup first. Few CAPAs: link to an existing one first, Not Needed with a reason,
+  Request a New CAPA as the rare path (approved by a CAPA owner). The strip on the Overview, the decision shown again on Verification.
+  Unchecked: whether CQ's CAPA Escalation checkbox creates a CAPA by itself.
+- Source case on close: leave, log, or close it too. Not decided.
+- Built (8 Dec, dev): the decision tree step (FDA) runs inside the complaint workspace (c-cq-decision-tree, CqDecisionTree):
+  CQ's own questions, branching and outcomes, two to a row, CQ.AI suggestions by rule, saved the way CQ's "Run Decision Tree"
+  flow saves (Question Responses, CQ's helper for the answers, Decision Tree + Answers Saved, step activity rundecisiontree).
+  Checked with a rollback-only test on COM-0000000036's FDA step: Not Reportable completes the step; Reportable also makes CQ
+  create "US:30-Day MDR". CQ's own save action (CQUI_Decision_Tree_Action_Processor) is not callable from our code.
+  Not yet tried on a real complaint in the UI: no complaint outside Triage has an open FDA step in dev.
+- Correction steps (CQ Task type "Task") have no page yet: next after the decision tree.
+
+## Demo Guide (Lou, 8 Dec 2026)
+- Proof of concept built in dev: tab "Demo Guide" (CQ_Demo_Guide, LWC cqDemoGuide, Apex CqDemoGuide). Processes (Complaints,
+  Nonconformance, Quality Home and Inbox) with use-case cards: story, talking points, Start Demo. A card names its record by
+  number; CqDemoGuide finds it in this org with its stage now, and the card warns when the record has moved past the stage the
+  demo expects (reset it). Start Demo opens the record at the right step (c__step=triage for a complaint in Triage, c__part for an
+  NC's Disposition/Investigate side) or a page (Inbox views, Report a Nonconformance, Quality Home).
+- If wanted for every org: move the use cases from the component into a list each org keeps (custom metadata or a small object),
+  with the record as a lookup plus its number as the fallback; and decide how demo records are reset (button or script).
+- The talking points are Claude's drafts from what was built; demoers should rewrite them.
+
+## Verify from Quality Home and the Inbox (Lou, 8 Dec 2026)
+- Built in dev: CqVerifyInbox.mine() lists the complete, not yet verified steps on the complaints you own in Verification.
+  Quality Home: a third tab, Verify Complaint, on the Waiting for You card; one row per step with Verify (signs in a popup
+  when CQ's policy asks, CqComplaintSteps.verify) and Send Back (reason, CQ's Redo). Inbox: a view, Waiting for
+  Verification (Complaints process); Verify opens the complaint, which lands on its Verification page.
+- Not yet: the pin for Waiting for Verification (CqTriageInbox.pinView does not know the view); CqVerifyInboxTest only covers
+  the empty case (a complaint in Verification needs CQ's own flow to set up).

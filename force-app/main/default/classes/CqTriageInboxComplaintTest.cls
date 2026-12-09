@@ -25,6 +25,13 @@ private class CqTriageInboxComplaintTest {
         CqTriageInbox.Row a = new CqTriageInbox.Row(); a.complaint = true; a.stage = 'Triage';
         CqTriageInbox.Row b = new CqTriageInbox.Row(); b.complaint = true; b.stage = 'Closure Review';
         System.assert(CqTriageInbox.order(a) < CqTriageInbox.order(b), 'CQ order');
+        // In Progress is split by open step: each step kind has its own place between Triage and Verification
+        CqTriageInbox.Row p = new CqTriageInbox.Row(); p.complaint = true; p.stage = 'Product History Review';
+        CqTriageInbox.Row i = new CqTriageInbox.Row(); i.complaint = true; i.stage = 'Investigation';
+        CqTriageInbox.Row v = new CqTriageInbox.Row(); v.complaint = true; v.stage = 'Verification';
+        CqTriageInbox.Row o = new CqTriageInbox.Row(); o.complaint = true; o.stage = 'Other';
+        System.assert(CqTriageInbox.order(a) < CqTriageInbox.order(p) && CqTriageInbox.order(p) < CqTriageInbox.order(i), 'steps after Triage');
+        System.assert(CqTriageInbox.order(i) < CqTriageInbox.order(o) && CqTriageInbox.order(o) < CqTriageInbox.order(v), 'Other after Investigation, before Verification');
     }
 
     @IsTest

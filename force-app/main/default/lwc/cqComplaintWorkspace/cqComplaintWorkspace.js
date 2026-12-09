@@ -1,9 +1,8 @@
-import { LightningElement, api } from 'lwc';
+import { LightningElement, api, wire } from 'lwc';
+import { CurrentPageReference } from 'lightning/navigation';
 import { notifyRecordUpdateAvailable } from 'lightning/uiRecordApi';
+import { askPolicies } from 'c/cqEsign';
 import getView from '@salesforce/apex/CqComplaintWorkspace.getView';
-import searchComplaints from '@salesforce/apex/CqComplaintWorkspace.searchComplaints';
-import saveDecision from '@salesforce/apex/CqComplaintDecide.saveDecision';
-import setFieldAction from '@salesforce/apex/CqComplaintDecide.setFieldAction';
 import getState from '@salesforce/apex/CqComplaintClose.getState';
 import saveReply from '@salesforce/apex/CqComplaintClose.saveReply';
 import writeAgain from '@salesforce/apex/CqComplaintClose.writeAgain';
@@ -14,52 +13,50 @@ import closeComplaint from '@salesforce/apex/CqComplaintClose.closeComplaint';
 import sendToApprover from '@salesforce/apex/CqComplaintClose.sendToApprover';
 import sendBack from '@salesforce/apex/CqComplaintClose.sendBack';
 import takeBack from '@salesforce/apex/CqComplaintClose.takeBack';
+import loadSteps from '@salesforce/apex/CqComplaintSteps.load';
+import verifyStep from '@salesforce/apex/CqComplaintSteps.verify';
+import sendStepBack from '@salesforce/apex/CqComplaintSteps.sendBack';
+import reassignStep from '@salesforce/apex/CqComplaintSteps.reassign';
 
-const STEPS = ['Is It a Complaint?', 'Product History', 'Investigate', 'Respond to Customer', 'Close'];
+// After triage (Lou, 8 Dec 2026): the owner's Overview, Respond to Customer, and Verification with the close inside it
+const STEPS = ['Overview', 'Respond to Customer', 'Verification'];
 const GLANCE = 'Complaint at a Glance';
 const ASK = {
-    'Is It a Complaint?': 'Is this a complaint or an inquiry?,What kind of problem is this?,What else is open on this lot?',
+    'Overview': 'Where does this complaint stand?,What is still open?,What else is open on this lot?',
+    'Verification': 'Is anything missing before I close this?,Summarize what each step found',
     'Complaint at a Glance': 'Summarize this complaint,What else is open on this lot?'
 };
-const RES = [
-    { v: 'Complaint', d: 'A product did not meet its claims for quality, safety or performance after release.' },
-    { v: 'Inquiry', d: 'A question, not a problem with the product.' },
-    { v: 'Feedback', d: 'A suggestion or comment; nothing failed.' },
-    { v: 'Duplicate', d: 'Already reported on another complaint.' }
-];
-const TYPES = [
-    { v: 'Product Quality', d: 'The device failed or did not work as intended.' },
-    { v: 'Adverse Event', d: 'Someone was hurt, or could have been.' },
-    { v: 'Customer Dissatisfaction', d: 'Delivery, service or packaging, not the device working.' }
-];
+// Verify is our own action on the complaint, signed when CQ's policy asks (CqComplaintSteps)
+const SIGN_KEY = 'compliancequest__SQX_Complaint__c';
+const VERIFY = 'verifystep';
 
 /**
- * CQ.AI Complaint workspace (board 36, Lou 2 Dec). Five steps in the shared frame (c-cq-ws-shell); step 1, Is It a
- * Complaint?, is built: what was reported beside CQ.AI's suggestion, then CQ's Resolution and Complaint Type as radio rows.
- * The other steps are next. Complaint at a Glance is the header link (read-only pop-up), as on Triage.
+ * CQ.AI Complaint workspace after triage (Lou, 8 Dec 2026). While CQ has the complaint in Triage, c-cq-complaint-triage
+ * shows instead (the decision, reportability and who does each step are made there). After it, three steps in the shared
+ * frame (c-cq-ws-shell): Overview, the owner's page with every CQ step in one table (c-cq-complaint-steps: open any step,
+ * reassign one that is not complete); Respond to Customer, the reply; and Verification, the same table once every step is
+ * complete, where the owner verifies each step or sends it back, then closes the complaint below it.
  */
 export default class CqComplaintWorkspace extends LightningElement {
     @api recordId;
     v;
+    st;              // the steps (CqComplaintSteps.View)
     loadError;
     error;
     notice;
     step = 0;
     seen = { 0: true };
-    resolution;
-    ctype;
-    saving = false;
+    placed = false;
     glanceOpen = false;
-    dupOf;
-    dupTerm = '';
-    dupFound = [];
-    faAsking = false;
-    faReason = '';
-    faDecision = 'Sent for Review';
-    decReason = '';
-    faBusy = false;
-    faError;
-    // steps 4 and 5
+    stepBusy = false;
+    // steps: reassign, verify and send back
+    reStepId;
+    reWho = '';
+    backStepId;
+    backStepWhy = '';
+    verifyStepId;
+    verifyOpen = false;
+    // Respond and Close
     cs;
     subj = '';
     body = '';
@@ -78,6 +75,13 @@ export default class CqComplaintWorkspace extends LightningElement {
     backAsking = false;
     backReason = '';
 
+    /**
+     * c__step=triage in the link (the Inbox sets it when it opens a complaint in Triage, Lou 8 Dec 2026): the triage screen
+     * starts loading at once instead of after this component has read the stage, which saves one wait. Once the stage is
+     * read it decides, so a stale link still lands on the right screen.
+     */
+    triageHint = false;
+    @wire(CurrentPageReference) setRef(ref) { this.triageHint = !!ref && !!ref.state && ref.state.c__step === 'triage'; }
     connectedCallback() { this.load(); }
     // A textarea's value is set here: binding value={...} on a textarea can leave it blank when the text arrives after first paint.
     renderedCallback() {
@@ -85,7 +89,7 @@ export default class CqComplaintWorkspace extends LightningElement {
             if (el && el.value !== (text || '') && this.template.activeElement !== el) { el.value = text || ''; }
         };
         put(this.template.querySelector('textarea.letter'), this.body);
-        put(Array.from(this.template.querySelectorAll('textarea')).find((t) => t.rows === 5), this.summary);
+        put(this.template.querySelector('textarea.closesum'), this.summary);
     }
     async loadState() {
         try {
@@ -102,14 +106,21 @@ export default class CqComplaintWorkspace extends LightningElement {
         this.approverId = cs.approverId || (cs.approvers && cs.approvers.length ? cs.approvers[0].id : undefined);
         this.who = cs.asked ? 'approver' : this.who;
     }
+    async loadSteps() {
+        try { this.st = await loadSteps({ recordId: this.recordId }); }
+        catch (e) { this.error = this.msg(e, 'Could not read the steps.'); }
+    }
     async load() {
         try {
             this.v = await getView({ recordId: this.recordId });
             this.loadError = undefined;
-            this.resolution = this.v.resolution || this.v.suggestResolution;
-            this.ctype = this.v.complaintType || this.v.suggestType;
-            this.dupOf = this.v.parentId;
-            if (!this.cs) { this.loadState(); }
+            if (this.v.stage === 'Triage') { return; }
+            await Promise.all([this.cs ? Promise.resolve() : this.loadState(), this.loadSteps()]);
+            // the page opens on Verification once CQ has every step complete, and after the close
+            if (!this.placed) {
+                this.placed = true;
+                if (this.v.stage === 'Verification' || (this.st && this.st.closed)) { this.go(2); }
+            }
         } catch (e) { this.loadError = this.msg(e, 'Could not read this complaint.'); }
     }
     msg(e, f) { return (e && e.body && e.body.message) || (e && e.message) || f; }
@@ -117,10 +128,10 @@ export default class CqComplaintWorkspace extends LightningElement {
     href(id) { return '/lightning/r/' + id + '/view'; }
 
     get ready() { return !!this.v; }
-    /** Triage (Lou, 7 Dec 2026): c-cq-complaint-triage shows while CQ has the complaint in Triage; finishing it reloads into Product History. */
-    get isTriage() { return !!this.v && this.v.stage === 'Triage'; }
+    /** Triage (Lou, 7 Dec 2026): c-cq-complaint-triage shows while CQ has the complaint in Triage; finishing it reloads into the Overview. */
+    get isTriage() { return this.v ? this.v.stage === 'Triage' : this.triageHint && !this.loadError; }
     get showWorkspace() { return !!this.v && this.v.stage !== 'Triage'; }
-    async handleTriageDone() { await this.load(); this.go(1); }
+    async handleTriageDone() { await this.load(); this.go(0); }
     get readOnly() { return !this.v.canWork; }
     get headerFields() {
         return [
@@ -135,35 +146,33 @@ export default class CqComplaintWorkspace extends LightningElement {
     handleShellOpen(event) { window.open(this.href(event.detail), '_blank'); }
 
     // rail and footer
-    get decided() { return !!this.v.resolution && (this.v.resolution !== 'Complaint' || !!this.v.complaintType); }
+    get hasSt() { return !!this.st; }
+    get stepCount() { return this.st ? this.st.rows.length : 0; }
+    get overviewDone() { return !!this.st && this.st.allComplete; }
+    get overviewSub() {
+        if (!this.st) { return '…'; }
+        if (!this.stepCount) { return 'No Steps'; }
+        return this.st.completeCount + ' of ' + this.stepCount + ' Complete';
+    }
+    get verifySub() {
+        if (this.isClosed) { return this.closeSub; }
+        if (!this.st) { return '…'; }
+        if (!this.st.inVerification) { return 'After Every Step'; }
+        if (this.cs && this.cs.asked) { return this.closeSub; }
+        return this.st.verifiedCount + ' of ' + this.stepCount + ' Verified';
+    }
     get railSteps() {
-        const subs = [this.decided ? this.v.resolution + (this.v.complaintType ? ' · ' + this.v.complaintType : '') : 'Not Decided',
-            this.phrSub, this.invSub, this.replySub, this.closeSub];
-        return STEPS.map((label, i) => ({ label, sub: subs[i], done: (i === 0 && this.decided) || (i === 1 && !!this.v.phrComplete) || (i === 2 && !!this.v.invComplete) || (i === 3 && this.replyDone) || (i === 4 && this.isClosed), active: i === this.step }));
+        const subs = [this.overviewSub, this.replySub, this.verifySub];
+        const done = [this.overviewDone, this.replyDone, this.isClosed];
+        return STEPS.map((label, i) => ({ label, sub: subs[i], done: done[i], active: i === this.step }));
     }
-    get decidedText() { return this.railSteps[0].sub; }
-    get progress() { return ((this.decided ? 1 : 0) + (this.v.phrComplete ? 1 : 0) + (this.v.invComplete ? 1 : 0) + (this.replyDone ? 1 : 0) + (this.isClosed ? 1 : 0)) + ' of ' + STEPS.length + ' steps complete'; }
-    // step 2: Product History
-    get phrSub() {
-        if (!this.v.phrId) { return 'No Review Yet'; }
-        return this.v.phrComplete ? 'Complete' : (this.v.phrPending > 0 ? this.v.phrPending + ' Checklist Pending' : 'In Progress');
-    }
-    get showHistory() { return this.step === 1; }
-    get hasPhr() { return !!this.v.phrId; }
-    get noPhr() { return !this.v.phrId; }
-    get phrLink() { return this.href(this.v.phrId); }
-    get phrTag() { return this.v.phrComplete ? { text: 'Complete', cls: 'cq-pill soft pos' } : { text: this.v.phrStatus || 'In Progress', cls: 'cq-pill soft warn' }; }
-    get phrLines() {
-        return [
-            { key: 'rr', label: 'Relevant Records', value: this.v.phrAdded + ' added' },
-            { key: 'ck', label: 'Checklist', value: this.v.phrPending + ' pending' },
-            { key: 'su', label: 'PHR Summary', value: this.v.phrSummary ? 'Written' : 'Not written' },
-            { key: 'ow', label: 'Owner', value: this.dash(this.v.phrOwner) }
-        ];
-    }
-    get hasStandsOut() { return !!this.v.standsOut; }
-    handleOpenPhr() { window.location.assign(this.href(this.v.phrId)); }
-    get nextLabel() { return this.step === 0 ? 'Next: ' + STEPS[1] : 'Next'; }
+    get reportedLine() { return this.dash(this.v.accountName) + (this.v.awareDate ? ' · ' + new Date(this.v.awareDate + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''); }
+    get hasRelated() { return this.v.related && this.v.related.length > 0; }
+    get relatedRows() { return (this.v.related || []).map((r) => ({ ...r, href: this.href(r.id), line: r.kind + (r.title ? ': ' + r.title : '') })); }
+    get decidedText() { return this.v.resolution ? this.v.resolution + (this.v.complaintType ? ' · ' + this.v.complaintType : '') : 'Not Decided'; }
+    get progress() { return [this.overviewDone, this.replyDone, this.isClosed].filter((x) => x).length + ' of ' + STEPS.length + ' steps complete'; }
+    get blocker() { return null; }
+    get nextLabel() { return 'Next'; }
     get cantBack() { return this.step === 0; }
     get cantNext() { return this.step >= STEPS.length - 1; }
     get askStep() { return this.glanceOpen ? GLANCE : STEPS[this.step]; }
@@ -172,177 +181,122 @@ export default class CqComplaintWorkspace extends LightningElement {
     handleGlance() { this.glanceOpen = true; }
     handleGlanceClose() { this.glanceOpen = false; }
     handleGlanceKey(event) { if (event.key === 'Escape') { this.glanceOpen = false; } }
-    go(i) { this.step = i; this.seen = { ...this.seen, [i]: true }; this.error = undefined; this.notice = undefined; }
+    go(i) { this.treeStepId = undefined; this.step = i; this.seen = { ...this.seen, [i]: true }; this.error = undefined; this.notice = undefined; }
     handleStep(event) { this.go(Number(event.detail)); }
     handleBack() { if (this.step > 0) { this.go(this.step - 1); } }
     handleNext() { if (this.step < STEPS.length - 1) { this.go(this.step + 1); } }
-    get showDecide() { return this.step === 0; }
-    // step 3: Investigate
-    get invSub() {
-        if (!this.v.invId) { return 'No Investigation Yet'; }
-        return this.v.invComplete ? 'Complete' : (this.v.invStatus || 'In Progress');
-    }
-    get showInvestigate() { return this.step === 2; }
-    get hasInv() { return !!this.v.invId; }
-    get noInv() { return !this.v.invId; }
-    get invTag() { return this.v.invComplete ? { text: 'Complete', cls: 'cq-pill soft pos' } : { text: this.v.invStatus || 'In Progress', cls: 'cq-pill soft warn' }; }
-    get invLines() {
-        return [
-            { key: 'it', label: 'Investigation Task', value: this.dash(this.v.invTaskStatus) },
-            { key: 'iw', label: 'Investigator', value: this.dash(this.v.invOwner) },
-            { key: 'ic', label: 'Root Causes', value: this.v.invCauses + ' found' },
-            { key: 'ia', label: 'Action Plans', value: this.v.invPlans + ' planned' },
-            { key: 'in', label: 'Conclusion', value: this.dash(this.v.invConclusion) }
-        ];
-    }
-    get manyInv() { return this.v.invCount > 1; }
-    get invMany() { return this.v.invCount + ' investigations are linked to this complaint. This is the one CQ names on its Investigation task.'; }
-    get undecided() { return !this.decided; }
-    get hasInvStands() { return !!this.v.standsOut; }
-    handleOpenInv() { window.location.assign(this.href(this.v.invId)); }
 
-    // step 1: Field Action Review, the same card as on a nonconformance (the complaint is another source of the same review)
-    get fa() { return this.v.fa || {}; }
-    get faOff() { return this.fa.enabled !== true; }
-    get faCls() { return 'kard' + (this.faOff ? ' off' : ''); }
-    get faHasReview() { return !this.faOff && !!this.fa.reviewId; }
-    get faState() {
-        if (this.faOff) { return 'Turned off'; }
-        if (this.faAsking) { return 'Sending for review'; }
-        return this.fa.status || (this.fa.reviewId ? 'Review opened' : 'Not set');
+    // ---------------------------------------------------------------- step 1: Overview
+    get showOverview() { return this.step === 0; }
+    // a decision tree step opens here, in place of the Overview's table; Back or finishing returns to the table
+    treeStepId;
+    get showTree() { return this.step === 0 && !!this.treeStepId; }
+    get showOverviewBody() { return this.step === 0 && !this.treeStepId; }
+    handleOpenTree(event) { this.go(0); this.treeStepId = event.detail; }
+    handleTreeBack() { this.treeStepId = undefined; }
+    async handleTreeDone() {
+        this.treeStepId = undefined;
+        this.notice = 'Decision tree saved. CQ completed the step.';
+        await this.loadSteps();
+        try { await notifyRecordUpdateAvailable([{ recordId: this.recordId }]); } catch (e) { /* refreshes later */ }
+        this.v = await getView({ recordId: this.recordId });
+        this.loadState();
     }
-    get faDecided() { return this.fa.reviewStatus === 'Decided' || (this.fa.reviewStatus === 'Withdrawn' && !!this.fa.reviewOutcome); }
-    get faLocked() { return this.faBusy || this.faOff || this.readOnly || (this.fa.status === 'Sent for Review' && this.faDecided); }
-    get faOpts() {
-        const sug = this.fa.suggestion;
-        return [['Not Needed', 'Not Needed'], ['Sent for Review', 'Send for Review']].map(([id, label]) => ({
-            id, label, cls: 'cq-chip' + (sug === label ? ' ai' : ''),
-            pressed: String(this.faAsking ? id === this.faDecision : this.fa.status === id), off: this.faLocked
-        }));
+    get hasStandsOut() { return !!this.v.standsOut; }
+    get stepRows() { return this.st ? this.st.rows : []; }
+    get canWorkSteps() { return !!this.st && this.st.canWork; }
+    get overviewTag() {
+        if (!this.st) { return { text: '…', cls: 'cq-pill soft neu' }; }
+        return this.st.allComplete ? { text: 'All Complete', cls: 'cq-pill soft pos' } : { text: this.overviewSub, cls: 'cq-pill soft warn' };
     }
-    get faCannotSend() { return this.faBusy || !this.faReason.trim(); }
-    get faReviewLine() { return this.fa.reviewName + (this.fa.reviewStatus ? ' · ' + (this.faDecided && this.fa.reviewOutcome ? 'Decided: ' + this.fa.reviewOutcome : this.fa.reviewStatus) : ''); }
-    get faDoneNote() {
-        if (!this.fa.status || this.faOff) { return null; }
-        const who = this.fa.setBy ? ' by ' + this.fa.setBy : '';
-        return this.fa.status === 'Sent for Review' ? 'Sent for review' + who + '. Reason: ' + (this.fa.reason || '') : 'Set to Not Needed' + who + '.';
+    get overviewNote() {
+        if (!this.st) { return ''; }
+        if (this.st.allComplete && this.stepCount) { return 'Every step is complete. Verify each one on the Verification page, then close the complaint there.'; }
+        return 'Open a step to work on it, as its assignee would. When every step is complete, CQ moves the complaint to Verification.';
     }
-    handleFaOpen(event) { window.open(this.href(event.currentTarget.dataset.id), '_blank'); }
-    handleFaPick(event) {
-        const id = event.currentTarget.dataset.id;
-        if (this.faLocked || id === this.fa.status) { return; }
-        if (id === 'Sent for Review' || this.fa.suggestion === 'Send for Review') { this.faDecision = id; this.faAsking = true; this.faReason = ''; this.faError = undefined; }
-        else { this.saveFa('Not Needed', null); }
-    }
-    handleFaCancel() { this.faAsking = false; this.faError = undefined; }
-    handleFaKey(event) { if (event.key === 'Escape') { this.handleFaCancel(); } }
-    handleFaReason(event) { this.faReason = event.target.value; }
-    handleFaSend() { if (!this.faCannotSend) { this.saveFa(this.faDecision, this.faReason.trim()); } }
-    // the same box asks for the review's reason, or why Not Needed differs from CQ.AI's suggestion to send it
-    get faSending() { return this.faDecision === 'Sent for Review'; }
-    get faDialogTitle() { return this.faSending ? 'Send for Field Action Review' : 'Not Needed: Different From CQ.AI'; }
-    get faDialogLabel() { return this.faSending ? 'Why Does This Need Field Action Review?' : 'Why Did You Choose Differently From CQ.AI?'; }
-    get faDialogHint() { return this.faSending ? 'For example: the same lot reached more than one customer' : 'For example: the lot never left the building'; }
-    get faDialogNote() { return this.faSending ? 'The reviewer sees this reason. Sending opens a Field Action Review for this complaint.' : 'CQ.AI suggested sending this for review. Your reason is kept in the Audit Trail.'; }
-    get faDialogButton() { return this.faSending ? 'Send for Review' : 'Save Not Needed'; }
-    async saveFa(decision, reason) {
-        this.faBusy = true; this.faError = undefined;
+    /** Product History Review: completed here (c-cq-phr-complete), as before, while its step is open */
+    get phrOpen() { return !!this.v.phrId && !this.v.phrComplete; }
+    handleStepOpen(event) { window.location.assign(this.href(event.detail)); }
+    async runStep(fn, okText) {
+        this.stepBusy = true; this.error = undefined; this.notice = undefined;
         try {
-            this.v = await setFieldAction({ recordId: this.recordId, decision, reason });
-            this.faAsking = false;
+            this.st = await fn();
+            this.notice = okText;
             try { await notifyRecordUpdateAvailable([{ recordId: this.recordId }]); } catch (e) { /* refreshes later */ }
-        } catch (e) { this.faError = this.msg(e, 'The choice was not saved.'); }
-        this.faBusy = false;
+            this.loadState();
+            return true;
+        } catch (e) { this.error = this.msg(e, 'That did not work.'); return false; }
+        finally { this.stepBusy = false; }
+    }
+    rowOf(id) { return (this.stepRows || []).find((r) => r.id === id) || {}; }
+    get peopleOpts() { return ((this.st && this.st.people) || []).map((p) => ({ value: p.value, label: p.label, selected: p.value === this.reWho })); }
+    get reOpen() { return !!this.reStepId; }
+    get reTitle() { return 'Reassign ' + (this.rowOf(this.reStepId).name || 'Step'); }
+    get cantRe() { return this.stepBusy || !this.reWho; }
+    handleReassign(event) { this.reStepId = event.detail; this.reWho = this.rowOf(event.detail).assigneeId || ''; }
+    handleReWho(event) { this.reWho = event.target.value; }
+    handleReCancel() { this.reStepId = undefined; }
+    handleReKey(event) { if (event.key === 'Escape') { this.reStepId = undefined; } }
+    async handleReSave() {
+        if (this.cantRe) { return; }
+        const name = this.rowOf(this.reStepId).name;
+        if (await this.runStep(() => reassignStep({ stepId: this.reStepId, userId: this.reWho }), name + ' reassigned.')) { this.reStepId = undefined; }
     }
 
-    // step 1
-    get reportedLine() { return this.dash(this.v.accountName) + (this.v.awareDate ? ' · ' + new Date(this.v.awareDate + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''); }
-    get hasRelated() { return this.v.related && this.v.related.length > 0; }
-    get relatedRows() { return (this.v.related || []).map((r) => ({ ...r, href: this.href(r.id), line: r.kind + (r.title ? ': ' + r.title : '') })); }
-    get sugLine() {
-        if (!this.v.suggestResolution) { return null; }
-        return this.v.suggestResolution === 'Complaint' ? 'A complaint, ' + (this.v.suggestType || '').toLowerCase() + '.' : 'An ' + this.v.suggestResolution.toLowerCase() + '.';
+    // ---------------------------------------------------------------- step 3: Verification
+    get showVerification() { return this.step === 2 && !!this.cs && !!this.st; }
+    get inVerification() { return !!this.st && this.st.inVerification; }
+    get notYetVerification() { return !!this.st && !this.st.inVerification && !this.st.closed; }
+    get waitLine() {
+        return 'Verification opens when every step is complete. ' + this.st.completeCount + ' of ' + this.stepCount + ' steps are complete so far.';
     }
-    opts(list, chosen, sug) {
-        return list.map((o) => ({ value: o.v, desc: o.d, ai: o.v === sug, checked: String(o.v === chosen), cls: 'rrow' + (o.v === chosen ? ' on' : '') }));
-    }
-    get resOpts() { return this.opts(RES, this.resolution, this.v.suggestResolution); }
-    get typeOpts() { return this.opts(TYPES, this.ctype, this.v.suggestType); }
-    // possible duplicates (always on screen) and the picker
-    get hasDups() { return this.v.dups && this.v.dups.length > 0; }
-    get noDups() { return !this.hasDups; }
-    get dupCount() { return this.v.dups.length + ' found'; }
-    dupRow(d) {
-        const tags = [];
-        if (d.fromCq) { tags.push({ k: 'cq', text: '✦ CQ.AI', cls: 'src ai' }); }
-        if (d.sameLot) { tags.push({ k: 'lot', text: 'Same lot', cls: 'src' }); }
-        if (d.samePart && !d.sameLot) { tags.push({ k: 'part', text: 'Same part', cls: 'src' }); }
-        return { ...d, href: this.href(d.id), tags, on: d.id === this.dupOf, rowCls: 'relrow' + (d.id === this.dupOf && this.isDuplicate ? ' picked' : ''), checked: String(d.id === this.dupOf) };
-    }
-    get dupRows() { return (this.v.dups || []).map((d) => this.dupRow(d)); }
-    get pickRows() {
-        const seen = new Set(); const out = [];
-        (this.dupTerm ? this.dupFound : this.v.dups || []).forEach((d) => { if (!seen.has(d.id)) { seen.add(d.id); out.push(this.dupRow(d)); } });
+    get verifyPills() {
+        if (!this.st) { return []; }
+        const out = [{ k: 'c', text: this.st.completeCount + ' complete', cls: 'cq-pill soft ' + (this.st.allComplete ? 'pos' : 'warn') }];
+        out.push({ k: 'v', text: this.st.verifiedCount + ' verified', cls: 'cq-pill soft ' + (this.st.allVerified ? 'pos' : 'neu') });
+        const left = this.stepCount - this.st.verifiedCount;
+        if (left > 0 && this.st.allComplete) { out.push({ k: 'l', text: left + ' to verify', cls: 'cq-pill soft warn' }); }
         return out;
     }
-    get noPick() { return this.pickRows.length === 0; }
-    get dupChosen() {
-        const all = [...(this.v.dups || []), ...this.dupFound];
-        const d = all.find((x) => x.id === this.dupOf);
-        return d ? d.name : (this.v.parentId === this.dupOf ? this.v.parentName : null);
+    get verifySignKey() { return SIGN_KEY; }
+    get verifyActions() { return [{ action: VERIFY, label: 'Verify', doing: 'Verifying', signing: 'verifying ' + (this.rowOf(this.verifyStepId).name || 'the step') }]; }
+    get verifyFor() { return this.rowOf(this.verifyStepId).name || ''; }
+    async handleVerify(event) {
+        const id = event.detail;
+        this.verifyStepId = id;
+        let p = {};
+        try { p = ((await askPolicies(this.recordId, [VERIFY], SIGN_KEY)) || {})[VERIFY] || {}; } catch (e) { p = { unknown: true }; }
+        if (p.required || p.unknown) { this.verifyOpen = true; return; }
+        await this.runStep(() => verifyStep({ stepId: id, comment: null, password: null }), this.rowOf(id).name + ' verified.');
     }
-    handleDupTerm(event) {
-        this.dupTerm = event.target.value;
-        if (!this.dupTerm || this.dupTerm.trim().length < 2) { this.dupFound = []; return; }
-        const t = this.dupTerm;
-        searchComplaints({ recordId: this.recordId, term: t }).then((r) => { if (t === this.dupTerm) { this.dupFound = r; } }).catch(() => { this.dupFound = []; });
-    }
-    handleDupPick(event) { if (!this.readOnly && this.isDuplicate) { this.dupOf = event.currentTarget.dataset.id; this.notice = undefined; } }
-    get needsType() { return this.resolution === 'Complaint'; }
-    get isDuplicate() { return this.resolution === 'Duplicate'; }
-    get dupNote() { return this.dupChosen ? 'When you save, this complaint is linked to ' + this.dupChosen + ' as its original.' : 'Pick the original complaint above.'; }
-    get decisionText() {
-        if (!this.resolution) { return 'Choose what this record is.'; }
-        if (this.resolution === 'Complaint') { return 'A complaint' + (this.ctype ? ', ' + this.ctype.toLowerCase() : '') + '.'; }
-        if (this.isDuplicate) { return this.dupChosen ? 'A duplicate of ' + this.dupChosen + '. Saving links it to that complaint.' : 'A duplicate. Pick the original complaint above.'; }
-        return 'Saved as ' + (this.resolution === 'Inquiry' ? 'an inquiry' : 'feedback') + ', not a complaint.';
-    }
-    get isNotComplaint() { return this.resolution === 'Inquiry' || this.resolution === 'Feedback'; }
-    get resTag() { return this.decided ? { text: 'Decided', cls: 'cq-pill soft pos' } : { text: 'Not Decided', cls: 'cq-pill soft warn' }; }
-    get dirty() { return this.resolution !== this.v.resolution || (this.needsType && this.ctype !== this.v.complaintType) || (this.isDuplicate && this.dupOf !== this.v.parentId); }
-    get blocker() {
-        if (this.readOnly || this.step !== 0) { return null; }
-        if (!this.resolution) { return 'Choose what this record is'; }
-        if (this.needsType && !this.ctype) { return 'Choose what kind of problem it is'; }
-        if (this.isDuplicate && !this.dupOf) { return 'Choose which complaint this duplicates'; }
-        if (this.decDiffers && !this.decReason.trim()) { return 'Say why you chose differently from CQ.AI'; }
-        return null;
-    }
-    /** Choosing a record or a kind of problem other than CQ.AI's suggestion needs a reason (Lou, 3 Dec). */
-    get decDiffers() {
-        const v = this.v;
-        if (!v || !v.suggestResolution || this.readOnly || !this.resolution || !this.dirty) { return false; }
-        return this.resolution !== v.suggestResolution || (this.resolution === 'Complaint' && !!v.suggestType && this.ctype !== v.suggestType);
-    }
-    handleDecReason(event) { this.decReason = event.target.value; }
-    get cantSave() { return this.saving || !!this.blocker || !this.dirty; }
-    get saveLabel() { return this.saving ? 'Saving…' : 'Save Decision'; }
-    get showSave() { return this.step === 0 && !this.readOnly; }
-    handleRes(event) { if (!this.readOnly) { this.resolution = event.currentTarget.dataset.v; this.notice = undefined; } }
-    handleType(event) { if (!this.readOnly) { this.ctype = event.currentTarget.dataset.v; this.notice = undefined; } }
-    async handleSave() {
-        if (this.cantSave) { return; }
-        this.saving = true; this.error = undefined;
-        try {
-            this.v = await saveDecision({ recordId: this.recordId, resolution: this.resolution, complaintType: this.needsType ? this.ctype : null, duplicateOf: this.isDuplicate ? this.dupOf : null, reason: this.decDiffers ? this.decReason.trim() : null });
-            this.decReason = '';
-            this.notice = 'Saved on ' + this.v.name + ': ' + this.v.resolution + (this.v.complaintType ? ', ' + this.v.complaintType : '') + '.';
-            try { await notifyRecordUpdateAvailable([{ recordId: this.recordId }]); } catch (e) { /* refreshes later */ }
-        } catch (e) { this.error = this.msg(e, 'The decision was not saved.'); }
-        this.saving = false;
+    /** The seat signs and verifies in one request; a refusal is thrown back so the seat shows it. */
+    verifySubmit = async (detail) => {
+        const name = this.rowOf(this.verifyStepId).name;
+        this.st = await verifyStep({ stepId: this.verifyStepId, comment: detail.comment, password: detail.password });
+        this.verifyOpen = false;
+        this.notice = name + ' verified.';
+        this.loadState();
+    };
+    handleVerifyClose() { this.verifyOpen = false; }
+    handleVerifyKey(event) { if (event.key === 'Escape') { this.verifyOpen = false; } }
+    get stepBackOpen() { return !!this.backStepId; }
+    get stepBackTitle() { return 'Send Back ' + (this.rowOf(this.backStepId).name || 'Step'); }
+    get stepBackWho() { return this.rowOf(this.backStepId).assignee || 'its assignee'; }
+    get cantStepBack() { return this.stepBusy || !this.backStepWhy.trim(); }
+    handleStepBack(event) { this.backStepId = event.detail; this.backStepWhy = ''; }
+    handleStepBackWhy(event) { this.backStepWhy = event.target.value; }
+    handleStepBackCancel() { this.backStepId = undefined; }
+    handleStepBackKey(event) { if (event.key === 'Escape') { this.backStepId = undefined; } }
+    async handleStepBackSend() {
+        if (this.cantStepBack) { return; }
+        const name = this.rowOf(this.backStepId).name;
+        if (await this.runStep(() => sendStepBack({ stepId: this.backStepId, reason: this.backStepWhy }), name + ' was sent back to ' + this.stepBackWho + '.')) {
+            this.backStepId = undefined;
+            this.v = await getView({ recordId: this.recordId });
+        }
     }
 
-    // ---------------------------------------------------------------- step 4: Respond to Customer
+    // ---------------------------------------------------------------- step 2: Respond to Customer
     get hasCs() { return !!this.cs; }
     get replyDone() { return !!this.cs && (this.cs.replyStatus === 'Sent' || this.cs.replyStatus === 'No Reply'); }
     get replySub() {
@@ -351,7 +305,7 @@ export default class CqComplaintWorkspace extends LightningElement {
         if (this.cs.replyStatus === 'No Reply') { return 'No Reply Needed'; }
         return this.cs.saved ? 'Draft Saved' : 'Draft · Not Sent';
     }
-    get showRespond() { return this.step === 3 && !!this.cs; }
+    get showRespond() { return this.step === 1 && !!this.cs; }
     get replyTag() {
         const st = this.cs.replyStatus;
         if (st === 'Sent') { return { text: 'Sent ' + (this.cs.sentOn ? new Date(this.cs.sentOn).toLocaleDateString() : ''), cls: 'cq-pill soft pos' }; }
@@ -407,7 +361,7 @@ export default class CqComplaintWorkspace extends LightningElement {
     }
     handleReopenReply() { this.runReply(() => reopenReply({ recordId: this.recordId }), 'The reply is open again.'); }
 
-    // ---------------------------------------------------------------- step 5: Close
+    // ---------------------------------------------------------------- Close, on the Verification step
     get isClosed() { return !!this.cs && this.cs.closed; }
     get closeSub() {
         if (!this.cs) { return '…'; }
@@ -415,8 +369,7 @@ export default class CqComplaintWorkspace extends LightningElement {
         if (this.cs.asked) { return 'With ' + (this.cs.approverName || 'Approver'); }
         return this.cs.allDone ? 'Ready to Close' : 'Not Ready';
     }
-    get showClose() { return this.step === 4 && !!this.cs; }
-    get showCloseForm() { return !this.cs.closed; }
+    get showCloseForm() { return !this.cs.closed && this.inVerification; }
     get checkRows() {
         return this.cs.checks.map((k) => ({ ...k, key: k.label, cls: 'chk' + (k.done ? ' ok' : ' todo'), mark: k.done ? '✓' : '!' }));
     }
@@ -467,6 +420,7 @@ export default class CqComplaintWorkspace extends LightningElement {
             this.signOpen = false; this.signPass = '';
             try { await notifyRecordUpdateAvailable([{ recordId: this.recordId }]); } catch (e) { /* refreshes later */ }
             this.v = await getView({ recordId: this.recordId });
+            this.loadSteps();
         } catch (e) { this.error = this.msg(e, 'That did not work.'); this.signOpen = this.signOpen && !!this.signPass; }
         this.closeBusy = false;
     }

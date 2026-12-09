@@ -1,12 +1,15 @@
 <template>
     <template if:true={loadError}><div class="cq-msg crit">{loadError}</div></template>
+    <!-- while it loads, a panel holds the page's top so Salesforce's field list does not show there first (Lou, 8 Dec 2026) -->
+    <template if:true={showLoading}><div class="cq-box" style="min-height: 28rem; display: flex; align-items: center; justify-content: center"><div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div><span class="cq-sub">Loading the complaint&hellip;</span></div></div></template>
     <template if:true={ready}>
         <c-cq-ws-shell record-id={recordId} icon="standard:case" object-label="Complaint" record-name={v.name} audit-trail show-edit
             fields={headerFields} agent-name="CQAI_Quality" placeholder="Ask about this complaint…" ask-step="Triage"
             ask-suggestions="Is this a complaint or an inquiry?,Could this be reportable?,What else is open on this lot?"
             rail-title="Triage" steps={railSteps} progress={progress} error={error}
             show-foot back-disabled={cantBack} next-disabled={cantNext} next-outline={cantNext} next-label={nextLabel}
-            onstep={handleStep} onback={handleBack} onnext={handleNext} onedit={handleEdit}>
+            finish-label={finishLabel} finish-disabled={cantFinish}
+            onstep={handleStep} onback={handleBack} onnext={handleNext} onfinish={handleFinish} onedit={handleEdit}>
 
             <template if:true={showClaim}>
                 <div class="cq-msg info claim"><span class="cq-grow">{v.owner} has this complaint. Take it to triage it.</span>
@@ -92,14 +95,15 @@
                             </div>
                         </div>
                     </template>
+                    <!-- No Save Decision button (Lou, 8 Dec 2026): a pick saves itself; one that differs from CQ.AI saves once the reason is in -->
                     <template if:true={unsaved}>
-                        <div class="dsec">
-                            <template if:true={differs}>
+                        <template if:true={differs}>
+                            <div class="dsec">
                                 <label class="cq-field"><span class="cq-label">Why differently from CQ.AI?<span class="cq-req">*</span></span>
-                                    <textarea rows="2" value={reason} onchange={handleReason}></textarea></label>
-                            </template>
-                            <div class="row"><button class="cq-btn-primary" onclick={handleSaveDecision} disabled={cantSaveDecision}>Save Decision</button></div>
-                        </div>
+                                    <textarea rows="2" value={reason} onchange={handleReason}></textarea>
+                                    <span class="cq-hint">Saves when you click out of the box.</span></label>
+                            </div>
+                        </template>
                     </template>
                     <div class="dsec">
                         <span class="dh">First Reportability Call</span>
@@ -156,8 +160,23 @@
                     </ol>
                 </section>
                 <template if:true={finishBlocker}><div class="cq-msg warn">{finishBlocker}</div></template>
-                <div class="row end"><button class="cq-btn-primary" onclick={handleFinish} disabled={cantFinish}>Finish Triage</button></div>
             </template>
         </c-cq-ws-shell>
+
+        <!-- Sign to Finish Triage, when CQ's policy asks for a signature (Lou, 8 Dec 2026) -->
+        <template if:true={signOpen}>
+            <div class="cq-modal-back" onkeydown={handleSignKey}>
+                <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="ft-head">
+                    <header class="cq-modal-head"><h2 id="ft-head" class="cq-modal-title">Sign to Finish Triage</h2><button class="cq-modal-x" aria-label="Close" onclick={handleSignClose}>&times;</button></header>
+                    <div class="cq-modal-body">
+                        <c-cq-sign-seat record-id={recordId} policy-key={signKey} actions={signActions}
+                            seat="Triaged By" person="You" sub={signFor} status="Your Signature" tone="you" mine popup short-meaning
+                            meaning="finishing triage of this complaint and sending it on to its steps" comment-hint="Optional"
+                            submit={signSubmit}>
+                        </c-cq-sign-seat>
+                    </div>
+                </section>
+            </div>
+        </template>
     </template>
 </template>

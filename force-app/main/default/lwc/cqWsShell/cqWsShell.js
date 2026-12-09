@@ -137,8 +137,17 @@ export default class CqWsShell extends LightningElement {
     handleFootChange(event) { this.hasFootSlot = event.target.assignedElements().length > 0; }
     get footActsCls() { return 'footacts' + (this.blocker || this.hasFootSlot || this.nextInRow ? '' : ' none'); }
     /** A named Next on a step with nothing to go back to (the first step: Next: Risk) takes the arrows' place on the footer line. */
-    get nextInNav() { return this.nextIsAction && this.backDisabled && this.nextLabel !== 'Saving…'; }
-    get nextInRow() { return this.nextIsAction && !this.nextInNav; }
+    get nextInNav() { return !this.hasFinish && this.nextIsAction && this.backDisabled && this.nextLabel !== 'Saving…'; }
+    get nextInRow() { return !this.hasFinish && this.nextIsAction && !this.nextInNav; }
+    /**
+     * The last step (Lou, 8 Dec 2026, the standard for every workspace): finish-label names the step's closing action
+     * (Finish Triage, Close, Submit). It shows as the primary button beside Back on the footer line, in place of the forward
+     * arrow, and fires 'finish'. Set it only on the last step; finish-disabled greys it.
+     */
+    @api finishLabel;
+    @api finishDisabled = false;
+    get hasFinish() { return !!this.finishLabel; }
+    handleFinish() { this.fire('finish'); }
     get navArrowsCls() { return 'navarrows' + (this.nextInNav ? ' none' : ''); }
     get nextIsAction() { const l = this.nextLabel || 'Next'; return l !== 'Next' && l !== 'Saving…'; }
     get nextArrowOff() { return this.nextDisabled || this.nextIsAction; }

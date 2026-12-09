@@ -1,0 +1,86 @@
+<template>
+    <template if:true={loadError}><div class="cq-msg crit">{loadError}</div></template>
+    <template if:true={ready}>
+        <div class="head">
+            <button class="cq-link" onclick={handleBack}>&#8592; Overview</button>
+            <span class="sep">/</span>
+            <h3 class="cq-step-title nom">{t.stepName} Decision Tree</h3>
+            <span class={statusPill.cls}>{statusPill.text}</span>
+            <span class="meta">{metaLine}</span>
+        </div>
+
+        <!-- run already: what was answered and the result -->
+        <template if:true={t.done}>
+            <section class="cq-sec">
+                <div class="cq-sec-head"><h3 class="cq-step-title nom">Result</h3><span class={doneCls}>{doneText}</span></div>
+                <p class="cq-note">{doneLine}</p>
+                <template for:each={answeredRows} for:item="r"><div key={r.k} class="ansrow">{r.x}</div></template>
+            </section>
+        </template>
+
+        <template if:false={t.done}>
+            <p class="cq-step-instr">CQ's questions for this step. Each answer decides the next question, and together they decide whether the complaint is reportable. {triageLine}</p>
+            <template if:true={t.cannotWhy}><div class="cq-msg info">{t.cannotWhy}</div></template>
+            <div class="prog">
+                <span class="ptext">{progressText}</span>
+                <span class="bar"><span class="fill" style={barStyle}></span></span>
+                <template if:true={hasSuggestions}><button class="cq-btn-outline cq-btn-sm" onclick={handleAcceptAll} disabled={locked}>&#10022; Use CQ.AI's Answers</button></template>
+            </div>
+            <div class="grid">
+                <template for:each={cards} for:item="c">
+                    <div key={c.id} class={c.cls}>
+                        <div class="qtop"><span class="qnum">Question {c.num}</span><span class={c.tagCls}>{c.tag}</span></div>
+                        <span class="qtext">{c.text}</span>
+                        <template if:true={c.guide}><span class="cq-note sm">{c.guide}</span></template>
+                        <template if:true={c.isOptions}>
+                            <div class="opts" role="radiogroup" aria-label={c.text}>
+                                <template for:each={c.options} for:item="o">
+                                    <button key={o.id} class={o.cls} role="radio" aria-checked={o.pressed} data-q={c.id} data-o={o.id} onclick={handlePick} disabled={locked}>
+                                        <template if:true={o.ai}><span class="star" aria-hidden="true">&#10022;</span> </template>{o.value}
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
+                        <template if:false={c.isOptions}>
+                            <input class="txt" type="text" data-q={c.id} value={c.textValue} oninput={handleText} disabled={locked}/>
+                        </template>
+                        <template if:true={c.hasSuggest}><span class="ai"><strong>&#10022; CQ.AI Suggests: {c.suggest}.</strong> {c.suggestWhy}</span></template>
+                        <template if:true={c.allowComment}>
+                            <template if:true={c.commentOpen}><textarea class="txt" rows="2" data-q={c.id} value={c.comment} oninput={handleComment} disabled={locked} placeholder="Comment"></textarea></template>
+                            <template if:false={c.commentOpen}><button class="cq-link sm" data-q={c.id} onclick={handleOpenComment} disabled={locked}>+ Add a comment</button></template>
+                        </template>
+                    </div>
+                </template>
+            </div>
+
+            <template if:true={complete}>
+                <section class="cq-sec result">
+                    <div class="cq-sec-head"><h3 class="cq-step-title nom">Result</h3><span class={resultCls}>{resultText}</span></div>
+                    <p class="cq-note">{resultLine}</p>
+                </section>
+            </template>
+            <template if:true={error}><div class="cq-msg crit">{error}</div></template>
+            <div class="actrow">
+                <button class="cq-btn-outline" onclick={handleBack}>&#8592; Overview</button>
+                <span class="cq-grow"></span>
+                <template if:false={complete}><span class="cq-hint">Answer each question that shows to see the result.</span></template>
+                <button class="cq-btn-primary" onclick={handleFinish} disabled={cantFinish}>{finishLabel}</button>
+            </div>
+        </template>
+
+        <template if:true={signOpen}>
+            <div class="cq-modal-back" onkeydown={handleSignKey}>
+                <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="dt-head">
+                    <header class="cq-modal-head"><h2 id="dt-head" class="cq-modal-title">Sign the Decision Tree</h2><button class="cq-modal-x" aria-label="Close" onclick={handleSignClose}>&times;</button></header>
+                    <div class="cq-modal-body">
+                        <c-cq-sign-seat record-id={t.complaintId} policy-key={signKey} actions={signActions}
+                            seat="Run By" person="You" sub={t.complaintName} status="Your Signature" tone="you" mine popup short-meaning
+                            meaning="these answers and the reportability result" comment-hint="Optional"
+                            submit={signSubmit}>
+                        </c-cq-sign-seat>
+                    </div>
+                </section>
+            </div>
+        </template>
+    </template>
+</template>

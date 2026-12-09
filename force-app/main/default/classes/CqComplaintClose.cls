@@ -264,14 +264,38 @@ public with sharing class CqComplaintClose {
         out.add('Thank you for reporting ' + (String.isBlank(c.compliancequest__Complaint_Title__c) ? 'this problem' : c.compliancequest__Complaint_Title__c.toLowerCase())
             + (String.isBlank(v.lot) ? '' : ' on lot ' + v.lot) + '. We take every report seriously and have looked into it.');
         out.add('What we found.');
-        out.add(String.isNotBlank(v.invConclusion) ? v.invConclusion.trim()
-            : 'Our investigation is complete.' + (v.invCauses > 0 ? ' It identified ' + v.invCauses + (v.invCauses == 1 ? ' cause.' : ' causes.') : ''));
+        out.add(found(v));
         out.add('What we are doing.');
         out.add(v.invPlans > 0 ? 'We have put ' + v.invPlans + (v.invPlans == 1 ? ' corrective action' : ' corrective actions') + ' in place so this does not happen again.'
             : 'We are using what we learned to prevent this from happening again.');
         out.add('Please set aside any remaining units from' + (String.isBlank(v.lot) ? ' this order' : ' lot ' + v.lot) + ' and contact us so we can arrange a return.');
         out.add('Sincerely,\n' + UserInfo.getName() + '\nQuality');
         return String.join(out, '\n\n');
+    }
+
+    /**
+     * What we found, in plain words (Lou, 8 Dec 2026): the investigation's conclusion as a sentence, not its code word
+     * ("Confirmed"), then the cause by its root cause code. The causes' own descriptions are internal notes, so they stay out.
+     */
+    @TestVisible
+    static String found(CqComplaintWorkspace.View v) {
+        List<String> out = new List<String>();
+        String c = v.invConclusion == null ? '' : v.invConclusion.trim();
+        if (c == 'Confirmed') { out.add('We confirmed the problem you reported.'); }
+        else if (c == 'Not Confirmed') { out.add('We could not confirm the problem you reported.'); }
+        else if (c == 'Unverifiable') { out.add('We were not able to verify the problem you reported.'); }
+        else if (c == 'Resolved') { out.add('The problem you reported has been resolved.'); }
+        List<String> causes = new List<String>();
+        if (v.invId != null) {
+            for (compliancequest__SQX_Root_Cause__c rc : [SELECT compliancequest__SQX_Root_Cause_Code__r.Name FROM compliancequest__SQX_Root_Cause__c
+                    WHERE compliancequest__SQX_Investigation__c = :v.invId AND compliancequest__SQX_Root_Cause_Code__c != null ORDER BY CreatedDate LIMIT 5]) {
+                String n = rc.compliancequest__SQX_Root_Cause_Code__r.Name.trim().toLowerCase();
+                if (!causes.contains(n)) { causes.add(n); }
+            }
+        }
+        if (!causes.isEmpty()) { out.add('The cause was ' + String.join(causes, ' and ') + '.'); }
+        else if (v.invCauses > 0) { out.add('Our investigation identified ' + v.invCauses + (v.invCauses == 1 ? ' cause.' : ' causes.')); }
+        return out.isEmpty() ? 'Our investigation is complete.' : String.join(out, ' ');
     }
 
     @TestVisible
@@ -288,18 +312,15 @@ public with sharing class CqComplaintClose {
 
     static List<Check> checks(compliancequest__SQX_Complaint__c c, CqComplaintWorkspace.View v, State s) {
         List<Check> out = new List<Check>();
-        Check a = new Check(); a.label = 'Is It a Complaint?'; a.step = 0;
-        a.done = String.isNotBlank(v.resolution);
-        a.detail = a.done ? v.resolution + (String.isBlank(v.complaintType) ? '' : ', ' + v.complaintType) : 'Decide what this record is.';
-        out.add(a);
-        Check b = new Check(); b.label = 'Product History Review'; b.step = 1;
-        b.done = v.phrComplete; b.detail = b.done ? v.phrName + ' complete' + (v.related.isEmpty() ? '' : ', ' + v.related.size() + ' related') : 'Complete the product history review.';
-        out.add(b);
-        Check i = new Check(); i.label = 'Investigation'; i.step = 2;
-        i.done = v.invId != null && v.invComplete;
-        i.detail = i.done ? 'Complete' + (v.invCauses > 0 ? ', ' + v.invCauses + ' root cause' + (v.invCauses == 1 ? '' : 's') : '') : 'Finish the investigation and its conclusion.';
-        out.add(i);
-        Check r = new Check(); r.label = 'Customer Reply'; r.step = 3;
+        // after triage (Lou, 8 Dec 2026): the CQ steps, every one complete and verified on the Verification page (step 2)
+        CqComplaintSteps.View sv = CqComplaintSteps.stepsOf(c.Id);
+        Check k = new Check(); k.label = 'Every Step Verified'; k.step = 2;
+        k.done = sv.allComplete && sv.allVerified;
+        k.detail = sv.rows.isEmpty() ? 'No CQ steps on this complaint.'
+            : !sv.allComplete ? sv.completeCount + ' of ' + sv.rows.size() + ' steps complete. Each step has to be complete, then verified.'
+            : sv.verifiedCount + ' of ' + sv.rows.size() + ' steps verified.';
+        out.add(k);
+        Check r = new Check(); r.label = 'Customer Reply'; r.step = 1;
         r.done = s.replyStatus == 'Sent' || s.replyStatus == 'No Reply';
         r.detail = s.replyStatus == 'Sent' ? 'Sent' + (s.contactName == null ? '' : ' to ' + s.contactName) + (s.sentOn == null ? '' : ' on ' + s.sentOn.date().format())
             : s.replyStatus == 'No Reply' ? 'No reply needed: ' + s.noReplyReason : 'Send the reply, or mark no reply needed.';

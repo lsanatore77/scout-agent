@@ -23,6 +23,16 @@ private class CqComplaintCloseTest {
     }
 
     @IsTest
+    static void whatWeFoundIsPlainWords() {
+        CqComplaintWorkspace.View v = new CqComplaintWorkspace.View();
+        System.assertEquals('Our investigation is complete.', CqComplaintClose.found(v));
+        v.invConclusion = 'Confirmed';
+        System.assertEquals('We confirmed the problem you reported.', CqComplaintClose.found(v), 'the conclusion as a sentence, not the code word');
+        v.invConclusion = 'Not Confirmed'; v.invCauses = 2;
+        System.assertEquals('We could not confirm the problem you reported. Our investigation identified 2 causes.', CqComplaintClose.found(v));
+    }
+
+    @IsTest
     static void theLetterIsDraftedAndCloseWaitsForTheSteps() {
         CqEsign.gateway = new FakeEsig();
         Id id = make();
@@ -31,8 +41,8 @@ private class CqComplaintCloseTest {
         System.assert(s.body.startsWith('Dear'), 'the letter greets the customer');
         System.assert(s.body.contains('What we found.') && s.body.contains('What we are doing.'));
         System.assert(s.subject.contains('Balloon slow to deflate') && s.subject.contains('CC-LOT-1'));
-        System.assertEquals(4, s.checks.size());
-        System.assertEquals(false, s.allDone, 'no decision, review or investigation yet');
+        System.assertEquals(2, s.checks.size(), 'every step verified, and the customer reply');
+        System.assertEquals(false, s.allDone, 'no reply yet');
         try { CqComplaintClose.closeComplaint(id, 'Summary', null, null, null); System.assert(false, 'refused'); }
         catch (AuraHandledException e) { System.assert(e.getMessage().contains('not done yet'), e.getMessage()); }
     }
@@ -56,11 +66,11 @@ private class CqComplaintCloseTest {
         try { CqComplaintClose.noReply(id, ' '); System.assert(false, 'a reason is required'); } catch (AuraHandledException e) { System.assert(true); }
         CqComplaintClose.State s = CqComplaintClose.noReply(id, 'The customer asked not to be contacted.');
         System.assertEquals('No Reply', s.replyStatus);
-        System.assertEquals(true, s.checks[3].done);
+        System.assertEquals(true, s.checks[1].done);
         try { CqComplaintClose.saveReply(id, 'x', 'y'); System.assert(false, 'settled'); } catch (AuraHandledException e) { System.assert(true); }
         s = CqComplaintClose.reopenReply(id);
         System.assertEquals('Draft', s.replyStatus);
-        System.assertEquals(false, s.checks[3].done);
+        System.assertEquals(false, s.checks[1].done);
     }
 
     @IsTest

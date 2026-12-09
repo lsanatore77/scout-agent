@@ -185,6 +185,9 @@ export default class AskCqWorkspace extends NavigationMixin(LightningElement) {
         }));
     }
     get hasReports() { return this.reports.length > 0; }
+    get complaintId() { return this.status && this.status.complaintId; }
+    /** Complete Review on the last step while the review is not complete (c-cq-phr-complete signs when CQ's policy asks). */
+    get showComplete() { return this.isReports && !!this.complaintId && this.phrStatus !== 'Completed'; }
     get hasChecklist() { return this.checklist.length > 0; }
 
     /** Which agent and which ready questions the popover carries on this step. */

@@ -514,7 +514,15 @@ export default class CqComplaintReportModal extends LightningModal {
 
     // ------------------------------------------------------------ done
 
-    get doneTitle() { return this.result ? this.result.title : ''; }
+    /** Where the new complaint went (Lou, 7 Dec 2026): Create sends it to Triage, where a complaint queue takes it from the Inbox. */
+    get doneText() {
+        const r = this.result;
+        if (!r) { return ''; }
+        const where = r.stage === 'Triage'
+            ? 'It is in Triage: the complaint queue takes it from the Inbox, under Waiting for Triage.'
+            : 'It is saved in ' + (r.stage || 'Draft') + '.';
+        return (r.title ? r.title + '. ' : '') + where + ' Its answers are on the Reportability Questions list.';
+    }
     get hasWarnings() { return this.result && this.result.warnings && this.result.warnings.length > 0; }
     get warningsText() { return this.hasWarnings ? this.result.warnings.join(' ') : ''; }
     handleAnother() { this.reset(); }

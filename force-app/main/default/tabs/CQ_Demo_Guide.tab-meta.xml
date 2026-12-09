@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomTab xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>CQ.AI Demo Guide: the processes and use cases to demo, each opening its record at the right step.</description>
+    <label>Demo Guide</label>
+    <lwcComponent>cqDemoGuide</lwcComponent>
+    <motif>Custom55: Presenter</motif>
+</CustomTab>

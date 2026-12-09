@@ -57,3 +57,4 @@
 .chk .cl { flex: 0 0 11rem; font-weight: 700; }
 .chk .cd { flex: 1 1 14rem; min-width: 0; color: var(--cq-muted); }
 .chk.todo .cd { color: var(--cq-warn, #b45309); }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }

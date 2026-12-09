@@ -60,7 +60,10 @@ public with sharing class CqPhrComplete {
             Database.rollback(sp); throw e;
         }
         try {
+            // CQ's rule Prevent_Modification_of_Fields refuses a Status or Completed By change unless an Activity Code says
+            // which action made it (Lou, 8 Dec 2026), so the completion names its action
             update as user new compliancequest__SQX_Product_History_Review__c(Id = p.Id, compliancequest__Status__c = 'Completed',
+                compliancequest__Activity_Code__c = ACTION,
                 compliancequest__Completed_By__c = UserInfo.getName(), compliancequest__Completed_On__c = Date.today());
         } catch (Exception e) {
             Database.rollback(sp);

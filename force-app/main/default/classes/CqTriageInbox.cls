@@ -160,6 +160,15 @@ public with sharing class CqTriageInbox {
     public static final String COMPLAINT = 'compliancequest__SQX_Complaint__c';
     /** CQ's complaint stages in the order a complaint moves through them (Lou, 7 Dec 2026: My Records shows them like the NC's). */
     public static final List<String> COMPLAINT_STAGES = new List<String>{ 'Draft', 'Triage', 'In Progress', 'Verification', 'Closure Review', 'Closure Rejected' };
+    /**
+     * Where a complaint row falls in My Records. In Progress is split by open step (Lou, 7 Dec 2026: Product History Review and
+     * Investigation apart, like the NC's Disposition and Investigation), so they have their own groups and every other step
+     * kind is under Other, its row naming the step.
+     */
+    static final List<String> COMPLAINT_ORDER = new List<String>{ 'Draft', 'Triage', 'Product History Review', 'Investigation', 'Other',
+        'In Progress', 'Verification', 'Closure Review', 'Closure Rejected' };
+    /** The step groups with their own name (Lou, 7 Dec 2026); every other kind of step (Decision Tree and the rest) goes under Other. */
+    static final Set<String> NAMED_STEPS = new Set<String>{ 'Product History Review', 'Investigation' };
 
     /**
      * The open complaints the running user owns, by CQ stage (Lou, 7 Dec 2026), then the most pressing first. Draft stays in:
@@ -194,19 +203,25 @@ public with sharing class CqTriageInbox {
                 r.status = r.waitDays <= 0 ? 'In triage since today' : 'In triage ' + r.waiting;
                 r.statusWarn = r.old; r.primary = 'Continue Triage';
             } else if (st == 'In Progress') {
-                List<Object[]> dues = new List<Object[]>();
-                String first;
-                for (compliancequest__SQX_Complaint_Task__c s : steps.containsKey(c.Id) ? steps.get(c.Id) : new List<compliancequest__SQX_Complaint_Task__c>()) {
+                // one row per open step, in that step's group, with its own due date and button (Lou, 7 Dec 2026)
+                List<compliancequest__SQX_Complaint_Task__c> open = steps.containsKey(c.Id) ? steps.get(c.Id) : new List<compliancequest__SQX_Complaint_Task__c>();
+                if (open.isEmpty()) { r.status = 'No step open'; r.primary = 'Open'; out.add(r); continue; }
+                Set<String> seen = new Set<String>();
+                for (compliancequest__SQX_Complaint_Task__c s : open) {
                     String kind = stepKind(s.compliancequest__Task_Type__c);
-                    if (first == null) { first = kind; }
-                    dues.add(new Object[]{ kind, s.compliancequest__Due_Date__c, null });
+                    if (seen.contains(kind)) { continue; }   // two open steps of one kind: one row, the earlier due
+                    seen.add(kind);
+                    Row sr = complaintBase(c);
+                    sr.stage = NAMED_STEPS.contains(kind) ? kind : 'Other'; sr.stageLabel = sr.stage;
+                    List<Object[]> dues = new List<Object[]>();
+                    for (compliancequest__SQX_Complaint_Task__c o : open) {
+                        if (stepKind(o.compliancequest__Task_Type__c) == kind) { dues.add(new Object[]{ kind, o.compliancequest__Due_Date__c, null }); }
+                    }
+                    dueLine(sr, dues, kind + ' open, no due date');
+                    sr.primary = 'Continue ' + kind;
+                    out.add(sr);
                 }
-                dueLine(r, dues, first == null ? 'No step open' : first + ' open, no due date');
-                // the button: the open step due first, else the first open step
-                String next = first;
-                Date best;
-                for (Object[] d : dues) { Date dd = (Date) d[1]; if (dd != null && (best == null || dd < best)) { best = dd; next = (String) d[0]; } }
-                r.primary = next == null ? 'Open' : 'Continue ' + next;
+                continue;
             } else if (st == 'Verification') {
                 r.status = 'Waiting for verification'; r.primary = 'Continue Verification';
             } else if (st == 'Closure Review') {
@@ -304,8 +319,9 @@ public with sharing class CqTriageInbox {
     /** Where a row's stage falls: CQ's complaint stages for a complaint, the NC's otherwise. */
     @TestVisible
     static Integer order(Row r) {
-        Integer i = r.complaint ? COMPLAINT_STAGES.indexOf(r.stage) : stageOrder(r.stage);
-        return i < 0 ? 9 : i;
+        if (!r.complaint) { return stageOrder(r.stage); }
+        Integer i = COMPLAINT_ORDER.indexOf(r.stage);
+        return i < 0 ? COMPLAINT_ORDER.indexOf('In Progress') : i;
     }
     private class RowSort implements Comparable {
         Row r;

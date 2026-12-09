@@ -1,0 +1,36 @@
+<template>
+    <div class="cq-tblwrap tbl"><table class="cq-tbl">
+        <thead><tr><th scope="col">CQ Step</th><th scope="col">Step</th><th scope="col">Assigned To</th><th scope="col">Status</th><th scope="col">Due</th><th scope="col" class="acts"><span class="slds-assistive-text">Actions</span></th></tr></thead>
+        <tbody>
+            <template for:each={list} for:item="r">
+                <tr key={r.id}>
+                    <td class="no">{r.stepNo}</td>
+                    <td>
+                        <template if:true={r.linkable}><button class="cq-link lnk" data-id={r.recordId} data-step={r.id} data-tree={r.isTree} onclick={handleOpen}>{r.name}</button></template>
+                        <template if:false={r.linkable}><span class="lnk">{r.name}</span></template>
+                        <template if:true={r.detail}><span class="sub">{r.detail}</span></template>
+                    </td>
+                    <td>{r.who}<template if:true={r.isGroup}> <span class="grp">(group)</span></template></td>
+                    <td>
+                        <span class={r.pillCls}>{r.pillText}</span>
+                        <template if:true={r.statusSub}><span class="sub">{r.statusSub}</span></template>
+                        <template if:true={r.backLine}><span class="sub back">{r.backLine}</span></template>
+                    </td>
+                    <td class="nowrap">{r.dueText}</td>
+                    <td class="acts">
+                        <template if:true={r.verifiedLine}><span class="ok">&#10003; Verified</span><span class="sub">{r.verifiedLine}</span></template>
+                        <div class="row">
+                            <template if:true={r.canReassign}><button class="cq-btn-outline cq-btn-sm" data-id={r.id} onclick={handleReassign} disabled={busy}>Reassign</button></template>
+                            <template if:true={r.canOpen}><button class="cq-btn-outline cq-btn-sm" data-id={r.recordId} data-step={r.id} data-tree={r.isTree} onclick={handleOpen}>{r.openLabel}</button></template>
+                            <template if:true={r.canVerify}>
+                                <button class="cq-btn-outline cq-btn-sm" data-id={r.id} onclick={handleSendBack} disabled={busy}>Send Back</button>
+                                <button class="cq-btn-primary cq-btn-sm" data-id={r.id} onclick={handleVerify} disabled={busy}>Verify</button>
+                            </template>
+                        </div>
+                    </td>
+                </tr>
+            </template>
+            <template if:true={empty}><tr><td colspan="6" class="sub">This complaint has no CQ steps.</td></tr></template>
+        </tbody>
+    </table></div>
+</template>

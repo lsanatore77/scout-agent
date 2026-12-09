@@ -7,6 +7,11 @@ import saveReportability from '@salesforce/apex/CqComplaintTriage.saveReportabil
 import finish from '@salesforce/apex/CqComplaintTriage.finish';
 import saveDecision from '@salesforce/apex/CqComplaintDecide.saveDecision';
 import setFieldAction from '@salesforce/apex/CqComplaintDecide.setFieldAction';
+import { askPolicies } from 'c/cqEsign';
+
+// Finish Triage is CQ's action takeownershipandinitiate; it is signed when CQ's policy for complaints asks (Lou, 8 Dec 2026)
+const SIGN_KEY = 'compliancequest__SQX_Complaint__c';
+const SIGN_ACTION = 'takeownershipandinitiate';
 
 const STEPS = ['Review', 'Decide', 'Assign and Finish'];
 const RESOLUTIONS = [
@@ -83,6 +88,7 @@ export default class CqComplaintTriage extends NavigationMixin(LightningElement)
 
     // ------------------------------------------------------------ the shell
     get ready() { return !!this.t; }
+    get showLoading() { return !this.t && !this.loadError; }
     get v() { return this.t.v; }
     get headerFields() {
         const v = this.v;
@@ -111,7 +117,10 @@ export default class CqComplaintTriage extends NavigationMixin(LightningElement)
     handleStep(event) { this.go(Number(event.detail)); }
     handleBack() { if (this.step > 0) { this.go(this.step - 1); } }
     handleNext() { if (this.step < 2) { this.go(this.step + 1); } }
-    go(i) { this.step = i; this.error = undefined; this.notice = undefined; }
+    go(i) {
+        this.step = i; this.error = undefined; this.notice = undefined;
+        if (i === 2) { this.askSign().catch(() => {}); }   // ask CQ's policy early, so Finish Triage does not wait for it
+    }
     /** Edit in the header: CQ's own edit form for the complaint, as the other workspaces do. */
     handleEdit() {
         this[NavigationMixin.Navigate]({ type: 'standard__recordPage',
@@ -156,7 +165,8 @@ export default class CqComplaintTriage extends NavigationMixin(LightningElement)
         this.resolution = 'Duplicate';
         this.dupOf = event.currentTarget.dataset.id;
         this.go(1);
-        this.notice = 'Duplicate picked. Save the decision to link it.';
+        this.autoSave();
+        if (this.differs) { this.notice = 'Duplicate picked. Give your reason below and it saves.'; }
     }
 
     // ------------------------------------------------------------ 2 Decide
@@ -192,10 +202,10 @@ export default class CqComplaintTriage extends NavigationMixin(LightningElement)
     get dupOptions() { return (this.v.dups || []).map((d) => ({ value: d.id, label: d.name + ' · ' + (d.line || ''), selected: d.id === this.dupOf })); }
     handleRes(event) { this.resolution = event.currentTarget.dataset.v; this.autoSave(); }
     handleType(event) { this.ctype = event.currentTarget.dataset.v; this.autoSave(); }
-    handleDupPick(event) { this.dupOf = event.target.value; }
-    /** A pick that agrees with CQ.AI saves at once, like the reportability call; one that differs waits for a reason and Save Decision. */
-    autoSave() { if (this.unsaved && !this.differs && !this.cantSaveDecision) { this.handleSaveDecision(); } }
-    handleReason(event) { this.reason = event.target.value; }
+    handleDupPick(event) { this.dupOf = event.target.value; this.autoSave(); }
+    /** Every pick saves itself (no Save Decision button, Lou 8 Dec 2026); one that differs from CQ.AI saves once its reason is in. */
+    autoSave() { if (this.unsaved && !this.cantSaveDecision) { this.handleSaveDecision(); } }
+    handleReason(event) { this.reason = event.target.value; this.autoSave(); }
     get differs() {
         const v = this.v;
         return (!!v.suggestResolution && this.resolution !== v.suggestResolution) || (this.needsType && !!v.suggestType && this.ctype !== v.suggestType);
@@ -260,16 +270,43 @@ export default class CqComplaintTriage extends NavigationMixin(LightningElement)
     get finishBlocker() {
         if (!this.mine) { return 'Take the complaint first.'; }
         if (this.hasGaps) { return 'Fill in ' + this.gapText + ' (step 1).'; }
-        if (this.v.resolution !== 'Complaint') { return this.v.resolution ? 'This is a ' + this.v.resolution + ', not a Complaint, so it is closed instead.' : 'Save the decision (step 2).'; }
+        if (this.v.resolution !== 'Complaint') { return this.v.resolution ? 'This is a ' + this.v.resolution + ', not a Complaint, so it is closed instead.' : 'Make the decision (step 2).'; }
         if (!this.v.complaintType) { return 'Choose the complaint type (step 2).'; }
         if (!this.t.reportability) { return 'Make the first reportability call (step 2).'; }
         if (this.faOn && !this.v.fa.status) { return 'Decide Field Action Review (step 2).'; }
         return null;
     }
-    get cantFinish() { return this.busy || !!this.finishBlocker; }
+    get cantFinish() { return this.busy || this.checking || !!this.finishBlocker; }
+    /** Finish Triage beside Back on the footer line, on the last step only (c-cq-ws-shell's finish-label). */
+    get finishLabel() { return this.isFinish ? (this.busy || this.checking ? 'Finishing…' : 'Finish Triage') : null; }
+    get assignments() {
+        return JSON.stringify(Object.keys(this.picks).filter((k) => this.picks[k]).map((k) => ({ stepId: k, assigneeId: this.picks[k] })));
+    }
+
+    // the signature (Lou, 8 Dec 2026): when CQ's policy asks, Finish Triage opens the signature pop-up (c-cq-sign-seat)
+    checking = false;
+    signOpen = false;
+    signActions = [{ action: SIGN_ACTION, label: 'Finish Triage', doing: 'Finishing', signing: 'finishing triage' }];
+    get signKey() { return SIGN_KEY; }
+    get signFor() { return this.v ? this.v.name : ''; }
+    askSign() { return askPolicies(this.recordId, [SIGN_ACTION], SIGN_KEY).then((s) => (s || {})[SIGN_ACTION] || {}); }
     async handleFinish() {
-        const assignments = JSON.stringify(Object.keys(this.picks).filter((k) => this.picks[k]).map((k) => ({ stepId: k, assigneeId: this.picks[k] })));
-        const ok = await this.run(() => finish({ recordId: this.recordId, ownerId: this.ownerId, assignments }));
+        if (this.cantFinish) { return; }
+        this.checking = true; this.error = undefined;
+        let p;
+        try { p = await this.askSign(); } finally { this.checking = false; }
+        // a signature asked, or CQ could not be asked: the pop-up (the seat shows which, and the server checks again)
+        if (p.required || p.unknown) { this.signOpen = true; return; }
+        const ok = await this.run(() => finish({ recordId: this.recordId, ownerId: this.ownerId, assignments: this.assignments, comment: null, password: null }));
         if (ok) { this.dispatchEvent(new CustomEvent('finished')); }
     }
+    /** The seat signs and finishes in one request; a refusal is thrown back so the seat shows it. */
+    signSubmit = async (detail) => {
+        await finish({ recordId: this.recordId, ownerId: this.ownerId, assignments: this.assignments, comment: detail.comment, password: detail.password });
+        this.signOpen = false;
+        try { await notifyRecordUpdateAvailable([{ recordId: this.recordId }]); } catch (e) { /* refreshes later */ }
+        this.dispatchEvent(new CustomEvent('finished'));
+    };
+    handleSignClose() { this.signOpen = false; }
+    handleSignKey(event) { if (event.key === 'Escape') { this.signOpen = false; } }
 }

@@ -10,8 +10,13 @@ import docCounts from '@salesforce/apex/CqDocInbox.counts';
 import CqNcReportModal from 'c/cqNcReportModal';
 import CqComplaintReportModal from 'c/cqComplaintReportModal';
 import CqAuditCreateModal from 'c/cqAuditCreateModal';
+import CqAuditProgramCreateModal from 'c/cqAuditProgramCreateModal';
 import auditsWaiting from '@salesforce/apex/CqAuditHome.waitingOnMe';
 import loadPrograms from '@salesforce/apex/CqAuditProgramHome.load';
+import triageSignoffs from '@salesforce/apex/CqTriageSignoff.mine';
+import verifyItems from '@salesforce/apex/CqVerifyInbox.mine';
+import verifyStep from '@salesforce/apex/CqComplaintSteps.verify';
+import sendBackStep from '@salesforce/apex/CqComplaintSteps.sendBack';
 
 const INBOX = 'Triage_Inbox';
 const SUB_MAX = 42;   // the approval detail line: cut at a whole word, then the full text on hover
@@ -49,13 +54,17 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
 
     async refresh() {
         this.error = undefined; this.apError = undefined;
-        const [h, a, dc, au, pg] = await Promise.all([
+        const [h, a, dc, au, pg, ts, vf] = await Promise.all([
             loadHome().catch((e) => { this.error = this.errText(e); return null; }),
             myApprovals().catch((e) => { this.apError = this.errText(e); return []; }),
             docCounts().catch(() => null),
             auditsWaiting().catch(() => 0),
-            loadPrograms().catch(() => null)
+            loadPrograms().catch(() => null),
+            triageSignoffs().catch(() => []),
+            verifyItems().catch((e) => { this.verifyError = this.errText(e); return []; })
         ]);
+        this.signoffs = ts || [];
+        this.verifies = vf || [];
         this.audits = au || 0;
         if (pg) { this.programs = pg; }
         this.home = h;
@@ -152,8 +161,17 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
     }
     get hasPrograms() { return this.programRows.length > 0; }
     get moreProgramsText() { const n = (this.programs.programs || []).length - 3; return n > 0 ? '+' + n + ' more' : ''; }
-    /** + on the Audit Programs card: CQ's new program page, until our own program page is built (mockup board Main). */
-    handleProgramNew() { this[NavigationMixin.Navigate]({ type: 'standard__objectPage', attributes: { objectApiName: 'compliancequest__SQX_Audit_Program__c', actionName: 'new' } }); }
+    /**
+     * + on the Audit Programs card (Lou, 8 Dec 2026): the Create an Audit Program popup, in place of Salesforce's New page. Creating
+     * one opens it (CQ's program page until our own is built, mockup board Main); else the card refreshes.
+     */
+    async handleProgramNew() {
+        let result;
+        try { result = await CqAuditProgramCreateModal.open({ size: 'medium', description: 'Create an Audit Program' }); } catch (e) { result = null; }
+        if (result && result.recordId) {
+            this[NavigationMixin.Navigate]({ type: 'standard__recordPage', attributes: { recordId: result.recordId, actionName: 'view' } });
+        }
+    }
 
     // ------------------------------------------------------------ Needs You
 
@@ -177,6 +195,102 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
     }
     get hasApprovals() { return this.approvals.length > 0; }
     get approvalCount() { return this.approvals.length; }
+
+    // ------------------------------------------------------------ triage sign-offs
+    /**
+     * Waiting for Your Triage Sign-off (Lou, 8 Dec 2026): the complaints you own still in Triage (CqTriageSignoff). Each opens
+     * on its triage screen, where Finish Triage is signed when CQ's policy asks.
+     */
+    signoffs = [];
+    get signoffRows() {
+        return this.signoffs.map((s) => ({ ...s, url: '/' + s.id, asked: this.ago(s.since),
+            sub: [s.part, s.title].filter((x) => x).join(' · '), subShort: this.cut([s.part, s.title].filter((x) => x).join(' · '), SUB_MAX) }));
+    }
+    get hasSignoffs() { return this.signoffs.length > 0; }
+    get signoffCount() { return this.signoffs.length; }
+
+    // ------------------------------------------------------------ complaint steps to verify
+    /**
+     * Verify Complaint (Lou, 8 Dec 2026): one row per step on the complaints you own in Verification (CqVerifyInbox). Verify
+     * signs in a popup when CQ's policy asks (CqComplaintSteps.verify, action verifystep); Send Back asks for the reason and
+     * runs CQ's Redo (CqComplaintSteps.sendBack). Either way the list is read again.
+     */
+    verifies = [];
+    verifyError;
+    verifying;        // the step being verified
+    stepBack;         // the step being sent back
+    stepBackWhy = '';
+    stepBackBusy = false;
+    stepBackError;
+    get verifyRows() {
+        return this.verifies.map((s) => {
+            const sub = [s.assignee ? 'Done by ' + s.assignee : '', s.part, s.title].filter((x) => x).join(' \u00b7 ');
+            return { ...s, url: '/' + s.complaintId, asked: this.ago(s.completedOn),
+                what: s.step + (s.recordName ? ' \u00b7 ' + s.recordName : ''), sub, subShort: this.cut(sub, SUB_MAX) };
+        });
+    }
+    get hasVerifies() { return this.verifies.length > 0; }
+    get verifyCount() { return this.verifies.length; }
+    get complaintKey() { return 'compliancequest__SQX_Complaint__c'; }
+    verifyActions = [{ action: 'verifystep', label: 'Verify', doing: 'Verifying', signing: 'verifying this step' }];
+    handleVerifyOpen(event) { this.verifying = this.verifies.find((s) => s.id === event.currentTarget.dataset.id); this.msg = undefined; }
+    handleVerifyClose() { this.verifying = undefined; }
+    handleVerifyKey(event) { if (event.key === 'Escape') { this.verifying = undefined; } }
+    /** The seat signs and verifies in one request; a refusal is thrown back so the seat shows it. */
+    verifySubmit = async ({ ref, comment, password }) => {
+        const item = this.verifying;
+        await verifyStep({ stepId: ref, comment, password });
+        this.verifying = undefined;
+        this.msg = { tone: 'pos', text: item ? item.complaintName + ': ' + item.step + ' verified.' : 'Verified.' };
+        this.reloadVerifies();
+    };
+    handleStepBackOpen(event) {
+        this.stepBack = this.verifies.find((s) => s.id === event.currentTarget.dataset.id);
+        this.stepBackWhy = ''; this.stepBackError = undefined; this.msg = undefined;
+    }
+    get stepBackWho() { return (this.stepBack && this.stepBack.assignee) || 'its assignee'; }
+    handleStepBackWhy(event) { this.stepBackWhy = event.target.value; }
+    get cantStepBack() { return this.stepBackBusy || !this.stepBackWhy.trim(); }
+    handleStepBackClose() { if (!this.stepBackBusy) { this.stepBack = undefined; } }
+    handleStepBackKey(event) { if (event.key === 'Escape') { this.handleStepBackClose(); } }
+    async handleStepBackSend() {
+        if (this.cantStepBack) { return; }
+        const item = this.stepBack;
+        this.stepBackBusy = true; this.stepBackError = undefined;
+        try {
+            await sendBackStep({ stepId: item.id, reason: this.stepBackWhy.trim() });
+            this.stepBack = undefined;
+            this.msg = { tone: 'pos', text: item.complaintName + ': ' + item.step + ' sent back to ' + this.stepBackWhoOf(item) + '.' };
+            this.reloadVerifies();
+        } catch (e) {
+            this.stepBackError = this.errText(e);
+        } finally {
+            this.stepBackBusy = false;
+        }
+    }
+    stepBackWhoOf(item) { return (item && item.assignee) || 'its assignee'; }
+    reloadVerifies() {
+        verifyItems().then((v) => { this.verifies = v || []; this.verifyError = undefined; }).catch((e) => { this.verifyError = this.errText(e); });
+        loadHome().then((h) => { this.home = h; }).catch(() => {});
+    }
+
+    // Approvals, Triage Sign-off and Verify Complaint share one card as tabs (Lou, 8 Dec 2026)
+    apTab = 'approvals';
+    get showApprovals() { return this.apTab === 'approvals'; }
+    get showSignoffs() { return this.apTab === 'signoff'; }
+    get showVerifies() { return this.apTab === 'verify'; }
+    get apSelected() { return String(this.showApprovals); }
+    get tsSelected() { return String(this.showSignoffs); }
+    get vcSelected() { return String(this.showVerifies); }
+    get apTabCls() { return 'aptab' + (this.showApprovals ? ' on' : ''); }
+    get tsTabCls() { return 'aptab' + (this.showSignoffs ? ' on' : ''); }
+    get vcTabCls() { return 'aptab' + (this.showVerifies ? ' on' : ''); }
+    handleApTab(event) { this.apTab = event.currentTarget.dataset.tab; }
+    handleTriage(event) {
+        event.preventDefault();
+        const id = event.currentTarget.dataset.id;
+        if (id) { this[NavigationMixin.Navigate]({ type: 'standard__recordPage', attributes: { recordId: id, actionName: 'view' }, state: { c__step: 'triage' } }); }
+    }
 
     handleRecord(event) {
         event.preventDefault();

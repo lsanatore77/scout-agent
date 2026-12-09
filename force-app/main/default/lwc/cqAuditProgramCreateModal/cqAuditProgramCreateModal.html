@@ -1,0 +1,129 @@
+<template>
+    <lightning-modal-header label="Create an Audit Program">
+        <span class="sub">The year's plan: the checklists its audits use and who approves it</span>
+    </lightning-modal-header>
+    <lightning-modal-body><div class="body">
+        <template if:true={loading}>
+            <div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div><span class="cq-sub">Loading&hellip;</span></div>
+        </template>
+        <template if:false={loading}>
+            <div class="cq-field">
+                <label for="title">Title<span class="cq-req">*</span></label>
+                <input id="title" data-name="title" value={title} oninput={handleInput} placeholder="For example: 2027 Internal and Supplier Audit Program" maxlength="120" />
+            </div>
+
+            <div class="grid-yl">
+                <div class="cq-field">
+                    <label for="year">Year<span class="cq-req">*</span></label>
+                    <select id="year" data-name="year" onchange={handleInput}>
+                        <template for:each={yearOptions} for:item="d"><option key={d.value} value={d.value} selected={d.sel}>{d.label}</option></template>
+                    </select>
+                </div>
+                <div class="cq-field">
+                    <label for="loc">Location</label>
+                    <select id="loc" data-name="locationId" onchange={handleInput}>
+                        <template for:each={locationOptions} for:item="d"><option key={d.value} value={d.value} selected={d.sel}>{d.label}</option></template>
+                    </select>
+                </div>
+            </div>
+
+            <div class="org">
+                <button class="cq-link orgbtn" aria-expanded={orgExpanded} onclick={handleOrg}>{orgLabel}</button>
+                <template if:true={orgOpen}>
+                    <div class="grid2">
+                        <div class="cq-field">
+                            <label for="div">Division</label>
+                            <select id="div" data-name="division" onchange={handleInput}>
+                                <template for:each={divisionOptions} for:item="d"><option key={d.value} value={d.value} selected={d.sel}>{d.label}</option></template>
+                            </select>
+                        </div>
+                        <div class="cq-field">
+                            <label for="bu">Business Unit</label>
+                            <select id="bu" data-name="businessUnit" onchange={handleInput}>
+                                <template for:each={businessUnitOptions} for:item="d"><option key={d.value} value={d.value} selected={d.sel}>{d.label}</option></template>
+                            </select>
+                        </div>
+                        <div class="cq-field">
+                            <label for="reg">Region</label>
+                            <select id="reg" data-name="region" onchange={handleInput}>
+                                <template for:each={regionOptions} for:item="d"><option key={d.value} value={d.value} selected={d.sel}>{d.label}</option></template>
+                            </select>
+                        </div>
+                        <div class="cq-field">
+                            <label for="site">Site</label>
+                            <select id="site" data-name="site" onchange={handleInput}>
+                                <template for:each={siteOptions} for:item="d"><option key={d.value} value={d.value} selected={d.sel}>{d.label}</option></template>
+                            </select>
+                        </div>
+                    </div>
+                </template>
+            </div>
+
+            <div class="cq-field">
+                <label for="obj">Objective</label>
+                <textarea id="obj" rows="3" data-name="objective" value={objective} oninput={handleInput}></textarea>
+            </div>
+
+            <div class="cq-field">
+                <span class="cq-label">Audit Criteria<span class="cq-req">*</span></span>
+                <span class="cq-hint">The checklists this program's audits use. The suggested auditor is filled in when an audit is added, and can be changed there.</span>
+                <template if:true={hasChecklists}>
+                    <div class="lists">
+                        <template for:each={checklistRows} for:item="c">
+                            <div key={c.id} class="cl">
+                                <label><input type="checkbox" checked={c.on} data-id={c.id} onchange={handleTick} />{c.label}</label>
+                                <template if:true={c.on}>
+                                    <div class="cq-field">
+                                        <select aria-label={c.auditorLabel} data-id={c.id} onchange={handleAuditor}>
+                                            <template for:each={c.people} for:item="p"><option key={p.value} value={p.value} selected={p.sel}>{p.label}</option></template>
+                                        </select>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                    <span class="match">{matchLine}</span>
+                </template>
+                <template if:false={hasChecklists}><div class="cq-infobox">There are no released audit checklists yet.</div></template>
+            </div>
+
+            <div class="cq-field">
+                <span class="cq-label" id="applbl">Approvers<span class="cq-req">*</span></span>
+                <template if:true={hasMatrices}>
+                    <div class="picks" role="group" aria-labelledby="applbl">
+                        <button class="pick" aria-pressed={pickPressed} data-by="pick" onclick={handleApprovalBy}><span class="t">Pick approvers</span><span class="d">Up to 5, approved in order</span></button>
+                        <button class="pick" aria-pressed={matrixPressed} data-by="matrix" onclick={handleApprovalBy}><span class="t">Approval matrix</span><span class="d">The approvers your matrix sets</span></button>
+                    </div>
+                </template>
+                <template if:true={isPick}>
+                    <div class="apprs">
+                        <template for:each={approverRows} for:item="a">
+                            <div key={a.key} class="appr">
+                                <span class="step" aria-hidden="true">{a.step}.</span>
+                                <select aria-label={a.label} data-i={a.i} onchange={handleApprover}>
+                                    <template for:each={a.people} for:item="p"><option key={p.value} value={p.value} selected={p.sel}>{p.label}</option></template>
+                                </select>
+                                <template if:true={a.canRemove}><button class="cq-link rm" aria-label={a.removeLabel} data-i={a.i} onclick={handleRemoveApprover}>Remove</button></template>
+                            </div>
+                        </template>
+                        <template if:true={canAddApprover}><button class="cq-link addappr" onclick={handleAddApprover}>+ Add an approver</button></template>
+                    </div>
+                    <span class="cq-hint">Each approver signs in turn, step 1 first.</span>
+                </template>
+                <template if:true={isMatrix}>
+                    <select aria-label="Approval matrix" data-name="matrixId" onchange={handleInput}>
+                        <template for:each={matrixOptions} for:item="d"><option key={d.value} value={d.value} selected={d.sel}>{d.label}</option></template>
+                    </select>
+                </template>
+            </div>
+
+            <div class="note">The program is saved in Draft and opens on its own page. Add its audits there, then submit it for approval. CQ gives it a program number.</div>
+            <template if:true={error}><div class="cq-msg crit" role="alert">{error}</div></template>
+        </template>
+    </div></lightning-modal-body>
+    <lightning-modal-footer><div class="foot">
+        <span class="cq-sub missing">{missingText}</span>
+        <button class="cq-btn-outline" onclick={handleClose} disabled={saving}>Cancel</button>
+        <button class="cq-btn-primary" onclick={handleCreate} disabled={cantCreate}>{createLabel}</button>
+    </div></lightning-modal-footer>
+</template>
