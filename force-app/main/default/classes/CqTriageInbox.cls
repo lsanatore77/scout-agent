@@ -607,7 +607,8 @@ public with sharing class CqTriageInbox {
 
     // ------------------------------------------------------------ pin and bulk reassign (Lou, 29 Nov; mockup board 10)
 
-    public static final Set<String> VIEWS = new Set<String>{ 'waiting', 'mine', 'assigned', 'toclose', 'reported', 'find' };
+    // verify: Waiting for Verification (Lou, 8 Dec 2026)
+    public static final Set<String> VIEWS = new Set<String>{ 'waiting', 'verify', 'mine', 'assigned', 'toclose', 'reported', 'find' };
 
     /** The view the running user pinned, kept on their own CQ.AI Workspace Settings record; null when none. */
     public static String pinnedView() {

@@ -152,7 +152,8 @@ export default class CqComplaintWorkspace extends LightningElement {
     get overviewSub() {
         if (!this.st) { return '…'; }
         if (!this.stepCount) { return 'No Steps'; }
-        return this.st.completeCount + ' of ' + this.stepCount + ' Complete';
+        // 'CQ steps' here, 'review steps' at the foot of the rail, so the two counts read apart (Lou, 8 Dec 2026)
+        return this.st.completeCount + ' of ' + this.stepCount + ' CQ Steps Complete';
     }
     get verifySub() {
         if (this.isClosed) { return this.closeSub; }
@@ -170,7 +171,7 @@ export default class CqComplaintWorkspace extends LightningElement {
     get hasRelated() { return this.v.related && this.v.related.length > 0; }
     get relatedRows() { return (this.v.related || []).map((r) => ({ ...r, href: this.href(r.id), line: r.kind + (r.title ? ': ' + r.title : '') })); }
     get decidedText() { return this.v.resolution ? this.v.resolution + (this.v.complaintType ? ' · ' + this.v.complaintType : '') : 'Not Decided'; }
-    get progress() { return [this.overviewDone, this.replyDone, this.isClosed].filter((x) => x).length + ' of ' + STEPS.length + ' steps complete'; }
+    get progress() { return [this.overviewDone, this.replyDone, this.isClosed].filter((x) => x).length + ' of ' + STEPS.length + ' review steps done'; }
     get blocker() { return null; }
     get nextLabel() { return 'Next'; }
     get cantBack() { return this.step === 0; }
@@ -214,8 +215,6 @@ export default class CqComplaintWorkspace extends LightningElement {
         if (this.st.allComplete && this.stepCount) { return 'Every step is complete. Verify each one on the Verification page, then close the complaint there.'; }
         return 'Open a step to work on it, as its assignee would. When every step is complete, CQ moves the complaint to Verification.';
     }
-    /** Product History Review: completed here (c-cq-phr-complete), as before, while its step is open */
-    get phrOpen() { return !!this.v.phrId && !this.v.phrComplete; }
     handleStepOpen(event) { window.location.assign(this.href(event.detail)); }
     async runStep(fn, okText) {
         this.stepBusy = true; this.error = undefined; this.notice = undefined;

@@ -135,6 +135,17 @@ public with sharing class CqInvestigationWorkspace {
         v.conclusion = inv.compliancequest__Conclusion__c; v.summary = CqInvestigationSummary.toPlain(inv.compliancequest__Investigation_Summary__c);
         v.completedBy = inv.compliancequest__Completed_By__c; v.completedOn = inv.compliancequest__Completed_On__c;
         v.isComplete = inv.compliancequest__Status__c == 'Completed';
+        // CQ fills Completed By only for an NC's investigation; on a complaint's it stays blank (Lou, 8 Dec 2026), so it comes
+        // from the complaint's Investigation step: who completed it and when, as CQ recorded the step
+        if (v.isComplete && String.isBlank(v.completedBy) && inv.compliancequest__SQX_Nonconformance__c == null) {
+            for (compliancequest__SQX_Complaint_Task__c t : [SELECT LastModifiedBy.Name, compliancequest__Completion_Date__c
+                    FROM compliancequest__SQX_Complaint_Task__c
+                    WHERE compliancequest__SQX_Investigation__c = :invId AND compliancequest__Status__c = 'Complete'
+                    WITH SYSTEM_MODE ORDER BY compliancequest__Completion_Date__c DESC LIMIT 1]) {
+                v.completedBy = t.LastModifiedBy?.Name;
+                if (v.completedOn == null) { v.completedOn = t.compliancequest__Completion_Date__c; }
+            }
+        }
         v.inApproval = inv.compliancequest__Status__c == 'In Approval';
         for (Schema.PicklistEntry p : compliancequest__SQX_Investigation__c.compliancequest__Conclusion__c.getDescribe().getPicklistValues()) {
             if (p.isActive()) { v.conclusions.add(p.getValue()); }

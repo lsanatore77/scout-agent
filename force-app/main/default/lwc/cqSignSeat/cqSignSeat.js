@@ -78,9 +78,15 @@ export default class CqSignSeat extends LightningElement {
     get unknown() { return !this.loading && (this.actions || []).some((a) => this.signOf(a.action).unknown); }
     get commentRequired() { return (this.actions || []).some((a) => this.signOf(a.action).required && this.signOf(a.action).comment); }
     get hint() { return this.commentRequired ? 'Required with your signature.' : this.commentHint; }
+    /**
+     * What signing means. CQ's policy purpose when it is written as words; a purpose that is only a code (one word, or the
+     * action's own name, as 'completephr' is in dev) falls back to the screen's meaning (Lou, 8 Dec 2026).
+     */
     get signMeaning() {
-        const p = this.signOf(this.first.action).purpose;
-        return 'By signing, you ' + (p ? 'confirm: ' + p : (this.meaning || 'confirm this')) + '.' + (this.shortMeaning ? '' : ' Type your password; it is not saved.');
+        const raw = (this.signOf(this.first.action).purpose || '').trim();
+        const isCode = !raw || !/\s/.test(raw) || raw.toLowerCase() === String(this.first.action || '').toLowerCase();
+        const what = isCode ? this.meaning : raw;
+        return 'By signing, you ' + (what ? 'confirm: ' + what : 'confirm this') + '.' + (this.shortMeaning ? '' : ' Type your password; it is not saved.');
     }
     get rowCls() { return 'seat' + (this.popup ? ' popup' : this._mine ? ' yours' : ''); }
     get pillCls() { return 'cq-pill soft ' + (this.tone || 'neu'); }

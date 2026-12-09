@@ -237,7 +237,7 @@ export default class CqTriageInbox extends NavigationMixin(LightningElement) {
         return list.map((v) => ({ ...v, pinned: v.key === pinned, selected: String(v.key === this.view), cls: 'cq-pick-row vrow' + (v.key === this.view ? ' on' : ''), tick: v.key === this.view ? '\u2713' : '' }));
     }
     // the pin: the Inbox opens on the pinned view, for this person only
-    get canPin() { return this.view !== 'approval' && this.view !== 'review' && this.view !== 'verify'; }
+    get canPin() { return this.view !== 'approval' && this.view !== 'review'; }
     get isPinned() { return !!this.data && this.data.pinned === this.view; }
     get pinCls() { return 'pinbtn' + (this.isPinned ? ' on' : ''); }
     get pinPressed() { return String(this.isPinned); }
