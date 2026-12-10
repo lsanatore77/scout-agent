@@ -1,5 +1,7 @@
 @IsTest
 private class CqCloserTest {
+    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+
     static compliancequest__SQX_Nonconformance__c makeNc() {
         compliancequest__SQX_Part_Family__c fam = new compliancequest__SQX_Part_Family__c(Name = 'Closer Family');
         insert fam;

@@ -1,5 +1,7 @@
 @IsTest
 private class CqInvestigationHistoryTest {
+    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+
 
     static compliancequest__SQX_Nonconformance__c newNc(Id partId, String title, String body, Date occurred, String lot) {
         return new compliancequest__SQX_Nonconformance__c(compliancequest__NC_Title__c = title, compliancequest__Type__c = 'Internal',

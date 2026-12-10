@@ -1,6 +1,8 @@
 /** The Strategy step of the Field Action workspace: CQ.AI's suggestions by recall class, the draft saves, the holds and Confirm Strategy. */
 @IsTest
 private class CqFieldActionStrategyTest {
+    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+
 
     static Field_Action__c makeFa(String recallClass, Decimal shipped) {
         Field_Action__c fa = new Field_Action__c(Title__c = 'Strategy test', Scope__c = 'Full', Scope_Status__c = 'Full Scope', Recall_Class__c = recallClass);

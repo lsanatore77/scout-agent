@@ -1,5 +1,7 @@
 @IsTest
 private class CqInvestigationAgentContextTest {
+    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+
 
     static Map<String, Id> setup() {
         compliancequest__SQX_Part_Family__c fam = new compliancequest__SQX_Part_Family__c(Name = 'Agent Inv Family');

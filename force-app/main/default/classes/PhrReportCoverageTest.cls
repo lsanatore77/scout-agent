@@ -5,6 +5,8 @@
  */
 @IsTest
 private class PhrReportCoverageTest {
+    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+
 
     static compliancequest__SQX_Complaint_Task__c task(String name, String status, Date due, Date done) {
         compliancequest__SQX_Complaint_Task__c t = new compliancequest__SQX_Complaint_Task__c(

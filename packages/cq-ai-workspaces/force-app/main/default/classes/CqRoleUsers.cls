@@ -44,7 +44,12 @@ public class CqRoleUsers {
             List<String> names = new List<String>(EVERYONE);
             names.addAll(GROUPS.get(role));
             List<SObject> psa = new List<SObject>();
-            for (PermissionSetGroup g : [SELECT Id, DeveloperName FROM PermissionSetGroup WHERE DeveloperName IN :names]) {
+            List<PermissionSetGroup> groups = [SELECT Id, DeveloperName, Status FROM PermissionSetGroup WHERE DeveloperName IN :names];
+            // In a fresh org (the package build) the groups are still being calculated, and a group must be "Updated" to be assigned.
+            List<Id> notReady = new List<Id>();
+            for (PermissionSetGroup g : groups) { if (g.Status != 'Updated') { notReady.add(g.Id); } }
+            if (!notReady.isEmpty()) { Test.calculatePermissionSetGroup(notReady); }
+            for (PermissionSetGroup g : groups) {
                 SObject a = Schema.getGlobalDescribe().get('PermissionSetAssignment').newSObject();
                 a.put('AssigneeId', u.get('Id')); a.put('PermissionSetGroupId', g.Id);
                 psa.add(a);

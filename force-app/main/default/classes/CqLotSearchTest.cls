@@ -1,5 +1,7 @@
 @IsTest
 private class CqLotSearchTest {
+    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+
     @IsTest
     static void listsThePartsLotsNotAlreadyOnTheNc() {
         compliancequest__SQX_Part_Family__c fam = new compliancequest__SQX_Part_Family__c(Name = 'Lot Search Family');

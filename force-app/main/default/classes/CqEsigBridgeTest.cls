@@ -1,5 +1,7 @@
 @IsTest
 private class CqEsigBridgeTest {
+    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+
     @IsTest
     static void recordsTheSignatureRow() {
         Field_Action_Review__c review = new Field_Action_Review__c(Title__c = 'Signature row');

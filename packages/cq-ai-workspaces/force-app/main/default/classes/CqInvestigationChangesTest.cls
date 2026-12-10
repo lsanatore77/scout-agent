@@ -1,5 +1,7 @@
 @IsTest
 private class CqInvestigationChangesTest {
+    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+
 
     /** An NC on a part, triaged to investigation, with one change of each kind CQ holds. */
     static Id setup() {

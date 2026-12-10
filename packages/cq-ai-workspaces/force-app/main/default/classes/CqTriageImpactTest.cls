@@ -1,5 +1,7 @@
 @IsTest
 private class CqTriageImpactTest {
+    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+
     static compliancequest__SQX_Nonconformance__c make(String lot, Decimal qty) {
         compliancequest__SQX_Part_Family__c fam = new compliancequest__SQX_Part_Family__c(Name = 'Impact Family');
         insert fam;

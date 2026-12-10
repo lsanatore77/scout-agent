@@ -1,5 +1,7 @@
 @IsTest
 private class CqComplaintTriageTest {
+    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+
     static compliancequest__SQX_Complaint__c draft() {
         String country;
         for (Schema.PicklistEntry e : compliancequest__SQX_Complaint__c.compliancequest__Country_of_Origin__c.getDescribe().getPicklistValues()) { if (e.isActive()) { country = e.getValue(); break; } }

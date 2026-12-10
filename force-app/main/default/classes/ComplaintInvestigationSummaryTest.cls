@@ -3,6 +3,7 @@ private class ComplaintInvestigationSummaryTest {
 
     @TestSetup
     static void setup() {
+        CqTestAccess.grant();   // fresh orgs: see CqTestAccess
         compliancequest__SQX_Complaint__c complaint = new compliancequest__SQX_Complaint__c(
             compliancequest__Description__c = 'Caliper piston seized during fleet use',
             compliancequest__Description_As_Reported__c = 'Caliper piston seized during fleet use',

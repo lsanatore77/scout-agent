@@ -1,5 +1,7 @@
 @IsTest
 private class CqNcAutoTriageTest {
+    @TestSetup static void access() { CqTestAccess.grant(); CqTestAccess.joinNcQueue(); }   // fresh orgs: see CqTestAccess
+
     static compliancequest__SQX_Nonconformance__c nc(String title) {
         return new compliancequest__SQX_Nonconformance__c(compliancequest__Description__c = title + ' description',
             compliancequest__NC_Title__c = title, compliancequest__Type__c = 'Internal');

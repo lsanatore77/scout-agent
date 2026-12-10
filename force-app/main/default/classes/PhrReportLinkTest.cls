@@ -1,5 +1,7 @@
 @IsTest
 private class PhrReportLinkTest {
+    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+
 
     static compliancequest__SQX_Complaint__c makeComplaint() {
         compliancequest__SQX_Complaint__c c = new compliancequest__SQX_Complaint__c(

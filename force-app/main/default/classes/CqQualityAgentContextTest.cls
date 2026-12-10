@@ -1,5 +1,7 @@
 @IsTest
 private class CqQualityAgentContextTest {
+    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+
 
     @IsTest
     static void noRecord() {

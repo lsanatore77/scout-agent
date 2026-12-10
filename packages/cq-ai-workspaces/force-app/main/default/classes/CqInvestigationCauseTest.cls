@@ -1,5 +1,7 @@
 @IsTest
 private class CqInvestigationCauseTest {
+    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+
 
     /** An NC triaged to investigation, with one past NC whose CAPA closed, and two hypotheses. */
     static Map<String, Id> setup() {

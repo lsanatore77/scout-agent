@@ -2,7 +2,8 @@
 private class CqEventPartsTest {
 
     @TestSetup
-    static void makeRunner() { CqIntakeTestData.runner(); }
+    static void makeRunner() {
+        CqTestAccess.grant();   // fresh orgs: see CqTestAccess CqIntakeTestData.runner(); }
     @IsTest
     static void suggestsAndSearches() {
         System.runAs(CqIntakeTestData.runner()) {
