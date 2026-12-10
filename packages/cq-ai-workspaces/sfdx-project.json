@@ -22,6 +22,12 @@
           "package": "CQ.AI Extension@16.0.0"
         },
         {
+          "package": "CQ Process Extension@16.0.0"
+        },
+        {
+          "package": "CQ Design Extension@16.0.0"
+        },
+        {
           "package": "CQ Product Lifecycle Management Extension@16.0.0"
         },
         {
@@ -39,6 +45,8 @@
     "ComplianceQuest User Interface@16.0.0": "04tRn000000qznNIAQ",
     "CQ Approval Extension@16.0.0": "04tRn000000qzyfIAA",
     "CQ.AI Extension@16.0.0": "04tRn000000r0MsIAI",
+    "CQ Process Extension@16.0.0": "04tRn000000r0I1IAI",
+    "CQ Design Extension@16.0.0": "04tRn000000r0BaIAI",
     "CQ Product Lifecycle Management Extension@16.0.0": "04tRn000000r0GPIAY",
     "CQ Electronic Batch Record Extension@16.0.0": "04tRn000000r0RhIAI",
     "CQ.AI Workspaces": "0Hofn0000001amDCAQ"
