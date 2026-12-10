@@ -1,0 +1,5 @@
+@import 'c/cqStyles';
+
+/* The Investigation / Disposition page: one workspace at a time; the Change Workspace link in the workspace header switches (Lou, 27 Nov). */
+:host { display: block; }
+.hidden { display: none; }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>The questions asked up front on a new complaint (reportability). Change the wording, order or Active here; no code change needed.</description>
+    <label>Complaint Question</label>
+    <pluralLabel>Complaint Questions</pluralLabel>
+    <visibility>Public</visibility>
+</CustomObject>

@@ -1,0 +1,28 @@
+<template>
+    <template if:true={has}>
+        <div class="cq-msg warn hold">
+            <strong>{head}</strong>
+            <span class="sm">CQ completes a disposition only before Implement. Once every disposition is done, Complete Investigation moves the NC to Implement as usual. Your conclusion and actions stay saved.</span>
+            <div class="cq-tblwrap tbl"><table class="cq-tbl">
+                <thead><tr><th>Lot</th><th>Quantity</th><th>Dispositioner</th><th>Due</th><th>Status</th><th class="acts"><span class="slds-assistive-text">Actions</span></th></tr></thead>
+                <tbody>
+                    <template for:each={rows} for:item="d">
+                        <tr key={d.key}>
+                            <td><a class="cq-link cq-strong lnk" href={d.href} target="_blank">{d.lotText}</a><span class="sub">{d.name}</span></td>
+                            <td>{d.qtyText}</td>
+                            <td>{d.who}</td>
+                            <td><div>{d.dueText}</div><div class={d.dueCls}>{d.dueSub}</div></td>
+                            <td><span class={d.statusCls}>{d.statusText}</span></td>
+                            <td class="acts">
+                                <template if:true={d.showOpen}><button class="cq-btn-primary cq-btn-sm" data-id={d.id} onclick={handleOpen}>Open Disposition</button></template>
+                                <template if:true={d.showRemind}><button class="cq-btn-outline cq-btn-sm" data-id={d.id} onclick={handleRemind} disabled={busy}>Send Reminder</button></template>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table></div>
+            <template if:true={note}><span class="sm ok">{note}</span></template>
+        </div>
+    </template>
+    <template if:true={error}><div class="cq-msg crit">{error}</div></template>
+</template>

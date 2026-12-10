@@ -1,0 +1,92 @@
+<template>
+    <div class="wrap">
+        <div class="top">
+            <span class="top-title">Records worth reviewing</span>
+            <lightning-button-icon icon-name="utility:refresh" variant="border-filled" size="small"
+                alternative-text="Refresh" onclick={handleRefresh}></lightning-button-icon>
+        </div>
+
+        <template if:true={loading}>
+            <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
+        </template>
+
+        <template if:true={hasError}>
+            <p class="cq-panel-error">{error}</p>
+        </template>
+
+        <template if:false={hasAny}>
+            <template if:false={loading}>
+                <p class="cq-panel-empty">{emptyMessage}</p>
+            </template>
+        </template>
+
+        <template if:true={hasAny}>
+            <template for:each={tiers} for:item="tier">
+                <lightning-card key={tier.key} title={tier.heading} icon-name="standard:record">
+                    <div class="table slds-p-horizontal_small slds-p-bottom_small">
+                        <template if:true={tier.hasRows}>
+                            <table class="grid">
+                                <thead>
+                                    <tr>
+                                        <template for:each={tier.headers} for:item="hd">
+                                            <th key={hd.key} scope="col">{hd.label}</th>
+                                        </template>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template for:each={tier.rows} for:item="row">
+                                        <tr key={row.id}>
+                                            <td><a href={row.link} target="_blank" rel="noopener" title={row.recordType}>{row.recordNumber}</a></td>
+                                            <td class="wrap-cell" title={row.titleHint}>{row.title}</td>
+                                            <td>{row.status}</td>
+                                            <td class="dot-cell">
+                                                <template if:true={row.hasDot}>
+                                                    <span class={row.dotClass} title={row.dotLabel}>
+                                                        <span class="slds-assistive-text">{row.dotLabel}</span>
+                                                    </span>
+                                                </template>
+                                            </td>
+                                            <template if:true={row.showPhr}>
+                                                <td>{row.phrName}</td>
+                                            </template>
+                                            <template if:true={row.showAdded}>
+                                                <td>{row.addedLabel}</td>
+                                            </template>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                            <template if:true={tier.pager}>
+                                <div class="cq-panel-pager">
+                                    <span class="cq-muted">{tier.pager.range}</span>
+                                    <span class="cq-panel-pages">
+                                        <template if:true={tier.pager.hasPrev}>
+                                            <button class="cq-link" type="button" data-tier={tier.key} data-page="prev" onclick={handlePage}>Previous</button>
+                                        </template>
+                                        <template for:each={tier.pager.pages} for:item="p">
+                                            <button key={p.key} class={p.cls} type="button" data-tier={tier.key} data-page={p.num} onclick={handlePage}
+                                                aria-current={p.current}>{p.num}</button>
+                                        </template>
+                                        <template if:true={tier.pager.hasNext}>
+                                            <button class="cq-link" type="button" data-tier={tier.key} data-page="next" onclick={handlePage}>Next</button>
+                                        </template>
+                                    </span>
+                                </div>
+                            </template>
+                        </template>
+                        <template if:false={tier.hasRows}>
+                            <p class="cq-panel-empty">{tier.empty}</p>
+                        </template>
+                    </div>
+                </lightning-card>
+            </template>
+            <template if:true={hasNotAdded}>
+                <div class="notadded">
+                    <p class="cq-panel-empty">{notAddedNote}</p>
+                    <lightning-input type="toggle" label="Show not added" checked={showNotAdded}
+                        message-toggle-active="" message-toggle-inactive="" onchange={handleShowNotAdded}></lightning-input>
+                </div>
+            </template>
+        </template>
+    </div>
+</template>

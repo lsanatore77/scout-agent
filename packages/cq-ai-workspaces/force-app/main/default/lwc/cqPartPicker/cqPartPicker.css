@@ -1,0 +1,4 @@
+@import 'c/cqStyles';
+
+/* the search picker itself comes from cqStyles (.cq-pick*) */
+:host { display: block; min-width: 0; }

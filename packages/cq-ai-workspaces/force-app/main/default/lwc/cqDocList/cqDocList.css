@@ -1,0 +1,20 @@
+@import 'c/cqStyles';
+
+:host { display: block; color: var(--cq-ink); font-size: var(--cq-fs-meta); }
+.cq-tbl { table-layout: fixed; }
+.cq-tbl td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.c-thumb { width: 3.5rem; }
+.c-doc { width: 9.5rem; }
+.c-cat { width: 8rem; }
+.c-status { width: 11rem; }
+.c-when { width: 7rem; }
+.c-flags { width: 8rem; }
+.ttl { font-weight: 600; }
+.flags { display: flex; flex-wrap: nowrap; gap: var(--cq-s1); overflow: hidden; }
+.thumb { width: 36px; height: 48px; border: 1px solid var(--cq-hl-line); border-radius: 3px; background: var(--cq-hl-line); overflow: hidden; }
+.thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; background: #fff; }
+.cq-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 860px) {
+    .cq-tbl { table-layout: auto; }
+    .c-thumb, .c-doc, .c-cat, .c-status, .c-when, .c-flags { width: auto; }
+}

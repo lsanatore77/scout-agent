@@ -1,0 +1,57 @@
+<template>
+    <div class="finder">
+        <div class="cq-chips kinds" role="group" aria-label="Record type">
+            <template for:each={kinds} for:item="k">
+                <button key={k.value} class="cq-chip" aria-pressed={k.pressed} data-kind={k.value} onclick={handleKind}>{k.text} <span class="n">{k.n}</span></button>
+            </template>
+        </div>
+        <div class="filters">
+            <div class="cq-field srch"><span class="cq-sr">Search</span>
+                <input type="search" value={term} oninput={handleTerm} placeholder="Search by number, title, part or lot" aria-label="Search by number, title, part or lot" /></div>
+            <template if:true={showStage}>
+                <label class="cq-field sel"><span class="cq-label">{stageLabel}</span>
+                    <select onchange={handleStage}><template for:each={stageOpts} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template></select></label>
+            </template>
+            <label class="cq-field sel"><span class="cq-label">Owner</span>
+                <select onchange={handleOwner}><template for:each={ownerOpts} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template></select></label>
+            <label class="cq-field sel"><span class="cq-label">Opened</span>
+                <select onchange={handleDays}><template for:each={openedOpts} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template></select></label>
+        </div>
+        <span class="cq-sub">{countLine}</span>
+        <template if:true={error}><div class="cq-msg crit" role="alert">{error}</div></template>
+        <template if:true={loading}><div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Searching"></lightning-spinner></div></div></template>
+        <template if:false={loading}>
+            <template if:true={hasRows}>
+                <div class="cq-tblwrap">
+                    <table class="cq-tbl compact">
+                        <thead><tr>
+                            <template if:true={showType}><th scope="col" class="c-type">Type</th></template>
+                            <th scope="col" class="c-num">Number</th>
+                            <th scope="col">Title</th>
+                            <template if:true={showPart}><th scope="col" class="c-part">Part</th></template>
+                            <template if:true={showLot}><th scope="col" class="c-lot">Lot</th></template>
+                            <th scope="col" class="c-stage">Stage or Status</th>
+                            <th scope="col" class="c-owner">Owner</th>
+                            <template if:true={showOpened}><th scope="col" class="c-date">Opened</th></template>
+                        </tr></thead>
+                        <tbody>
+                            <template for:each={rows} for:item="r">
+                                <tr key={r.id}>
+                                    <template if:true={showType}><td><span class="cq-pill soft neu">{r.typeText}</span></td></template>
+                                    <td><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.num}</a></td>
+                                    <td class="ttl">{r.title}</td>
+                                    <template if:true={showPart}><td>{r.part}</td></template>
+                                    <template if:true={showLot}><td>{r.lot}</td></template>
+                                    <td>{r.stage}</td>
+                                    <td>{r.owner}</td>
+                                    <template if:true={showOpened}><td>{r.openedText}</td></template>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </template>
+            <template if:false={hasRows}><div class="cq-infobox">{emptyText}</div></template>
+        </template>
+    </div>
+</template>

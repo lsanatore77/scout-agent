@@ -1,0 +1,24 @@
+@import 'c/cqStyles';
+
+/* CQ.AI Demo Guide (Lou, 8 Dec 2026) */
+:host { display: block; color: var(--cq-ink); }
+.page { background: var(--cq-surface, #f3f5f8); padding: 20px; min-height: 100%; box-sizing: border-box; }
+.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.h1 { margin: 0; font-size: 22px; font-weight: 700; }
+.lead { margin: 4px 0 0; color: var(--cq-muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 4px; }
+.chip { font: inherit; font-weight: 600; padding: 6px 14px; border-radius: var(--cq-r-pill); border: 1px solid var(--cq-line-field); background: var(--cq-bg); color: var(--cq-ink); cursor: pointer; }
+.chip.on { background: var(--cq-link); border-color: var(--cq-link); color: #fff; }
+.sec { margin-top: 20px; }
+.h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.intro { margin: 4px 0 12px; color: var(--cq-muted); max-width: 80ch; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px; border-radius: 10px; border: 1px solid var(--cq-line); background: var(--cq-bg); }
+.h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.story { margin: 0; line-height: 1.4; }
+.pts { margin: 0; padding-left: 18px; color: var(--cq-muted); font-size: var(--cq-fs-meta); }
+.foot { margin-top: auto; padding-top: 8px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--cq-line); }
+.st { font-size: var(--cq-fs-micro); color: var(--cq-muted); flex: 1 1 160px; min-width: 0; }
+.st.ok { color: var(--cq-pos-fg); }
+.st.warn { color: var(--cq-warn-fg); }
+.st.bad { color: var(--cq-crit-fg, #b42318); }

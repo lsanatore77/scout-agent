@@ -1,0 +1,36 @@
+<template>
+    <lightning-card title={cardTitle} icon-name="standard:checklist">
+        <div class="cq-panel slds-p-horizontal_medium slds-p-bottom_medium">
+            <template if:true={hasError}>
+                <p class="cq-panel-error">{errorText}</p>
+            </template>
+            <template if:true={intro}>
+                <p class="cq-panel-intro">{intro}</p>
+            </template>
+            <template if:true={hasItems}>
+                <div class="cq-panel-card">
+                    <template for:each={items} for:item="q">
+                        <div key={q.key} class={q.rowClass}>
+                            <div class="question"><span class="num">{q.number}</span> {q.question}</div>
+                            <div class="answer-line">
+                                <template if:true={q.sure}>
+                                    <span class={q.chipClass}>{q.answer}</span>
+                                </template>
+                                <span class={q.pillClass}>{q.pill}</span>
+                            </div>
+                            <template if:true={q.basis}>
+                                <div class="basis">{q.basis}</div>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+                <div class="foot">{footer}</div>
+            </template>
+            <template if:false={hasItems}>
+                <template if:false={hasError}>
+                    <p class="cq-panel-empty">No checklist questions were returned.</p>
+                </template>
+            </template>
+        </div>
+    </lightning-card>
+</template>

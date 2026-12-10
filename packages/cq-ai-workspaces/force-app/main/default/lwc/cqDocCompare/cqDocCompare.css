@@ -1,0 +1,5 @@
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 12px; }
+.side { min-width: 0; }
+.cap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.chg { margin: 12px 0 0; }
+@media (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr); } }

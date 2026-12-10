@@ -1,0 +1,33 @@
+<template>
+    <section class="box">
+        <span class="cq-strong">Build a New Approval Matrix</span>
+        <input type="text" maxlength="80" value={name} oninput={handleName} placeholder="Name of the matrix" aria-label="Matrix name">
+        <template for:each={stepRows} for:item="s">
+            <div key={s.key} class="step">
+                <span class="cq-strong">{s.num}</span>
+                <div class="body">
+                    <select data-i={s.i} data-f="userId" onchange={handleStep} aria-label="Person">
+                        <option value="">A person&hellip;</option>
+                        <template for:each={s.people} for:item="p"><option key={p.value} value={p.value} selected={p.selected}>{p.label}</option></template>
+                    </select>
+                    <select data-i={s.i} data-f="jobFunctionId" onchange={handleStep} aria-label="Job function">
+                        <option value="">or a job function&hellip;</option>
+                        <template for:each={s.jfs} for:item="j"><option key={j.value} value={j.value} selected={j.selected}>{j.label}</option></template>
+                    </select>
+                    <div class="line">
+                        <input type="number" min="1" data-i={s.i} data-f="days" value={s.days} oninput={handleStep} placeholder="Days allowed" aria-label="Days allowed">
+                        <button class="cq-btn-outline mini" data-i={s.i} disabled={s.first} onclick={handleUp} aria-label="Move up">&#8593;</button>
+                        <button class="cq-btn-outline mini" data-i={s.i} disabled={s.last} onclick={handleDown} aria-label="Move down">&#8595;</button>
+                        <button class="cq-btn-outline mini" data-i={s.i} onclick={handleRemove}>Remove</button>
+                    </div>
+                </div>
+            </div>
+        </template>
+        <button class="cq-btn-outline" onclick={handleAddStep}>Add a Step</button>
+        <template if:true={error}><div class="cq-msg crit" role="alert">{error}</div></template>
+        <div class="bar">
+            <button class="cq-btn-outline" onclick={handleCancel}>Cancel</button>
+            <button class="cq-btn-primary" disabled={cantSave} onclick={handleSave}>Save Matrix</button>
+        </div>
+    </section>
+</template>

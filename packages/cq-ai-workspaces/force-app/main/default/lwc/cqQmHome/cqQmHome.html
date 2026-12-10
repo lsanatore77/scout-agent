@@ -1,0 +1,299 @@
+<template>
+    <div class="page">
+        <div class="head">
+            <h1 class="cq-step-title nom">Quality Management</h1>
+            <span class="cq-sub">{roleLine}</span>
+        </div>
+
+        <template if:true={loading}>
+            <div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div><span class="cq-sub">Loading&hellip;</span></div>
+        </template>
+        <template if:true={error}><div class="cq-msg crit" role="alert">{error}</div></template>
+        <template if:true={msg}>
+            <div class={msgCls} role="status"><span class="cq-grow">{msg.text}</span><button class="cq-link" onclick={handleMsgClose} aria-label="Dismiss">&times;</button></div>
+        </template>
+
+        <template if:false={loading}>
+            <div class="layout">
+                <!-- the processes -->
+                <div class="tiles">
+                    <section class="tile" aria-labelledby="t-nc">
+                        <div class="thead">
+                            <lightning-icon icon-name="standard:incident" size="small" alternative-text=""></lightning-icon>
+                            <button id="t-nc" class="tname tlink" onclick={handleNc}>Nonconformance</button>
+                            <button class="addbtn" onclick={handleNew} title="Report a Nonconformance" aria-label="Report a Nonconformance">
+                                <lightning-icon icon-name="utility:add" size="xx-small" alternative-text=""></lightning-icon>
+                            </button>
+                        </div>
+                        <!-- card 5A (Lou 29 Nov): one number, one line, and the Inbox -->
+                        <div class="big"><span class="bignum">{waitingOnYou}</span><span class="biglbl">waiting on you</span></div>
+                        <template if:true={cardSub}><span class="cq-sub cardsub">{cardSubPre}<span class={overdueCls}>{overdueText}</span>{cardSubPost}</span></template>
+                        <button class="cq-btn-outline openbtn" onclick={handleNc}>Open Inbox</button>
+                    </section>
+                    <section class="tile" aria-labelledby="t-co">
+                        <div class="thead">
+                            <lightning-icon icon-name="standard:case" size="small" alternative-text=""></lightning-icon>
+                            <button id="t-co" class="tname tlink" onclick={handleComplaints}>Complaints</button>
+                            <button class="addbtn" onclick={handleComplaintNew} title="Report a Complaint" aria-label="Report a Complaint">
+                                <lightning-icon icon-name="utility:add" size="xx-small" alternative-text=""></lightning-icon>
+                            </button>
+                        </div>
+                        <div class="big"><span class="bignum">{complaintsWaiting}</span><span class="biglbl">waiting on you</span></div>
+                        <template if:true={complaintsUndecidedText}><span class="cq-sub cardsub"><span class="cq-marktext warn sn">{complaintsUndecidedText}</span></span></template>
+                        <button class="cq-btn-outline openbtn" onclick={handleComplaints}>Open Inbox</button>
+                    </section>
+                    <section class="tile" aria-labelledby="t-fa">
+                        <div class="thead">
+                            <lightning-icon icon-name="standard:recent" size="small" alternative-text=""></lightning-icon>
+                            <button id="t-fa" class="tname tlink" onclick={handleFieldAction}>Field Action</button>
+                        </div>
+                        <div class="big"><span class="bignum">{faWaiting}</span><span class="biglbl">reviews waiting on you</span></div>
+                        <template if:true={faOverdueText}><span class="cq-sub cardsub"><span class="cq-marktext warn sn">{faOverdueText}</span></span></template>
+                        <button class="cq-btn-outline openbtn" onclick={handleFieldAction}>Open Reviews</button>
+                    </section>
+                    <section class="tile" aria-labelledby="t-doc">
+                        <div class="thead">
+                            <lightning-icon icon-name="standard:document" size="small" alternative-text=""></lightning-icon>
+                            <button id="t-doc" class="tname tlink" onclick={handleDocs}>Controlled Documents</button>
+                            <button class="addbtn" onclick={handleDocStart} title="Start a Document" aria-label="Start a Document">
+                                <lightning-icon icon-name="utility:add" size="xx-small" alternative-text=""></lightning-icon>
+                            </button>
+                        </div>
+                        <div class="big"><span class="bignum">{docWaiting}</span><span class="biglbl">waiting on you</span></div>
+                        <template if:true={docLine}><span class="cq-sub cardsub">{docLine}</span></template>
+                        <button class="cq-btn-outline openbtn" onclick={handleDocs}>Open Inbox</button>
+                    </section>
+                    <section class="tile" aria-labelledby="t-ap">
+                        <div class="thead">
+                            <lightning-icon icon-name="standard:planogram" size="small" alternative-text=""></lightning-icon>
+                            <span id="t-ap" class="tname">Audit Programs</span>
+                            <button class="addbtn" onclick={handleProgramNew} title="Create an Audit Program" aria-label="Create an Audit Program">
+                                <lightning-icon icon-name="utility:add" size="xx-small" alternative-text=""></lightning-icon>
+                            </button>
+                        </div>
+                        <div class="big"><span class="bignum">{programCount}</span><span class="biglbl">active programs</span></div>
+                        <template if:true={hasPrograms}>
+                            <div class="plist">
+                                <template for:each={programRows} for:item="p">
+                                    <div key={p.id} class="prow"><a href={p.url} data-id={p.id} onclick={handleRecord}>{p.label}</a><span class="cq-sub">{p.line}</span></div>
+                                </template>
+                                <template if:true={moreProgramsText}><span class="cq-sub">{moreProgramsText}</span></template>
+                            </div>
+                        </template>
+                        <template if:false={hasPrograms}><span class="cq-sub cardsub">No programs yet. Use + to create one.</span></template>
+                    </section>
+                    <section class="tile" aria-labelledby="t-au">
+                        <div class="thead">
+                            <lightning-icon icon-name="standard:survey" size="small" alternative-text=""></lightning-icon>
+                            <span id="t-au" class="tname">Audits</span>
+                            <button class="addbtn" onclick={handleAuditNew} title="Create an Audit" aria-label="Create an Audit">
+                                <lightning-icon icon-name="utility:add" size="xx-small" alternative-text=""></lightning-icon>
+                            </button>
+                        </div>
+                        <div class="big"><span class="bignum">{audits}</span><span class="biglbl">open audits you lead or audit</span></div>
+                        <span class="cq-sub cardsub">Internal and supplier audits</span>
+                    </section>
+                    <template for:each={soon} for:item="p">
+                        <section key={p.key} class="tile soon" aria-label={p.name}>
+                            <div class="thead">
+                                <lightning-icon icon-name={p.icon} size="small" alternative-text="" class="gray"></lightning-icon>
+                                <span class="tname">{p.name}</span>
+                                <span class="cq-pill soft neu">Coming Soon</span>
+                            </div>
+                            <span class="cq-sub">{p.desc}</span>
+                        </section>
+                    </template>
+                    <!-- CQ's binders and their folders (Lou, 7 Dec 2026) -->
+                    <c-cq-binders class="span"></c-cq-binders>
+                </div>
+
+                <!-- what needs the person -->
+                <div class="cq-col side">
+                    <!-- Approvals, Triage Sign-off and Verify Complaint in one card, as tabs (Lou, 8 Dec 2026) -->
+                    <section class="cq-card" aria-label="Waiting for You">
+                        <div class="aptabs" role="tablist" aria-label="Waiting for you">
+                            <button id="tab-ap" class={apTabCls} role="tab" aria-selected={apSelected} aria-controls="pane-ap" data-tab="approvals" onclick={handleApTab}>Approvals <span class="cq-pill soft neu">{approvalCount}</span></button>
+                            <button id="tab-ts" class={tsTabCls} role="tab" aria-selected={tsSelected} aria-controls="pane-ts" data-tab="signoff" onclick={handleApTab}>Triage Sign-off <span class="cq-pill soft neu">{signoffCount}</span></button>
+                            <button id="tab-vc" class={vcTabCls} role="tab" aria-selected={vcSelected} aria-controls="pane-vc" data-tab="verify" onclick={handleApTab}>Verify Complaint <span class="cq-pill soft neu">{verifyCount}</span></button>
+                        </div>
+                        <template if:true={showApprovals}>
+                        <div id="pane-ap" role="tabpanel" aria-labelledby="tab-ap" class="pane">
+                        <template if:true={apError}><div class="cq-msg crit">{apError}</div></template>
+                        <template if:true={hasApprovals}>
+                            <div class="cq-checks list">
+                                <template for:each={approvalRows} for:item="a">
+                                    <div key={a.stepId} class="cq-check appr">
+                                        <div class="cq-check-body">
+                                            <div class="atop">
+                                                <a href={a.url} data-id={a.recordId} onclick={handleRecord}>{a.recordName}</a>
+                                                <span class="age">{a.asked}</span>
+                                            </div>
+                                            <span class="cq-strong">{a.what}</span>
+                                            <span class="cq-sub block one" title={a.sub}>{a.subShort}</span>
+                                            <div class="aacts">
+                                                <a href={a.url} class="cq-link" data-id={a.recordId} onclick={handleRecord}>Review</a>
+                                                <span class="cq-grow"></span>
+                                                <template if:true={a.canSign}>
+                                                    <button class="cq-btn-outline cq-btn-sm" data-id={a.stepId} onclick={handleReject}>Reject</button>
+                                                    <button class="cq-btn-primary cq-btn-sm" data-id={a.stepId} onclick={handleApprove}>Approve</button>
+                                                </template>
+                                                <template if:false={a.canSign}><span class="cq-sub">Approve on the record</span></template>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                        <template if:false={hasApprovals}><p class="cq-note">Nothing is waiting for your approval.</p></template>
+                        </div>
+                        </template>
+                        <!-- the complaints you own whose triage is done: only your sign-off is left (Lou, 8 Dec 2026) -->
+                        <template if:true={showSignoffs}>
+                        <div id="pane-ts" role="tabpanel" aria-labelledby="tab-ts" class="pane">
+                        <template if:true={hasSignoffs}>
+                            <div class="cq-checks list">
+                                <template for:each={signoffRows} for:item="s">
+                                    <div key={s.id} class="cq-check appr">
+                                        <div class="cq-check-body">
+                                            <div class="atop">
+                                                <a href={s.url} data-id={s.id} onclick={handleTriage}>{s.name}</a>
+                                                <span class="age">{s.asked}</span>
+                                            </div>
+                                            <span class="cq-strong">Complaint Triage</span>
+                                            <span class="cq-sub block one" title={s.sub}>{s.subShort}</span>
+                                            <div class="aacts">
+                                                <span class="cq-grow"></span>
+                                                <button class="cq-btn-primary cq-btn-sm" data-id={s.id} onclick={handleTriage}>Sign Off</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                        <template if:false={hasSignoffs}><p class="cq-note">No triage is waiting for your sign-off.</p></template>
+                        </div>
+                        </template>
+                        <!-- the steps on your complaints in Verification, verified or sent back right here (Lou, 8 Dec 2026) -->
+                        <template if:true={showVerifies}>
+                        <div id="pane-vc" role="tabpanel" aria-labelledby="tab-vc" class="pane">
+                        <template if:true={verifyError}><div class="cq-msg crit">{verifyError}</div></template>
+                        <template if:true={hasVerifies}>
+                            <div class="cq-checks list">
+                                <template for:each={verifyRows} for:item="s">
+                                    <div key={s.id} class="cq-check appr">
+                                        <div class="cq-check-body">
+                                            <div class="atop">
+                                                <a href={s.url} data-id={s.complaintId} onclick={handleRecord}>{s.complaintName}</a>
+                                                <span class="age">{s.asked}</span>
+                                            </div>
+                                            <span class="cq-strong">{s.what}</span>
+                                            <span class="cq-sub block one" title={s.sub}>{s.subShort}</span>
+                                            <div class="aacts">
+                                                <a href={s.url} class="cq-link" data-id={s.complaintId} onclick={handleRecord}>Review</a>
+                                                <span class="cq-grow"></span>
+                                                <button class="cq-btn-outline cq-btn-sm" data-id={s.id} onclick={handleStepBackOpen}>Send Back</button>
+                                                <button class="cq-btn-primary cq-btn-sm" data-id={s.id} onclick={handleVerifyOpen}>Verify</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                        <template if:false={hasVerifies}><p class="cq-note">No complaint step is waiting for your verification.</p></template>
+                        </div>
+                        </template>
+                    </section>
+
+                    <section class="cq-card" aria-labelledby="ny">
+                        <div class="cq-sechead"><h2 id="ny" class="cq-card-title nom">Needs You</h2><span class="cq-grow"></span><span class="cq-sub">Across all processes</span></div>
+                        <template if:true={hasNeeds}>
+                            <div class="needs">
+                                <template for:each={needs} for:item="n">
+                                    <div key={n.id} class="cq-tonerow" data-tone={n.tone}>
+                                        <span class={n.whyCls}>{n.why}</span>
+                                        <a href={n.url} data-id={n.id} onclick={handleRecord}>{n.name}</a>
+                                        <span class="cq-sub block">{n.title}</span>
+                                        <template if:true={n.detail}><span class="cq-marktext warn block">{n.detail}</span></template>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                        <template if:false={hasNeeds}><p class="cq-note">Nothing needs you right now.</p></template>
+                    </section>
+                </div>
+            </div>
+        </template>
+
+        <!-- Approve or Reject: the signature seat in a popup -->
+        <template if:true={showSign}>
+            <div class="cq-modal-back" onkeydown={handleModalKey}>
+                <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="st">
+                    <header class="cq-modal-head">
+                        <h2 id="st" class="cq-modal-title">{signTitle}</h2>
+                        <span class="cq-sub block">{signItem.what}</span>
+                        <button class="cq-modal-x" onclick={handleSignClose} aria-label="Close">&times;</button>
+                    </header>
+                    <div class="cq-modal-body">
+                        <div class="cq-fromcard">
+                            <span class="cq-strong">{signItem.recordName}<template if:true={signItem.recordTitle}>: {signItem.recordTitle}</template></span>
+                            <span class="cq-sub">{signItem.objectLabel} &middot; {signItem.approvalName} &middot; Requested by {signItem.requestedBy}</span>
+                        </div>
+                        <c-cq-sign-seat record-id={signItem.recordId} policy-key={signItem.objectName} actions={signActions}
+                            seat={signSeat} person={myName} sub={signSub} status="Your Signature" tone="you" mine
+                            meaning={signMeaning} comment-hint={signHint} ref={signItem.stepId} submit={signSubmit}>
+                        </c-cq-sign-seat>
+                    </div>
+                    <footer class="cq-modal-foot">
+                        <button class="cq-btn-outline" onclick={handleSignClose}>Cancel</button>
+                    </footer>
+                </section>
+            </div>
+        </template>
+
+        <!-- Verify a complaint step: the signature seat in a popup, signed when CQ's policy asks (CqComplaintSteps.verify) -->
+        <template if:true={verifying}>
+            <div class="cq-modal-back" onkeydown={handleVerifyKey}>
+                <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="vt">
+                    <header class="cq-modal-head">
+                        <h2 id="vt" class="cq-modal-title">Verify {verifying.step}</h2>
+                        <span class="cq-sub block">{verifying.complaintName}<template if:true={verifying.recordName}> &middot; {verifying.recordName}</template></span>
+                        <button class="cq-modal-x" onclick={handleVerifyClose} aria-label="Close">&times;</button>
+                    </header>
+                    <div class="cq-modal-body">
+                        <c-cq-sign-seat record-id={verifying.complaintId} policy-key={complaintKey} actions={verifyActions}
+                            seat="Verified By" person={myName} sub={verifying.step} status="Your Signature" tone="you" mine short-meaning
+                            meaning="this step was done properly" comment-hint="Optional." ref={verifying.id} submit={verifySubmit}>
+                        </c-cq-sign-seat>
+                    </div>
+                    <footer class="cq-modal-foot">
+                        <button class="cq-btn-outline" onclick={handleVerifyClose}>Cancel</button>
+                    </footer>
+                </section>
+            </div>
+        </template>
+
+        <!-- Send a complaint step back: CQ's Redo reopens it for its assignee, with the reason (CqComplaintSteps.sendBack) -->
+        <template if:true={stepBack}>
+            <div class="cq-modal-back" onkeydown={handleStepBackKey}>
+                <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="sbt">
+                    <header class="cq-modal-head">
+                        <h2 id="sbt" class="cq-modal-title">Send Back {stepBack.step}</h2>
+                        <span class="cq-sub block">{stepBack.complaintName}<template if:true={stepBack.recordName}> &middot; {stepBack.recordName}</template></span>
+                        <button class="cq-modal-x" onclick={handleStepBackClose} aria-label="Close">&times;</button>
+                    </header>
+                    <div class="cq-modal-body">
+                        <label class="cq-field"><span class="cq-label">What Needs More Work?<span class="cq-req">*</span></span>
+                            <textarea rows="3" oninput={handleStepBackWhy}></textarea>
+                            <span class="cq-hint">The step reopens for {stepBackWho}, who sees this reason.</span>
+                        </label>
+                        <template if:true={stepBackError}><div class="cq-msg crit">{stepBackError}</div></template>
+                    </div>
+                    <footer class="cq-modal-foot">
+                        <button class="cq-btn-outline" onclick={handleStepBackClose}>Cancel</button>
+                        <button class="cq-btn-primary" onclick={handleStepBackSend} disabled={cantStepBack}>Send Back</button>
+                    </footer>
+                </section>
+            </div>
+        </template>
+    </div>
+</template>

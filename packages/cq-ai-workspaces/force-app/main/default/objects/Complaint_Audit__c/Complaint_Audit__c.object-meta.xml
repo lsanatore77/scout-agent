@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>The Complaint Audit Entry object is the CQ.AI audit trail for Complaints: one locked row for each CQ.AI Suggestion and each decision on it, with the facts they rest on, who decided and why. Rows survive the complaint. CQ's own Complaint Record Activity keeps CQ's activity and signatures; this keeps what CQ does not.</description>
+    <enableReports>true</enableReports>
+    <enableSearch>true</enableSearch>
+    <label>Complaint Audit Entry</label>
+    <nameField>
+        <displayFormat>CMA-{000000}</displayFormat>
+        <label>Audit Entry Number</label>
+        <startingNumber>1</startingNumber>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Complaint Audit Entries</pluralLabel>
+    <sharingModel>ReadWrite</sharingModel>
+    <visibility>Public</visibility>
+</CustomObject>

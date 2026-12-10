@@ -1,0 +1,47 @@
+@import 'c/cqStyles';
+
+:host { display: block; color: var(--cq-ink); font-size: var(--cq-fs-meta); }
+/* cards are the shared .cq-card, headed by .cq-card-title */
+/* the decision card is the committee's decision, not CQ.AI's: a plain card, no caption, the title first (purple is CQ.AI's colour) */
+/* a signal's name and strength pill stay on one line, as on Field Action Review; What We See takes the rest and wraps */
+.sgh { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.sumcard { display: flex; flex-direction: column; gap: 10px; }
+.sumrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* the health hazard summary sits in What Was Decided, under the rationale: a quiet label over the text, no card of its own */
+.hazline { display: flex; flex-direction: column; gap: 2px; font-size: var(--cq-fs-para); line-height: 1.45; }
+.hazk { font-size: var(--cq-fs-meta); color: var(--cq-muted); }
+.hazv { white-space: pre-line; }
+.sumcard > .cq-para { margin-top: 0; }
+/* the glance tables (Reviews That Led Here, Signals on This Part) sit under their card heading; a review's reason opens under it */
+.cq-card .cq-tblwrap { margin-top: 8px; }
+.cq-tbl .chcol { width: 1%; padding-right: 0; }
+.cq-tbl td.sigcell { min-width: 160px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+/* the review chevron is the shared .cq-rchev-btn / .cq-rchev */
+.cq-tbl .evrow td { padding: 8px 12px; }
+/* one line a review: the approval takes the spare width and ends in an ellipsis when it is too long (the whole line shows on hover) */
+.cq-tbl td.apcell { width: 100%; max-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--cq-muted); }
+.tbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+.pendline { font-size: var(--cq-fs-meta); color: var(--cq-muted); }
+.pendline.warn { color: var(--cq-warn-fg); font-weight: 600; }
+/* the lot tree: its own scroll and a header that stays put; the rows are the shared compact table */
+.tree { margin-top: 8px; max-height: 560px; overflow: auto; }
+.tree .cq-tbl th { position: sticky; top: 0; z-index: 1; }
+/* the tick column is as narrow as the box; whether a lot is Added or Removing shows in the last column (Status) */
+.cscope { width: 1%; }
+.sc { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ind { display: inline-block; }
+.it { vertical-align: middle; }
+.it.lot { font-weight: 700; }
+.it.sub { font-weight: 600; }
+.it.wu { font-style: italic; }
+/* trace text is coloured by the shared .cq-marktext ok / warn / bad */
+/* the On Hand card (split by location) is the shared .cq-ohpop in cqStyles */
+.b { font-weight: 600; }
+/* buttons, pills, chips and messages come from cqStyles */
+.cq-pill.notconf { margin-left: 8px; }
+/* the step's own buttons (Confirm Strategy, Confirm Verdict, Confirm Scope) sit in the shared frame's footer, before Back and Next */
+.footacts { display: inline-flex; align-items: center; gap: 12px; }
+/* Refresh Numbers in the header (the shared frame's actions slot): the button, with when the numbers were last worked out under it */
+.numbers { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.numwhen { font-size: var(--cq-fs-meta); white-space: nowrap; }

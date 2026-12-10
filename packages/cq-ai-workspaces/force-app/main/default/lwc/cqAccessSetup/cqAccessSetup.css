@@ -1,0 +1,50 @@
+@import 'c/cqStyles';
+
+/* Access Setup (demo): cqStyles tokens and classes; the tabs, option cards and toggles are page-local (CSS on hold,
+   docs/backlog.md). */
+:host { display: block; color: var(--cq-ink); font-size: var(--cq-fs-meta); }
+.page { display: flex; flex-direction: column; gap: var(--cq-s3); }
+.demo { margin: 0 var(--cq-s5) var(--cq-s3); padding: var(--cq-s2) var(--cq-s3); border-radius: var(--cq-r-field); background: var(--cq-info-bg); color: var(--cq-info-fg); }
+.strip { display: flex; flex-wrap: wrap; gap: var(--cq-s5); padding: var(--cq-s2) var(--cq-s5); background: var(--cq-surface); border-top: 1px solid var(--cq-line); border-bottom: 1px solid var(--cq-line); }
+.strip .cq-sub { margin-right: var(--cq-s1); }
+.tabs { display: flex; gap: var(--cq-s1); padding: 0 var(--cq-s5); border-bottom: 1px solid var(--cq-line); }
+.tab { padding: var(--cq-s2) var(--cq-s4); border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: none;
+    font: inherit; font-size: var(--cq-fs-body); font-weight: 600; color: var(--cq-muted); cursor: pointer; }
+.tab:hover { color: var(--cq-ink); }
+.tab.on { color: var(--cq-link); border-bottom-color: var(--cq-link); }
+.body { padding: var(--cq-s4) var(--cq-s5) var(--cq-s5); display: flex; flex-direction: column; gap: var(--cq-s4); }
+.note { display: flex; gap: var(--cq-s2); align-items: flex-start; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cq-s5); }
+.col { display: flex; flex-direction: column; gap: var(--cq-s3); min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--cq-s2); margin-top: var(--cq-s1); }
+.chip { height: 30px; padding: 0 var(--cq-s3); border: 1px solid var(--cq-line-field); border-radius: var(--cq-r-pill); background: var(--cq-card-bg);
+    font: inherit; font-weight: 600; color: var(--cq-ink); cursor: pointer; }
+.chip.on { background: var(--cq-link); border-color: var(--cq-link); color: #fff; }
+.opts { display: flex; flex-direction: column; gap: var(--cq-s2); margin-top: var(--cq-s1); }
+.opt { display: flex; gap: var(--cq-s3); align-items: flex-start; width: 100%; padding: var(--cq-s3); border: 1px solid var(--cq-line-field);
+    border-radius: var(--cq-r-card); background: var(--cq-card-bg); font: inherit; color: var(--cq-ink); text-align: left; cursor: pointer; }
+.opt.on { border: 2px solid var(--cq-link); background: var(--cq-link-soft); padding: calc(var(--cq-s3) - 1px); }
+.opt.row { align-items: center; }
+.dot { flex: none; width: 16px; height: 16px; margin-top: 2px; border: 2px solid var(--cq-line-field); border-radius: 50%; background: var(--cq-card-bg); }
+.opt.on .dot { border: 5px solid var(--cq-link); }
+.block { display: block; margin-top: 2px; }
+.meter { display: block; height: 8px; margin-top: var(--cq-s2); border-radius: var(--cq-r-pill); background: var(--cq-neu-bg); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--cq-link); }
+.tog { flex: none; position: relative; width: 34px; height: 18px; border-radius: var(--cq-r-pill); background: var(--cq-link); }
+.tog::after { content: ''; position: absolute; top: 2px; right: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+.tog.off { background: var(--cq-line-field); }
+.tog.off::after { right: auto; left: 2px; }
+.example { padding: var(--cq-s2) var(--cq-s3); border-left: 3px solid var(--cq-accent); border-radius: var(--cq-r-field); background: var(--cq-accent-soft); }
+.cq-msg.info { background: var(--cq-info-bg); color: var(--cq-info-fg); border-color: transparent; }
+.oname { font-weight: 600; }
+.oname.child { padding-left: var(--cq-s5); font-weight: 500; }
+.oname.child::before { content: '↳ '; color: var(--cq-muted); }
+.nosite td { background: var(--cq-surface); }
+.toolbar { display: flex; align-items: center; gap: var(--cq-s2); }
+.search { width: 300px; height: var(--cq-field-h); padding: 0 var(--cq-s3); border: 1px solid var(--cq-line-field); border-radius: var(--cq-r-field); font: inherit; }
+.pills { display: flex; flex-wrap: wrap; gap: var(--cq-s1); }
+.warntext { color: var(--cq-warn-fg); font-weight: 600; }
+.oktext { color: var(--cq-pos-fg); font-weight: 600; }
+.cq-field input.date { width: 170px; }
+.cq-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); } .search { width: 100%; } }

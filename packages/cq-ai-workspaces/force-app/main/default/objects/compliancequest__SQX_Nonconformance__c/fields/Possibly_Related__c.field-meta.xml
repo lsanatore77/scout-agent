@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Possibly_Related__c</fullName>
+    <description>The other NCs on the same lots that were marked Possibly Related on the triage Impact step, as Ids separated by commas: ones to look at, not a decision that they are the same problem. Undo takes one out.</description>
+    <label>Possibly Related NCs</label>
+    <length>32768</length>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

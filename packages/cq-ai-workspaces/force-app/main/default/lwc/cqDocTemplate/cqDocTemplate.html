@@ -1,0 +1,139 @@
+<template>
+    <div class="page">
+        <div class="head">
+            <h1 class="cq-step-title nom">Build a Template</h1>
+            <span class="cq-grow"></span>
+            <template if:true={embedded}><button class="cq-btn-outline" onclick={handleBack}>Back to Inbox</button></template>
+        </div>
+        <template if:true={loadError}><div class="cq-msg crit" role="alert">{loadError}</div></template>
+        <template if:false={ready}><template if:false={loadError}>
+            <div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div><span class="cq-sub">Loading&hellip;</span></div>
+        </template></template>
+        <template if:true={ready}>
+            <p class="cq-step-intro">A template is a controlled document. It is approved like any document before anyone can use it. Number {setup.nextNumber} is used when it is created.</p>
+            <div class="cols">
+                <div class="stack">
+                    <section class="cq-card">
+                        <h2 class="cq-card-title nom">About the Template</h2>
+                        <label class="cq-field"><span class="cq-label">Template Name<span class="cq-req">*</span></span>
+                            <input type="text" maxlength="255" data-f="name" value={name} oninput={handleField} placeholder="For example, Work Instruction">
+                        </label>
+                        <label class="cq-field"><span class="cq-label">Used For</span>
+                            <select data-f="category" onchange={handleField}>
+                                <option value="">Choose a category</option>
+                                <template for:each={categoryOptions} for:item="c"><option key={c.value} value={c.value} selected={c.selected}>{c.label}</option></template>
+                            </select>
+                        </label>
+                        <label class="cq-field"><span class="cq-label">When To Use It</span>
+                            <textarea rows="3" data-f="whenToUse" value={whenToUse} oninput={handleField}></textarea>
+                            <span class="cq-hint">People see this when they choose the template.</span>
+                        </label>
+                    </section>
+
+                    <section class="cq-card">
+                        <div class="cq-sechead"><h2 class="cq-card-title nom">Sections</h2><span class="cq-pill soft neu">{sectionCount}</span></div>
+                        <p class="cq-hint">Drag the handle, or use the arrows, to change the order.</p>
+                        <template for:each={sectionRows} for:item="s">
+                            <div key={s.key} class="sec" data-i={s.i} draggable="true" ondragstart={handleDragStart} ondragover={handleDragOver} ondrop={handleDrop}>
+                                <span class="grip" aria-hidden="true">&#8942;&#8942;</span>
+                                <div class="secbody">
+                                    <div class="line">
+                                        <input type="text" maxlength="120" data-i={s.i} data-f="title" value={s.title} oninput={handleSection} placeholder="Section name" aria-label="Section name">
+                                        <select data-i={s.i} onchange={handleKind} aria-label="Section type">
+                                            <template for:each={s.kinds} for:item="k"><option key={k.value} value={k.value} selected={k.selected}>{k.label}</option></template>
+                                        </select>
+                                        <button class="cq-btn-outline mini" data-i={s.i} onclick={handleRequired} aria-label="Toggle required">{s.reqLabel}</button>
+                                        <button class="cq-btn-outline mini" data-i={s.i} disabled={s.first} onclick={handleSectionUp} aria-label="Move up">&#8593;</button>
+                                        <button class="cq-btn-outline mini" data-i={s.i} disabled={s.last} onclick={handleSectionDown} aria-label="Move down">&#8595;</button>
+                                        <button class="cq-btn-outline mini" data-i={s.i} disabled={s.cantRemove} onclick={handleRemoveSection} aria-label="Remove section">Remove</button>
+                                    </div>
+                                    <input type="text" data-i={s.i} data-f="instruction" value={s.instruction} oninput={handleSection} placeholder="A line that tells the writer what goes here" aria-label="Instruction">
+                                    <template if:true={s.isTable}>
+                                        <input type="text" data-i={s.i} data-f="columns" value={s.columns} oninput={handleSection} placeholder="Column names, separated by commas" aria-label="Table columns">
+                                    </template>
+                                    <template if:true={s.isRule}>
+                                        <input type="text" data-i={s.i} data-f="rule" value={s.rule} oninput={handleSection} placeholder="The rule the writer must follow" aria-label="Rule">
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+                        <button class="cq-btn-outline" onclick={handleAddSection}>Add a Section</button>
+                    </section>
+                </div>
+
+                <div class="stack">
+                    <section class="cq-card">
+                        <h2 class="cq-card-title nom">Fills Itself In</h2>
+                        <p class="cq-hint">These spots are filled in by CQ.AI when someone starts a document from the template.</p>
+                        <div class="checks">
+                            <template for:each={spotRows} for:item="p">
+                                <label key={p.name} class="check"><input type="checkbox" data-name={p.name} checked={p.on} onchange={handleSpot}><span>{p.name}</span></label>
+                            </template>
+                        </div>
+                        <div class="line">
+                            <input type="text" maxlength="40" value={extraSpot} oninput={handleExtraSpot} placeholder="Another spot" aria-label="Another spot">
+                            <button class="cq-btn-outline" onclick={handleAddSpot}>Add a Spot</button>
+                        </div>
+                        <template if:true={hasSpots}><div class="preview">{spotLine}</div></template>
+                    </section>
+
+                    <section class="cq-card">
+                        <h2 class="cq-card-title nom">Must Read and Sign</h2>
+                        <p class="cq-hint">These job functions read the template after it is released.</p>
+                        <div class="checks">
+                            <template for:each={jfRows} for:item="j">
+                                <label key={j.id} class="check"><input type="checkbox" data-id={j.id} checked={j.on} onchange={handleJf}><span>{j.name}</span></label>
+                            </template>
+                        </div>
+                    </section>
+
+                    <section class="cq-card">
+                        <h2 class="cq-card-title nom">Who Approves It<span class="cq-req">*</span></h2>
+                        <div class="line">
+                            <template if:true={hasMatrices}>
+                                <label class="check"><input type="radio" name="mode" value="existing" checked={existingChecked} onchange={handleMode}><span>Choose a matrix</span></label>
+                            </template>
+                            <label class="check"><input type="radio" name="mode" value="new" checked={newChecked} onchange={handleMode}><span>Build a new matrix</span></label>
+                        </div>
+                        <template if:true={isExisting}>
+                            <select data-f="matrixId" onchange={handleField} aria-label="Approval matrix">
+                                <option value="">Choose who approves it</option>
+                                <template for:each={matrixOptions} for:item="m"><option key={m.value} value={m.value} selected={m.selected}>{m.label}</option></template>
+                            </select>
+                        </template>
+                        <template if:true={isNew}>
+                            <input type="text" maxlength="80" data-f="newMatrixName" value={newMatrixName} oninput={handleField} placeholder="Name of the new matrix" aria-label="Matrix name">
+                            <template for:each={stepRows} for:item="s">
+                                <div key={s.key} class="step">
+                                    <span class="cq-strong">{s.num}</span>
+                                    <div class="secbody">
+                                        <select data-i={s.i} data-f="userId" onchange={handleStep} aria-label="Person">
+                                            <option value="">A person&hellip;</option>
+                                            <template for:each={s.people} for:item="p"><option key={p.value} value={p.value} selected={p.selected}>{p.label}</option></template>
+                                        </select>
+                                        <select data-i={s.i} data-f="jobFunctionId" onchange={handleStep} aria-label="Job function">
+                                            <option value="">or a job function&hellip;</option>
+                                            <template for:each={s.jfs} for:item="j"><option key={j.value} value={j.value} selected={j.selected}>{j.label}</option></template>
+                                        </select>
+                                        <div class="line">
+                                            <input type="number" min="1" data-i={s.i} data-f="days" value={s.days} oninput={handleStep} placeholder="Days allowed" aria-label="Days allowed">
+                                            <button class="cq-btn-outline mini" data-i={s.i} disabled={s.first} onclick={handleStepUp} aria-label="Move up">&#8593;</button>
+                                            <button class="cq-btn-outline mini" data-i={s.i} disabled={s.last} onclick={handleStepDown} aria-label="Move down">&#8595;</button>
+                                            <button class="cq-btn-outline mini" data-i={s.i} onclick={handleRemoveStep}>Remove</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                            <button class="cq-btn-outline" onclick={handleAddStep}>Add a Step</button>
+                        </template>
+                    </section>
+                </div>
+            </div>
+            <template if:true={error}><div class="cq-msg crit" role="alert">{error}</div></template>
+            <div class="bar">
+                <template if:true={embedded}><button class="cq-btn-outline" onclick={handleBack}>Cancel</button></template>
+                <button class="cq-btn-primary" disabled={cantCreate} onclick={handleCreate}>Create Template</button>
+            </div>
+        </template>
+    </div>
+</template>

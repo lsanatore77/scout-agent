@@ -270,8 +270,8 @@ global with sharing class CqQualityAgentContext {
         if (fa.status == null) { l.add(fa.reviewName == null ? 'Decision: not made yet. It is made in the Field Action Review section of the NC page.' : 'Decision: not recorded on this NC, but a review was opened for it.'); }
         else { l.add('Decision: ' + fa.status + ' by ' + s(fa.setBy) + ' on ' + d(fa.setOn) + (String.isBlank(fa.reason) ? '' : '. Reason: ' + fa.reason) + '.'); }
         if (fa.reviewName != null) {
-            l.add('Review ' + link(fa.reviewName, fa.reviewId, 'Field_Action_Review__c') + ': ' + s(fa.reviewStatus) + (fa.reviewOutcome == null ? '' : ', outcome ' + fa.reviewOutcome)
-                + (fa.faName == null ? '' : '. Field action ' + link(fa.faName, fa.faId, 'Field_Action__c') + ' was opened from it') + '.');
+            l.add('Review ' + link(fa.reviewName, fa.reviewId, String.valueOf(Field_Action_Review__c.SObjectType)) + ': ' + s(fa.reviewStatus) + (fa.reviewOutcome == null ? '' : ', outcome ' + fa.reviewOutcome)
+                + (fa.faName == null ? '' : '. Field action ' + link(fa.faName, fa.faId, String.valueOf(Field_Action__c.SObjectType)) + ' was opened from it') + '.');
         }
 
         // ---- the repeat problem and the disposition (CqInvestigationAgentContext)
@@ -325,7 +325,7 @@ global with sharing class CqQualityAgentContext {
         try {
             for (Field_Action__c f : [
                     SELECT Id, Name, Title__c, Status__c, CreatedDate FROM Field_Action__c WHERE Part__c = :g.partId WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 200]) {
-                fas.add(new Row(f.Id, f.Name, f.Title__c, f.Status__c, null, f.CreatedDate, null, 'Field_Action__c'));
+                fas.add(new Row(f.Id, f.Name, f.Title__c, f.Status__c, null, f.CreatedDate, null, String.valueOf(Field_Action__c.SObjectType)));
             }
             section(l, 'Field actions on the part', fas, null);
         } catch (QueryException e) {

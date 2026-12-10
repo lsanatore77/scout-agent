@@ -1,6 +1,7 @@
 import { LightningElement, api, wire } from 'lwc';
 import { NavigationMixin } from 'lightning/navigation';
 import getReview from '@salesforce/apex/CqEventReview.getReview';
+import QUALITY_EVENT from '@salesforce/schema/Quality_Event__c';
 
 const ASK_SUGGESTIONS = 'What makes this a nonconformance and not a complaint?,Are there similar events on this part?,What should I check before deciding?';
 
@@ -26,7 +27,7 @@ export default class CqEventReviewPanel extends NavigationMixin(LightningElement
     handleEdit() {
         this[NavigationMixin.Navigate]({
             type: 'standard__recordPage',
-            attributes: { recordId: this.recordId, objectApiName: 'Quality_Event__c', actionName: 'edit' }
+            attributes: { recordId: this.recordId, objectApiName: QUALITY_EVENT.objectApiName, actionName: 'edit' }
         });
     }
 

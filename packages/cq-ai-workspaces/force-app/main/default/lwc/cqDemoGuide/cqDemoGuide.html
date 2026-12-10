@@ -1,0 +1,38 @@
+<template>
+    <div class="page">
+        <header class="top">
+            <div class="titles">
+                <h1 class="h1">Demo Guide</h1>
+                <p class="lead">Pick a process, then a use case. Start Demo opens the record at the step you are showing.</p>
+            </div>
+            <button class="cq-btn-outline cq-btn-sm" onclick={handleRefresh}>Check the Records Again</button>
+        </header>
+        <div class="chips" role="tablist" aria-label="Processes">
+            <template for:each={tabs} for:item="t">
+                <button key={t.key} class={t.cls} role="tab" aria-selected={t.pressed} data-key={t.key} onclick={handleTab}>{t.label}</button>
+            </template>
+        </div>
+        <template if:true={error}><div class="cq-msg crit">{error}</div></template>
+        <template for:each={sections} for:item="s">
+            <section key={s.key} class="sec">
+                <h2 class="h2">{s.label}</h2>
+                <p class="intro">{s.intro}</p>
+                <div class="grid">
+                    <template for:each={s.cases} for:item="c">
+                        <article key={c.key} class="card">
+                            <h3 class="h3">{c.title}</h3>
+                            <p class="story">{c.story}</p>
+                            <ul class="pts">
+                                <template for:each={c.pointRows} for:item="p"><li key={p.k}>{p.x}</li></template>
+                            </ul>
+                            <div class="foot">
+                                <span class={c.statusCls}>{c.status}</span>
+                                <button class="cq-btn-primary cq-btn-sm" data-key={c.key} onclick={handleStart} disabled={c.cantStart}>Start Demo</button>
+                            </div>
+                        </article>
+                    </template>
+                </div>
+            </section>
+        </template>
+    </div>
+</template>

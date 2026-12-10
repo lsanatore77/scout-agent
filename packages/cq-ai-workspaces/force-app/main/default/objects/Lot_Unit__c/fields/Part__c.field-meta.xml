@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Part__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The CQ part the unit is.</description>
+    <inlineHelpText>The part this unit is.</inlineHelpText>
+    <label>Part</label>
+    <referenceTo>compliancequest__SQX_Part__c</referenceTo>
+    <relationshipLabel>Lot Units</relationshipLabel>
+    <relationshipName>Lot_Units</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

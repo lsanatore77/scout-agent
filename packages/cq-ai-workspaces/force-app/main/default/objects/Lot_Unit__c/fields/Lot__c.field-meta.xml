@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Lot__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The CQ lot record the unit belongs to, when there is one.</description>
+    <inlineHelpText>The CQ lot this unit was made in.</inlineHelpText>
+    <label>Lot</label>
+    <referenceTo>compliancequest__SQX_Lot_Info__c</referenceTo>
+    <relationshipLabel>Units</relationshipLabel>
+    <relationshipName>Lot_Units</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

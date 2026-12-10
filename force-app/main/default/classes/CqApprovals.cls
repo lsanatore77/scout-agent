@@ -11,12 +11,14 @@
  * which opens the record.
  */
 public with sharing class CqApprovals {
-    public static final Set<String> TITLE_FIELDS = new Set<String>{ 'compliancequest__NC_Title__c', 'compliancequest__Title__c', 'Title__c' };
+    public static final Set<String> TITLE_FIELDS = new Set<String>{ 'compliancequest__NC_Title__c', 'compliancequest__Title__c', 'Title__c',
+        Field_Action__c.Title__c.getDescribe().getName() };   // the last carries the namespace once packaged
     /**
      * The objects that keep a signature log (CqEsigBridge's SIGNABLE: keep the two in step). Named here rather than asked
      * of CqEsigBridge, which no class names directly, so nothing else depends on the CQ package's Apex (see CqEsign).
      */
-    public static final Set<String> SIGNABLE = new Set<String>{ 'Field_Action_Review__c', 'Field_Action__c', 'compliancequest__SQX_Nonconformance__c' };
+    public static final Set<String> SIGNABLE = new Set<String>{
+        String.valueOf(Field_Action_Review__c.SObjectType), String.valueOf(Field_Action__c.SObjectType), 'compliancequest__SQX_Nonconformance__c' };   // tokens, not text: they carry the namespace once packaged
     public static Boolean isSignable(Id recordId) { return recordId != null && SIGNABLE.contains(String.valueOf(recordId.getSObjectType())); }
 
     public class Item {

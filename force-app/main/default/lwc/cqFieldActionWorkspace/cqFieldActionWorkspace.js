@@ -8,6 +8,7 @@ import submitToCommittee from '@salesforce/apex/CqFieldActionLots.submitToCommit
 import actOnStep from '@salesforce/apex/CqFarCommittee.act';
 import reopenReview from '@salesforce/apex/CqFieldActionReview.reopen';
 import getPhotoVersionId from '@salesforce/apex/CqTriagePhoto.getPhotoVersionId';
+import FIELD_ACTION_REVIEW from '@salesforce/schema/Field_Action_Review__c';
 
 // shared pill tones (cqStyles .cq-pill.soft.*)
 const STRENGTH_TONE = { watch: 'warn', assess: 'warn', escalate: 'crit' };
@@ -171,7 +172,7 @@ export default class CqFieldActionWorkspace extends NavigationMixin(LightningEle
     get reviewerText() { return this.dash(this.v.reviewer); }
     get statusText() { return this.dash(this.v.status); }
     handleEdit() {
-        this[NavigationMixin.Navigate]({ type: 'standard__recordPage', attributes: { recordId: this.recordId, objectApiName: 'Field_Action_Review__c', actionName: 'edit' } });
+        this[NavigationMixin.Navigate]({ type: 'standard__recordPage', attributes: { recordId: this.recordId, objectApiName: FIELD_ACTION_REVIEW.objectApiName, actionName: 'edit' } });
     }
     async handleRefresh() {
         try {

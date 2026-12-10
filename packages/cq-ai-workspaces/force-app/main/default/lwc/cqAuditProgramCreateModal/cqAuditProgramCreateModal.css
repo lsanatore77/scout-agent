@@ -1,0 +1,32 @@
+@import 'c/cqStyles';
+
+/* Create an Audit Program (mockup "Audit Program Mockup", board Create an Audit Program), built like Create an Audit.
+   Fields, buttons and links come from cqStyles. */
+:host { display: block; }
+.body { display: flex; flex-direction: column; gap: var(--cq-s5); color: var(--cq-ink); font-size: var(--cq-fs-meta); }
+.foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--cq-s3); width: 100%; }
+.foot .missing { margin-right: auto; text-align: left; }
+.sub { display: block; margin-top: 2px; font-size: var(--cq-fs-micro); color: var(--cq-muted); }
+.grid-yl { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: var(--cq-s4); }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cq-s4); }
+.org { display: flex; flex-direction: column; gap: var(--cq-s3); }
+.orgbtn { align-self: flex-start; font-weight: 600; }
+textarea { resize: vertical; line-height: 1.45; }
+.picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cq-s3); }
+.pick { font: inherit; text-align: left; padding: 0.75rem 0.875rem; border-radius: 8px; border: 1px solid var(--cq-line-field); background: var(--cq-bg); cursor: pointer; display: flex; flex-direction: column; gap: 3px; color: var(--cq-ink); }
+.pick[aria-pressed="true"] { border: 2px solid var(--cq-link); background: rgba(11, 92, 173, 0.06); }
+.pick .t { font-size: var(--cq-fs-body); font-weight: 700; }
+.pick .d { font-size: var(--cq-fs-meta); color: var(--cq-muted); }
+.lists { display: flex; flex-direction: column; gap: var(--cq-s2); }
+.cl { border: 1px solid var(--cq-line); border-radius: 8px; padding: 0.625rem 0.75rem; display: flex; flex-wrap: wrap; align-items: center; gap: var(--cq-s3); }
+.cl label { display: flex; align-items: center; gap: 0.625rem; flex: 1 1 260px; min-width: 0; font-size: var(--cq-fs-body); }
+.cl input[type="checkbox"] { width: 18px; height: 18px; margin: 0; flex: none; }
+.cl select { width: 11rem; }
+.cl .cq-field { flex: none; }
+.match { font-weight: 600; color: var(--cq-pos-fg, #2f6b4f); }
+.apprs { display: flex; flex-direction: column; gap: var(--cq-s2); }
+.appr { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) auto; align-items: center; gap: var(--cq-s3); }
+.appr .step { font-weight: 700; color: var(--cq-muted); }
+.addappr { align-self: flex-start; font-weight: 600; }
+.note { background: var(--cq-surface); border-radius: 8px; padding: 0.6875rem 0.875rem; line-height: 1.45; color: var(--cq-muted); }
+@media (max-width: 640px) { .grid2, .grid-yl, .picks { grid-template-columns: minmax(0, 1fr); } }

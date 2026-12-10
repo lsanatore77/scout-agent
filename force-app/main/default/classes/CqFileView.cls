@@ -18,8 +18,8 @@ public with sharing class CqFileView {
         ContentVersion v = vs[0];
         s.versionId = v.Id; s.size = v.ContentSize; s.name = v.Title + (String.isBlank(v.FileExtension) ? '' : '.' + v.FileExtension);
         if (v.FileType == 'PDF') { s.kind = 'pdf'; }
-        else if (DocPdfDocxReader.isWord(v.FileType)) { s.kind = 'word'; }
-        else { s.note = DocPdfDocxReader.unsupportedMessage(v.Title, v.FileType); }
+        else if (CqDocReader.instance().isWord(v.FileType)) { s.kind = 'word'; }
+        else { s.note = CqDocReader.instance().unsupportedMessage(v.Title, v.FileType); }
         return s;
     }
 }

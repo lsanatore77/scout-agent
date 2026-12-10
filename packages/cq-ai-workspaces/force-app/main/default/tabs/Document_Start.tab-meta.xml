@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomTab xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>CQ.AI Document Start: the first step of document control. Start a new document, revise a Current document, or build a template.</description>
+    <label>Start a Document</label>
+    <lwcComponent>cqDocStart</lwcComponent>
+    <motif>Custom53: Bell</motif>
+</CustomTab>

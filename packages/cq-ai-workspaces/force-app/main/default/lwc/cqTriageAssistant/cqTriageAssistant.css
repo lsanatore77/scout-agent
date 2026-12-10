@@ -1,0 +1,261 @@
+@import 'c/cqStyles';
+
+:host { color: var(--cq-ink); font-size: var(--cq-fs-meta); }
+.veil { position: fixed; inset: 0; z-index: 9001; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; background: rgba(26, 29, 33, .55); }
+.box { display: flex; flex-direction: column; width: 100%; max-width: 980px; max-height: 100%; border-radius: 12px; background: var(--cq-bg); overflow: hidden; box-shadow: 0 12px 40px rgba(0, 0, 0, .3); }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; background: var(--cq-bg); border-bottom: 1px solid var(--cq-line); }
+.tt { min-width: 0; }
+.h { font-size: var(--cq-fs-h4); font-weight: 700; }
+.sub { color: var(--cq-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.star { color: var(--cq-accent); }
+.x { width: 36px; height: 36px; border: none; border-radius: 8px; background: none; font-size: var(--cq-fs-glyph-xl); line-height: 1; color: var(--cq-muted); cursor: pointer; }
+/* this screen is also a popup: there the body scrolls inside the box */
+.body { overflow: auto; background: var(--cq-bg); }
+.act { display: flex; align-items: center; gap: 12px; min-height: 56px; box-sizing: border-box; padding: 8px 14px; border-radius: 4px; border: 1px solid var(--cq-line); background: var(--cq-bg); }
+.ic { flex: 0 0 24px; height: 24px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: var(--cq-fs-meta); font-weight: 700; background: var(--cq-pos-bg); color: var(--cq-pos-fg); }
+.bad .ic { background: var(--cq-crit-bg); color: var(--cq-crit-fg); }
+.warn .ic { background: #fdf1e1; color: var(--cq-warn-fg); }
+.act { width: 100%; font: inherit; color: var(--cq-ink); cursor: pointer; }
+.act.sug { border-color: var(--cq-accent-line); background: var(--cq-accent-soft); }
+.act.on { border: 2px solid var(--cq-link); background: var(--cq-link-soft); padding: 7px 13px; }
+.tick { flex: 0 0 22px; height: 22px; box-sizing: border-box; border-radius: 6px; border: 2px solid #9aa3ad; background: var(--cq-bg); display: flex; align-items: center; justify-content: center; font-size: var(--cq-fs-para); font-weight: 700; color: #fff; }
+.act.on .tick { border-color: var(--cq-link); background: var(--cq-link); }
+.factcard { padding: 12px; border-radius: 4px; border: 1px solid var(--cq-line); background: var(--cq-bg); }
+.flist { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: var(--cq-fs-para); line-height: 1.45; }
+.fline.bad { color: var(--cq-crit-fg); font-weight: 600; }
+.fline.muted { color: var(--cq-muted); }
+.addbtn { align-self: flex-start; }
+.addform { padding: 10px 12px 12px; border-radius: 4px; border: 1px solid var(--cq-line); background: var(--cq-surface); }
+.addform .cq-opts { margin-top: 10px; gap: 8px; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 10px; align-items: end; }
+.cq-kv.added { margin-bottom: 0; }
+.cq-know { margin-top: 10px; }
+.cq-know .flist { margin-top: 8px; }
+.riskwrap { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.heat { min-width: 0; }
+.hrow { display: grid; grid-template-columns: 112px repeat(5, minmax(0, 1fr)); gap: 4px; margin-bottom: 4px; align-items: center; }
+.axis { font-size: var(--cq-fs-meta); font-weight: 700; color: var(--cq-ink); }
+.axis.across { grid-column: 2 / span 5; text-align: center; padding-top: 4px; }
+.hlab { font-size: var(--cq-fs-meta); color: var(--cq-muted); }
+.clab { display: flex; flex-direction: column; align-items: center; font-size: var(--cq-fs-micro); color: var(--cq-muted); line-height: 1.25; }
+.cnum { font-weight: 700; color: var(--cq-ink); }
+.cell { position: relative; height: 40px; padding: 0; border-radius: 6px; border: 2px solid transparent; font: inherit; font-size: var(--cq-fs-meta); font-weight: 600; color: var(--cq-ink); cursor: pointer; }
+.cell.low { background: #cdebd8; }
+.cell.medium { background: #fbe3a6; }
+.cell.high { background: #f5bdb6; }
+.cell.sug { background: #e3dbff; border-color: #b9a8f5; color: var(--cq-accent); font-weight: 700; }
+.cell.on { border-color: var(--cq-link); box-shadow: 0 0 0 2px var(--cq-link); }
+.tip { display: none; position: absolute; z-index: 5; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: 210px; padding: 12px 14px; border-radius: 10px; background: var(--cq-bg); border: 1px solid var(--cq-line-field); box-shadow: 0 6px 20px rgba(0, 0, 0, .18); color: var(--cq-ink); font-size: var(--cq-fs-meta); font-weight: 400; line-height: 1.35; text-align: center; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
+.heat > .hrow:nth-child(2) .tip, .heat > .hrow:nth-child(3) .tip { bottom: auto; top: calc(100% + 8px); }
+.cell:hover .tip, .cell:focus-visible .tip { display: flex; }
+.tips { color: var(--cq-accent); font-size: var(--cq-fs-meta); font-weight: 600; }
+.tiph { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin: 2px 0 8px; font-size: var(--cq-fs-para); font-weight: 700; }
+.tipdot { color: var(--cq-faint); }
+.tipc { color: var(--cq-muted); }
+.tipx { color: var(--cq-faint); font-size: var(--cq-fs-micro); line-height: 1; }
+.cstar { position: absolute; top: 1px; left: 4px; font-size: var(--cq-fs-2xs); color: var(--cq-accent); }
+.rside { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sughead { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 2px; }
+.sughead .lvl { font-size: var(--cq-fs-xl); }
+.why { margin-top: 10px; }
+.why.bad { color: var(--cq-crit-fg); font-weight: 600; }
+.whyk { font-size: var(--cq-fs-meta); font-weight: 700; }
+.yours { padding: 12px 14px; border-radius: 10px; border: 1px solid var(--cq-line); }
+.lvl { font-weight: 700; }
+.lvl.low { color: var(--cq-pos-fg); }
+.lvl.medium { color: var(--cq-warn-fg); }
+.lvl.high { color: var(--cq-crit-fg); }
+.cb { width: 18px; height: 18px; margin: 0; }
+.act.inv { align-items: flex-start; }
+.act.inv .tick { margin-top: 2px; }
+.act.inv .pill { flex: none; white-space: nowrap; }
+.isum { margin-top: 4px; font-size: var(--cq-fs-meta); line-height: 1.4; color: var(--cq-muted); }
+.addinv { max-width: 360px; margin-top: 14px; }
+.foot { display: flex; align-items: center; gap: 12px; padding: 14px 20px; background: var(--cq-bg); border-top: 1px solid var(--cq-line); }
+@media (max-width: 760px) { .riskwrap { grid-template-columns: 1fr; } }
+.veil.inline { position: static; padding: 0; background: none; display: block; }
+.box.inline { max-width: none; max-height: none; overflow: visible; box-shadow: none; border: none; border-radius: 0 0 12px 12px; }
+.box.inline .top { border-radius: 12px 12px 0 0; }
+.box.inline .body { overflow: visible; background: none; }
+.topnav { display: flex; align-items: center; gap: 12px; flex: none; }
+.resumed { margin: -6px 0 12px; font-size: var(--cq-fs-meta); color: var(--cq-muted); }
+/* containment: a label row over both columns, so the action list and the CQ.AI card start on the same line */
+.cgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; row-gap: 8px; align-items: end; }
+.cgrid > .cq-col { align-self: start; }
+.chead { display: flex; align-items: flex-end; min-height: 0; }
+/* Next Steps: one card per decision in a single row, all built the same: name and state, the suggestion, the choices */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; align-items: stretch; margin-bottom: 8px; }
+/* four cards (the review card plus three decisions) sit two by two, so each stays wide enough for its choices side by side */
+.cards:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kard { display: flex; flex-direction: column; gap: 8px; min-width: 0; box-sizing: border-box; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--cq-line); background: var(--cq-bg); }
+.kard.warnk { border-color: var(--cq-warn-line); background: var(--cq-warn-bg); }
+.kard .cq-chip.wide { min-width: 0; }
+.kard .cq-field { margin-top: 0; }
+.cq-note.lead { margin: 2px 0 8px; }
+.cq-modal-body .cq-field { margin-top: 0; }
+.mrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
+.cq-note.mnote { margin: 0; }
+/* the repeat: happened before, and the fix did not hold */
+.cq-recur .cq-opts { margin-top: 0; }
+.cq-recur .cq-field { margin-top: 0; }
+.lh { line-height: 1.5; }
+.redtext { color: var(--cq-crit-fg); font-weight: 600; }
+.repacts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.smalllink { border: none; background: transparent; padding: 0; font: inherit; font-size: var(--cq-fs-meta); color: var(--cq-link); cursor: pointer; }
+.smalllink:hover { text-decoration: underline; }
+.repoff { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--cq-line); background: var(--cq-surface); }
+.repoffitem { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.raised { font-weight: 600; color: var(--cq-warn-fg); }
+.cell.base:not(.on) { outline: 1px dashed var(--cq-muted); outline-offset: -4px; }
+/* shared pieces keep this screen's spacing */
+.cq-tblwrap { margin-top: 8px; }
+.cq-card-title { margin-bottom: 6px; }
+.cq-field { margin-top: 16px; }
+.cq-field.asknote { margin-top: 0; }
+.cq-field select { max-width: 280px; }
+.cq-field input.date { max-width: 200px; }
+.addform .cq-field { margin-top: 8px; }
+.pair .cq-field { margin-top: 0; }
+.addform .pair { margin-top: 8px; }
+.cq-chips { margin: 8px 0; }
+.cq-chip.wide { min-width: 110px; }
+.cq-ai-card.fsug { margin-top: 12px; padding: 10px 12px; font-size: var(--cq-fs-para); }
+.cq-ai-card.fsug.nomt, .factcard .cq-ai-card.fsug { margin-top: 0; }
+.cq-msg.warn { margin-top: 8px; }
+.addform .cq-msg.errbox { margin-top: 8px; }
+/* Impact (Lou, 28 Nov; board "Lots on an NC"): the lot table. Quantity, Containment and Remove sit together at the right;
+   the lot takes the rest. Page-local while cqStyles is on hold. */
+.cq-tbl.lots { table-layout: fixed; }
+.cq-tbl.lots .c-qty { width: 130px; }
+.cq-tbl.lots .c-cn { width: 170px; }
+.cq-tbl.lots .c-rm { width: 80px; }
+.cq-tbl td.mid { vertical-align: middle; }
+.cq-tbl td.right { text-align: right; }
+input.qty { width: 96px; box-sizing: border-box; }
+input.lotin { width: 100%; max-width: 240px; box-sizing: border-box; }
+/* the lot search list opens below the box, past the table's edge (page-local while cqStyles is on hold: backlog) */
+.cq-tblwrap.lotswrap { overflow: visible; }
+.cq-tbl.lots td.lotcell { overflow: visible; }
+.cns { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.newacts { display: flex; align-items: center; gap: 12px; }
+.lotacts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.lotacts .cq-sub { flex: 1 1 240px; }
+.cq-msg.crit { margin-top: 8px; }
+.factcard.cq-know { margin-top: 16px; }
+/* Triage at a Glance in a pop-up */
+.cq-modal.glancebox { width: min(980px, 100%); max-width: 980px; }
+.glancebox .glancebody { padding: 16px 20px; max-height: 70vh; overflow: auto; }
+.glancein .glancebody { padding: 0; }
+.cq-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.glancehide { display: none; }
+/* Impact, board 11 (Lou, 29 Nov): an instruction under the title; three type sizes (step title, 14 for what you read or
+   click, 13 for headings and grey text); Lot, Part, Where Is It?, Quantity, Containment and its title side by side;
+   plain links under the table; Other NCs on These Lots under a line. Page-local while cqStyles is on hold. */
+.impact .cq-tbl th { font-size: var(--cq-fs-label); }
+.impact .cq-tbl td, .impact .smalllink, .impact .cq-infobox { font-size: var(--cq-fs-para); }
+.impact .cq-tbl td .cq-sub, .impact .cq-sub { font-size: var(--cq-fs-meta); }
+.impact .cut { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.impact td.cut { display: table-cell; }
+.impact .nowrap { white-space: nowrap; }
+.cq-tbl.lots .c-lot { width: 180px; }
+.cq-tbl.lots .c-part { width: 130px; }
+.cq-tbl.lots .c-where { width: 200px; }
+.cq-tbl.lots .c-qty { width: 120px; }
+.cq-tbl.lots .c-cn { width: 190px; }
+.cq-tbl.lots .c-rm { width: 100px; }
+.impact input.qty { width: calc(5ch + 20px); text-align: right; }
+.impact select.where { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--cq-fs-para); padding: 3px 6px;
+                       border: 1px solid var(--cq-line-field); border-radius: var(--cq-r-field); background: var(--cq-bg); color: var(--cq-ink); }
+.impact .fromrec { margin-top: 2px; }
+.cnlist { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cnlist .cnname { text-align: left; }
+.impact .lotacts { gap: 24px; margin-top: 10px; }
+.others { margin-top: 16px; }
+.othead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+.othead .cq-strong { font-size: var(--cq-fs-para); }
+.cq-tbl.othtbl { table-layout: fixed; }
+.othtbl .c-onc { width: 110px; }
+.othtbl .c-olot { width: 130px; }
+.othtbl .c-ostage { width: 170px; }
+.othtbl .c-oown { width: 120px; }
+.othtbl .c-orep { width: 84px; }
+.othtbl .c-orel { width: 200px; }
+/* a row marked Possibly Related: pale amber, the only amber on the table */
+.othtbl tr.rel > td { background: #fdf8f0; }
+.relmark { color: var(--cq-warn-fg); font-weight: 600; }
+.othtbl .undo { margin-left: 8px; font-size: var(--cq-fs-meta); }
+/* the containment pop-up: Remove at the left of the footer */
+.cnfoot { display: flex; align-items: center; gap: 8px; }
+.cnfoot .cq-grow { flex: 1 1 auto; }
+/* Impact (Lou, 29 Nov): more space between the lot table's columns; + Add Containment on one line, left-aligned */
+.impact .cq-tbl.lots th, .impact .cq-tbl.lots td { padding-left: 20px; padding-right: 20px; }
+.impact .cq-tbl.lots td .smalllink { text-align: left; white-space: nowrap; }
+/* Units (board 15, Lou 29 Nov): a serialized lot's units are scanned, typed or picked from the ERP's units of the lot */
+.unitslink { font-weight: 700; }
+.cq-modal.unitsbox { width: min(860px, 100%); max-width: 860px; }
+.unbody { display: flex; flex-direction: column; gap: 10px; }
+.unbody .cq-field { margin-top: 0; }
+input.scanbox { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--cq-fs-para); padding: 7px 10px; border: 1px solid var(--cq-link); border-radius: var(--cq-r-field); box-shadow: 0 0 0 2px var(--cq-link-soft); color: var(--cq-ink); background: var(--cq-bg); }
+.askbox { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: var(--cq-r-card); border: 1px solid #e8c48a; background: #fdf8f0; font-size: var(--cq-fs-para); }
+.askrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.askreason { flex: 1 1 320px; }
+.askreason input { width: 100%; box-sizing: border-box; }
+.cq-msg.crit.unnotice { margin-top: 0; }
+.fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fchips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 auto; }
+.fchip { border: 1px solid var(--cq-line-field); border-radius: 999px; padding: 2px 10px; font: inherit; font-size: var(--cq-fs-meta); background: var(--cq-bg); color: var(--cq-ink); cursor: pointer; }
+.fchip.on { border-color: var(--cq-link); background: var(--cq-link-soft); color: var(--cq-link); font-weight: 600; }
+.fbtns .smalllink { font-size: var(--cq-fs-meta); }
+.unwrap { max-height: 46vh; overflow: auto; border: 1px solid var(--cq-line); border-radius: var(--cq-r-card); }
+.cq-tbl.untbl { table-layout: fixed; margin: 0; font-size: var(--cq-fs-para); }
+.cq-tbl.untbl th { position: sticky; top: 0; z-index: 1; }
+.cq-tbl.untbl th, .cq-tbl.untbl td { padding: 6px 12px; vertical-align: middle; }
+.untbl .c-ucb { width: 44px; }
+.untbl .c-usn { width: 190px; }
+.untbl .c-uoth { width: 150px; }
+.untbl .usn { font-variant-numeric: tabular-nums; }
+.untbl tr.pk > td { background: #f2f6fd; }
+.untbl tr.pk .usn { font-weight: 700; }
+.untbl tr.oth > td { background: #fdf8f0; }
+.untbl tr.jump > td { box-shadow: inset 3px 0 0 var(--cq-link); }
+.notin { color: var(--cq-warn-fg); font-weight: 600; }
+.othtag { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #fbf3e6; color: var(--cq-warn-fg); font-size: var(--cq-fs-meta); white-space: nowrap; }
+.unempty { padding: 10px 12px; }
+.uncount { color: var(--cq-ink); }
+/* Board 22 (Lou, 29 Nov): the new design on Triage. The section cards (.cq-sec) and the instruction line (.cq-step-instr) are in cqStyles. */
+.cq-sec .sm0 { margin: -4px 0 8px; }
+/* boards 23 and 24 (Lou, 29 Nov): the step title starts as far below the header as the content is from the rail; tags and cards inside the grey cards */
+h3.cq-step-title:not(.nom) { line-height: 1.15; }
+.cq-sec .cards { margin-bottom: 0; }
+.cq-sec .riskwrap { margin-top: 4px; }
+.kard .cq-note { margin: 0; }
+.cq-sec .addinv { margin-top: 12px; }
+/* Boards 25 and 27 (Lou, 29 Nov): on a repeat problem the three decision cards stay across the top and the CAPA decision is a
+   full-width strip under them, white like the cards with an amber edge: the suggestion and links at the left, the choices as radio rows at the right */
+.capastrip { margin-top: 10px; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px 24px; align-items: start; padding: 12px 14px;
+             border: 1px solid var(--cq-line); border-left: 4px solid var(--cq-warn-solid); border-radius: var(--cq-r-card); background: var(--cq-bg); }
+.capahead { display: flex; align-items: center; gap: 8px; }
+.hbtag { padding: 2px 8px; border-radius: var(--cq-r-pill); border: 1px solid var(--cq-warn-line); background: var(--cq-bg); color: var(--cq-warn-fg); font-size: var(--cq-fs-micro); font-weight: 700; white-space: nowrap; }
+.capasug { margin-top: 4px; }
+.capastrip .cq-field { grid-column: 1 / -1; margin: 0; }
+.capalinks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+/* radio rows, as Resolution on Close the Nonconformance */
+.radios { display: flex; flex-direction: column; border: 1px solid var(--cq-line-field); border-radius: var(--cq-r-card); background: var(--cq-bg); overflow: hidden; }
+.rrow { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; border: none; border-top: 1px solid var(--cq-line); background: var(--cq-bg); font: inherit; font-size: var(--cq-fs-meta); text-align: left; cursor: pointer; color: var(--cq-ink); }
+.rrow:first-child { border-top: none; }
+.rrow:focus-visible { outline: 2px solid var(--cq-link); outline-offset: -2px; }
+.rrow.on { background: var(--cq-link-soft); }
+.rdot { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 1.5px solid var(--cq-faint); position: relative; top: 2px; box-sizing: border-box; }
+.rrow.on .rdot { border: 4px solid var(--cq-link); }
+.rt { flex: 0 0 170px; font-weight: 700; white-space: nowrap; }
+.rrow.on .rt { color: var(--cq-link); }
+.rstar { margin-right: 4px; color: var(--cq-accent); }
+.rd { color: var(--cq-muted); }
+/* Board 28 (Lou, 29 Nov): the Complete Triage signature pop-up, what triage records at the left, the signature at the right */
+.cq-modal.signbox { max-width: 900px; }
+.cq-modal.signbox .signbody { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; max-height: 80vh; }
+.signleft { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.signleft .cq-tblwrap { margin-top: 0; }
+.signright { min-width: 0; }
+@media (max-width: 900px) { .cq-modal.signbox .signbody { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .capastrip { grid-template-columns: minmax(0, 1fr); } }

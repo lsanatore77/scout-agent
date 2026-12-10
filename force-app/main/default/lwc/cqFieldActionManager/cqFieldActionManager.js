@@ -13,6 +13,7 @@ import refreshNumbers from '@salesforce/apex/CqFieldActionNumbers.refreshNumbers
 import numbersUpdatedOn from '@salesforce/apex/CqFieldActionNumbers.updatedOn';
 import saveStep from '@salesforce/apex/CqFieldActionProgress.saveStep';
 import { sortRows, nextSort, heads } from 'c/cqSort';
+import FIELD_ACTION from '@salesforce/schema/Field_Action__c';
 
 // The seven steps of a field action. Regulatory Report is set aside for later and does not block.
 const SMALL_WORDS = new Set(['a', 'an', 'the', 'and', 'or', 'of', 'on', 'in', 'to', 'at', 'for', 'is', 'by', 'per', 'with']);
@@ -175,7 +176,7 @@ export default class CqFieldActionManager extends NavigationMixin(LightningEleme
     get scopeText() { return this.v.scope ? this.v.scope + ' · ' + this.stateText : 'Not set'; }
     get classText() { return this.dash(this.v.recallClass); }
     handleEdit() {
-        this[NavigationMixin.Navigate]({ type: 'standard__recordPage', attributes: { recordId: this.recordId, objectApiName: 'Field_Action__c', actionName: 'edit' } });
+        this[NavigationMixin.Navigate]({ type: 'standard__recordPage', attributes: { recordId: this.recordId, objectApiName: FIELD_ACTION.objectApiName, actionName: 'edit' } });
     }
     handleOpen(event) { this.openRecord(event.currentTarget.dataset.id); }
     /** The shared frame (c-cq-ws-shell) reports a header link as open, with the record id. */

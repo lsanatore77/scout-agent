@@ -1,0 +1,77 @@
+@import 'c/cqStyles';
+
+/* The Triage Inbox: the workspace header (cq-box, cq-hl), the search-list look for the list view picker (cq-pick),
+   the shared table (cq-tbl compact), pills, messages, info boxes and the popup all come from cqStyles.
+   Only this page's own layout is here, and every size and colour is a cqStyles token. */
+:host { display: block; }
+.page { padding: var(--cq-s3); color: var(--cq-ink); font-size: var(--cq-fs-meta); }
+.body { display: flex; flex-direction: column; gap: var(--cq-s4); padding: var(--cq-s3); }
+
+/* the list view picker: the view name is the title; the list is the shared search list */
+.vpick { display: inline-block; }
+.vbtn { display: inline-flex; align-items: center; gap: var(--cq-s2); padding: 0; border: 0; background: none; font: inherit; color: var(--cq-hl-ink); cursor: pointer; }
+.vbtn:hover .cq-hl-title { text-decoration: underline; }
+/* more specific than cqStyles' .cq-pick .list (z-index 20), so the list sits above the click-away layer */
+.vpick .list.vlist { right: auto; width: 18rem; z-index: 31; }
+.vrow { flex-direction: row; align-items: center; gap: var(--cq-s3); }
+.vrow.on { background: var(--cq-link-soft); }
+.vrow .cq-pick-n { flex: 1 1 auto; }
+.tick { width: 1rem; color: var(--cq-link); font-weight: 700; }
+.vn { font-variant-numeric: tabular-nums; }
+/* Your Work and Find: the two groups of views */
+.vhead { display: block; }
+div[role="presentation"] + div[role="presentation"] .vhead { border-top: 1px solid var(--cq-line); }
+.veil { position: fixed; inset: 0; z-index: 30; }
+
+/* the message at the top: what happened, Open, and dismiss */
+.msgline { display: flex; align-items: center; gap: var(--cq-s4); }
+
+/* the columns (board 9, Lou 29 Nov): fixed widths, so the Title takes the room that is left and stays on one line */
+.cq-tbl { table-layout: fixed; }
+.cq-tbl td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-tick { width: 2.25rem; }
+.c-nc { width: 8.25rem; white-space: nowrap; }
+.c-part { width: 6.5rem; }
+.c-type { width: 5.5rem; }
+.c-item { width: 6.5rem; }
+.c-when { width: 11rem; }
+.c-due { width: 9.5rem; }
+.c-owner { width: 8rem; }
+.c-stage { width: 8rem; }
+.c-flags { width: 9rem; }
+.c-step { width: 8.5rem; }
+.c-take { width: 10rem; }
+.c-close { width: 10rem; }
+/* the step buttons name the step only (Triage, Verification ...), all one width */
+.next { width: 7.5rem; justify-content: center; text-align: center; }
+.ttl { font-weight: 600; }
+.flags { display: flex; flex-wrap: nowrap; gap: var(--cq-s1); overflow: hidden; }
+.acts { display: flex; align-items: center; justify-content: flex-end; gap: var(--cq-s4); }
+/* group rows: white, dark blue capitals, so they read as dividers and not as the grey column headings */
+tr.grp > td { background: var(--cq-bg); color: #0b3f78; font-size: var(--cq-fs-micro); font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+              padding-top: var(--cq-s4); padding-bottom: var(--cq-s2); }
+.tick { width: 16px; height: 16px; margin: 0; vertical-align: middle; accent-color: var(--cq-link); cursor: pointer; }
+tr.ticked > td { background: var(--cq-link-soft); }
+.cq-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* the pin beside the view name, and the pinned view in the menu */
+.pinbtn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-left: var(--cq-s2); padding: 0;
+          border: 1px solid var(--cq-line-field); border-radius: var(--cq-r-field); background: var(--cq-bg); cursor: pointer; --slds-c-icon-color-foreground-default: var(--cq-muted); }
+.pinbtn.on { background: var(--cq-link-soft); border-color: var(--cq-link); --slds-c-icon-color-foreground-default: var(--cq-link); }
+.pinbtn:disabled { opacity: .6; cursor: default; }
+.vpin { width: 14px; display: inline-flex; --slds-c-icon-color-foreground-default: var(--cq-link); }
+.cq-hl-actions .bulk { font-weight: 600; }
+.cq-hl-actions .bulk:disabled { color: var(--cq-muted); cursor: default; text-decoration: none; }
+.vbtn + .pinbtn { vertical-align: middle; }
+
+/* reassign: the people as one ruled list of choices */
+.people { margin: 0; padding: 0; border: 1px solid var(--cq-line); border-radius: var(--cq-r-card); display: flex; flex-direction: column; }
+.people legend { padding: 0 0 var(--cq-s2); }
+.person { display: flex; align-items: center; gap: var(--cq-s3); padding: var(--cq-s3) var(--cq-s4); border-top: 1px solid var(--cq-line); cursor: pointer; }
+.person:first-of-type { border-top: 0; }
+.person.on { background: var(--cq-link-soft); }
+.person input { margin: 0; accent-color: var(--cq-link); }
+
+@media (max-width: 760px) {
+    .cq-tbl { table-layout: auto; }
+    .c-tick, .c-nc, .c-part, .c-type, .c-item, .c-when, .c-due, .c-owner, .c-stage, .c-flags, .c-step, .c-take, .c-close { width: auto; }
+}

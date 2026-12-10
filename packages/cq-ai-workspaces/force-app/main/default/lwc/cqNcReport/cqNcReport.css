@@ -1,0 +1,5 @@
+@import 'c/cqStyles';
+
+/* the button that opens Report a Nonconformance; the popup itself is c-cq-nc-report-modal */
+:host { display: block; }
+.wrap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cq-s3); padding: var(--cq-s4); }

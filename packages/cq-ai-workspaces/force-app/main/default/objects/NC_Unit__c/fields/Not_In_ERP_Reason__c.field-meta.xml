@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Not_In_ERP_Reason__c</fullName>
+    <description>Why a unit the ERP does not know for its lot was added anyway. Blank for units picked from the ERP.</description>
+    <inlineHelpText>Filled in when a serial is added that the ERP does not have for this lot.</inlineHelpText>
+    <label>Not In ERP Reason</label>
+    <length>255</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

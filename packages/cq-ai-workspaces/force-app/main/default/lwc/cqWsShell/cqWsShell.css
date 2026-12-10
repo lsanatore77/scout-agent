@@ -1,0 +1,71 @@
+@import 'c/cqStyles';
+
+/* The workspace frame, in the CQ.AI standard: square corners (from the theme), regular-weight header labels, a quiet rail. */
+:host { display: block; color: var(--cq-ink); font-size: var(--cq-fs-meta); }
+.cq-box { border-radius: var(--cq-r-card); }
+.cq-hl { border-radius: var(--cq-r-card) var(--cq-r-card) 0 0; }
+.cq-hl-k { font-weight: 400; }
+.cq-rail .step { border-radius: var(--cq-r-card); }
+/* Step markers, every workspace (Lou, 29 Nov, board 11): current = filled blue with its number; finished = green with a
+   tick; not reached = an empty grey circle with its number. Shell-local while cqStyles is on hold: backlog. */
+.cq-rail .mark { width: 20px; height: 20px; border-radius: 50%; margin-top: 0; font-size: var(--cq-fs-micro); font-variant-numeric: tabular-nums; }
+.cq-rail .step.done .mark { background: var(--cq-pos-solid); border-color: var(--cq-pos-solid); color: #fff; font-size: var(--cq-fs-sm); }
+.cq-rail .step.active .mark { background: var(--cq-link); border-color: var(--cq-link); color: #fff; }
+/* 'Picked up where you left off.' sits on the step title's line, at the right, so it takes no line of its own */
+.cq-ws-main { position: relative; }
+.resumed { position: absolute; top: 26px; right: 20px; margin: 0; font-size: var(--cq-fs-sm); color: var(--cq-muted); }
+/* a page with a step list starts 16px below the header, so the top of the step title's capitals sits 20px down, as far as the
+   content is from the step list (Lou, 29 Nov); the note above moves up with it */
+.cq-ws-body:has(> .cq-rail:not(.none)) > .cq-ws-main { padding-top: 16px; }
+.cq-ws-body:has(> .cq-rail:not(.none)) .resumed { top: 22px; }
+/* a step set aside for later is greyed; a step that needs attention shows its sub line in red */
+.cq-rail .step.later { opacity: .55; }
+.cq-rail .ssub.alert { color: var(--cq-crit-fg); font-weight: 600; }
+/* a screen with no steps has no rail */
+.cq-rail.none { display: none; }
+/* the side column shows only when a step puts something in it */
+.cq-ws-side.none { display: none; }
+/* a header value with a tone (a risk level, say): bold, in the status colour */
+.cq-hl-v.tone-pos { color: var(--cq-hl-pos); font-weight: 700; }
+.cq-hl-v.tone-warn { color: var(--cq-hl-warn); font-weight: 700; }
+.cq-hl-v.tone-crit { color: var(--cq-hl-crit); font-weight: 700; }
+/* Change Workspace: a small link at the bottom right of the header that opens a menu of the page's workspaces (Lou, 27 Nov) */
+.hlbottom { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--cq-s4); flex-wrap: wrap; }
+.hlinks { display: flex; align-items: flex-end; gap: var(--cq-s4); margin-left: auto; }
+.wsmenu { position: relative; }
+.wslink { padding: 0; border: 0; background: none; font: inherit; font-size: var(--cq-fs-micro); color: var(--cq-hl-link); cursor: pointer; }
+.wslink:hover { text-decoration: underline; }
+.wslink:focus-visible { outline: 2px solid var(--cq-link); outline-offset: 2px; }
+.wsveil { position: fixed; inset: 0; z-index: 30; }
+.wslist { position: absolute; top: calc(100% + var(--cq-s1)); right: 0; z-index: 31; display: flex; flex-direction: column; min-width: 13rem;
+          padding: var(--cq-s1) 0; background: var(--cq-bg); border: 1px solid var(--cq-line); border-radius: var(--cq-r-card); box-shadow: 0 2px 8px rgba(27, 31, 39, .12); }
+.wsitem { display: flex; align-items: center; gap: var(--cq-s2); padding: var(--cq-s2) var(--cq-s4); border: 0; background: none;
+          font: inherit; font-size: var(--cq-fs-meta); color: var(--cq-ink); text-align: left; white-space: nowrap; cursor: pointer; }
+.wsitem:hover, .wsitem:focus-visible { background: var(--cq-surface); outline: none; }
+.wsitem.on { color: var(--cq-link); font-weight: 700; }
+.wstick { display: inline-block; width: 1em; }
+/* Back and Next: arrow icons side by side at the bottom right; the blocker and the step's own buttons on a row just above
+   them (Lou, 27 Nov). Page-local while cqStyles is on hold: backlog. */
+.cq-ws-foot.stack { flex-direction: column; align-items: flex-end; gap: var(--cq-s3); }
+.footacts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--cq-s3); }
+.footacts.none, .footacts.none + .footsep { display: none; }
+/* a line between the two rows, across the whole card (through .cq-ws-main's 20px padding) */
+.footsep { align-self: stretch; margin: 0 -20px; border-top: 1px solid var(--cq-line); }
+.navarrows { display: inline-flex; align-items: center; gap: var(--cq-s1); margin-left: auto; }
+/* More Details (Lou, 28 Nov, option C): the link at the left of the footer line, the arrows at the right; the panel opens
+   under the workspace. Shell-local while cqStyles is on hold: backlog. */
+.footnav { align-self: stretch; display: flex; align-items: center; gap: var(--cq-s4); min-height: 36px; }
+.mdlink { padding: 0; border: 0; background: none; font: inherit; font-size: var(--cq-fs-meta); font-weight: 600; color: var(--cq-link); cursor: pointer; }
+.mdlink:hover { text-decoration: underline; }
+.mdlink:focus-visible { outline: 2px solid var(--cq-link); outline-offset: 2px; }
+.mdwrap { padding: var(--cq-s4) 20px var(--cq-s5); border-top: 1px solid var(--cq-line); background: var(--cq-bg); }
+.arrow { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
+         background: none; color: var(--cq-link); cursor: pointer; }
+.arrow:hover { background: var(--cq-link-soft); }
+.arrow:focus-visible { outline: 2px solid var(--cq-link); outline-offset: 2px; }
+.arrow:disabled { color: var(--cq-line-field); background: none; cursor: default; }
+.arrow svg { width: 22px; height: 22px; }
+/* a named Next on the first step sits where the arrows would be */
+.navbtn { margin-left: auto; }
+.navarrows.none { display: none; }
+.navarrows .finishbtn { margin-left: var(--cq-s2); }

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Auditor__c</fullName><label>Auditor</label><description>Who answers this whole checklist. Create an Audit always sets it.</description><inlineHelpText>The auditor for this checklist. The same person can hold several checklists.</inlineHelpText><referenceTo>User</referenceTo><relationshipName>Audit_Checklist_Assignments</relationshipName><required>false</required><type>Lookup</type>
+</CustomField>

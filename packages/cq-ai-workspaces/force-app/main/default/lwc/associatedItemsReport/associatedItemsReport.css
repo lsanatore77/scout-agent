@@ -1,0 +1,182 @@
+@import 'c/cqStyles';
+
+/* Keep the card inside the Agentforce panel width */
+:host {
+    display: block;
+    max-width: 100%;
+}
+ 
+.report-body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+ 
+.generated-at {
+    margin-top: 2px;
+}
+ 
+/* Lot + date range badges wrap onto separate lines instead of overflowing */
+.filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+ 
+lightning-badge.lot-badge {
+    --slds-c-badge-color-background: #0070d2;
+    --slds-c-badge-text-color: #ffffff;
+    font-weight: bold;
+}
+ 
+/* Expand all / Collapse all links, right-aligned above the sections */
+.section-controls {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    padding-bottom: 0.25rem;
+}
+
+/* Wrap values between words, never mid-word ("Automobi le") */
+.field-value {
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
+}
+.condensed-table .slds-table th, 
+.condensed-table .slds-table td {
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+    height: auto !important;
+}
+/* Nonconformance / CAPA count charts under Primary Part */
+.count-charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}
+
+.count-card {
+    border: 1px solid var(--cq-line);
+    border-radius: 0.25rem;
+    padding: 0.75rem;
+    background: var(--cq-surface);
+}
+
+.count-title {
+    font-weight: bold;
+    font-size: var(--cq-fs-meta);
+    margin-bottom: 0.5rem;
+}
+
+.count-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.625rem;
+}
+
+.count-number {
+    font-size: var(--cq-fs-stat);
+    line-height: 1;
+}
+
+.count-green { color: var(--cq-pos-fg); }
+.count-yellow { color: var(--cq-warn-fg); }
+.count-red { color: var(--cq-crit-fg); }
+
+.count-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: var(--cq-fs-sm);
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+}
+
+.badge-green { background: #def9e1; color: var(--cq-pos-fg); }
+.badge-yellow { background: #fef0cd; color: var(--cq-warn-fg); }
+.badge-red { background: #feded8; color: var(--cq-crit-fg); }
+
+.count-track {
+    position: relative;
+    display: flex;
+    height: 0.75rem;
+    border-radius: 0.125rem;
+}
+
+.band {
+    display: block;
+    height: 100%;
+    width: 33.33%;
+}
+
+.band-green { background: var(--cq-pos-solid); border-radius: 0.125rem 0 0 0.125rem; }
+.band-yellow { background: #fe9339; }
+.band-red { background: #ea001e; border-radius: 0 0.125rem 0.125rem 0; }
+
+.count-pin {
+    position: absolute;
+    top: -0.1875rem;
+    width: 3px;
+    height: 1.125rem;
+    background: #080707;
+    border-radius: 1px;
+}
+
+.count-scale {
+    display: flex;
+    justify-content: space-between;
+    font-size: var(--cq-fs-micro);
+    color: var(--cq-muted);
+    margin-top: 0.25rem;
+}
+
+/* Pager under each table (shown only when a table has more than 5 rows) */
+.pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    font-size: var(--cq-fs-sm);
+    color: var(--cq-muted);
+}
+
+.pager-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.pager-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    color: var(--cq-link);
+    text-decoration: none;
+}
+
+.pager-icon {
+    --slds-c-icon-color-foreground-default: currentColor;
+}
+
+.pager-link:hover,
+.pager-link:focus {
+    text-decoration: underline;
+}
+
+.pager-link-off,
+.pager-link-off:hover {
+    color: var(--cq-line-field);
+    text-decoration: none;
+    pointer-events: none;
+    cursor: default;
+}
+
+.pager-page {
+    min-width: 5rem;
+    text-align: center;
+}

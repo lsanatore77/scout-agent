@@ -4,6 +4,7 @@ import getSetup from '@salesforce/apex/CqEventIntake.getSetup';
 import submitReport from '@salesforce/apex/CqEventIntake.submitReport';
 import getTrend from '@salesforce/apex/CqEventIntake.getTrend';
 import quickLog from '@salesforce/apex/CqEventIntake.quickLog';
+import QUALITY_EVENT from '@salesforce/schema/Quality_Event__c';
 
 const PART_DISPLAY = { primaryField: 'compliancequest__Part_Number__c', additionalFields: ['Name'] };
 const PART_MATCH = { primaryField: { fieldPath: 'compliancequest__Part_Number__c' }, additionalFields: [{ fieldPath: 'Name' }] };
@@ -146,7 +147,7 @@ export default class CqEventIntake extends NavigationMixin(LightningElement) {
         this.clearPicker('c-cq-part-picker.rpart'); this.clearPicker('c-cq-lot-picker.rlot');
     }
     handleOpenEvent(event) {
-        this[NavigationMixin.Navigate]({ type: 'standard__recordPage', attributes: { recordId: event.currentTarget.dataset.id, objectApiName: 'Quality_Event__c', actionName: 'view' } });
+        this[NavigationMixin.Navigate]({ type: 'standard__recordPage', attributes: { recordId: event.currentTarget.dataset.id, objectApiName: QUALITY_EVENT.objectApiName, actionName: 'view' } });
     }
 
     // ---- Quick Log

@@ -1,0 +1,366 @@
+<template>
+    <template if:true={loadError}><div class="cq-msg crit">{loadError}</div></template>
+    <template if:true={ready}>
+        <c-cq-ws-shell record-id={recordId} icon="standard:task" object-label="Nonconformance" record-name={v.ncName}
+            fields={headerFields} audit-trail agent-name="CQAI_Quality" placeholder="Ask about these corrections…" ask-step="Implement" ask-suggestions={askSuggestions}
+            error={error}>
+            <!-- Board 18 (Lou, 29 Nov): the header and page card stay full width like the other workspaces; the content sits in a centred column -->
+            <div class="inner">
+
+            <template if:true={note}>
+                <div class="cq-msg pos notebar"><span>{note}</span><button class="cq-link plainbtn" onclick={handleDismiss}>Dismiss</button></div>
+            </template>
+
+            <!-- Board 17 (Lou, 29 Nov): the page sits in one centred card; Containment, Disposition and Corrections each in a light
+                 grey card with a darker table header and its status beside a 16px title (no stat tiles); Reassign before the main button. Containment: added in Triage, finished here -->
+            <template if:true={hasContainments}>
+                <section class="cq-sec">
+                <div class="cq-sec-head"><h3 class="cq-step-title nom">Containment</h3><span class={cnStatus.cls}>{cnStatus.text}</span><span class="cq-sec-count">{cnStatus.count}</span></div>
+                <p class="cq-step-intro">What was done to stop the problem spreading while it was investigated. Added in Triage; finished here.</p>
+                <div class="cq-tblwrap"><table class="cq-tbl">
+                    <thead><tr><th>Containment</th><th>Assignee</th><th>Due</th><th>Status</th><th class="acts"><span class="slds-assistive-text">Actions</span></th></tr></thead>
+                    <tbody>
+                        <template for:each={cnRows} for:item="k">
+                            <tr key={k.key}>
+                                <td><a class="cq-link cq-strong titlelink" href={k.href} target="_blank" title="Open the containment">{k.titleText}</a><span class="sub">{k.name}</span></td>
+                                <td>{k.assigneeText}</td>
+                                <td><div>{k.dueText}</div><div class={k.dueSubCls}>{k.dueSub}</div></td>
+                                <td><span class={k.statusCls}>{k.statusText}</span></td>
+                                <td class="acts">
+                                    <template if:true={k.showReassign}><button class="cq-link plainbtn" data-id={k.id} onclick={handleOpenReassign}>Reassign</button></template>
+                                    <template if:true={k.showRemind}><button class="cq-btn-outline cq-btn-sm" data-id={k.id} onclick={handleRemind} disabled={busy}>Send Reminder</button></template>
+                                    <template if:true={k.showComplete}><button class="cq-btn-primary cq-btn-sm" data-id={k.id} onclick={handleOpenContain}>Complete</button></template>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table></div>
+                </section>
+            </template>
+
+            <!-- Disposition, read only: CQ completes a disposition only before Implement -->
+            <template if:true={hasDispositions}>
+                <section class="cq-sec">
+                    <div class="cq-sec-head"><h3 class="cq-step-title nom">Disposition</h3><span class={dStatus.cls}>{dStatus.text}</span><span class="cq-sec-count">{dStatus.count}</span></div>
+                    <p class="cq-step-intro">What was decided for the affected units. Finished before Implement; shown here so the whole NC is in one place.</p>
+                <div class="cq-tblwrap"><table class="cq-tbl">
+                    <thead><tr><th>Lot</th><th>Quantity</th><th>Decision</th><th>Dispositioner</th><th>Due</th><th>Status</th></tr></thead>
+                    <tbody>
+                        <template for:each={dRows} for:item="d">
+                            <tr key={d.key}>
+                                <td><a class="cq-link cq-strong titlelink" href={d.href} target="_blank" title="Open the disposition">{d.lotText}</a><span class="sub">{d.name}</span></td>
+                                <td>{d.qtyText}</td>
+                                <td><span class={d.decisionCls}>{d.decision}</span></td>
+                                <td>{d.dispositioner}</td>
+                                <td><div>{d.dueText}</div><div class={d.dueSubCls}>{d.dueSub}</div></td>
+                                <td><span class={d.statusCls}>{d.statusText}</span></td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table></div>
+                <template if:true={dispOpen}>
+                    <div class="cq-msg warn blockbox dnote">
+                        <strong>CQ completes a disposition only before Implement.</strong>
+                        <span class="sm">Reopen the investigation, finish the disposition in the Disposition workspace, then complete the investigation again.</span>
+                        <template if:true={canReopenInv}><span><button class="cq-btn-outline cq-btn-sm" onclick={handleReopenInv}>Reopen Investigation<svg class="ext" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5h5v5M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></span></template>
+                    </div>
+                </template>
+                </section>
+            </template>
+
+            <section class="cq-sec">
+                <div class="cq-sec-head"><h3 class="cq-step-title nom">Corrections</h3><span class={corrStatus.cls}>{corrStatus.text}</span><span class="cq-sec-count">{corrStatus.count}</span>
+                    <template for:each={corrTags} for:item="t"><span key={t.key} class={t.cls}>{t.text}</span></template></div>
+                <p class="cq-step-intro">Each assignee completes their own. You follow them here, chase what is late, and verify what is done when CQ asks for it.</p>
+            <template if:true={hasRows}>
+                <div class="cq-tblwrap"><table class="cq-tbl">
+                    <thead><tr><th>Correction</th><th>Assignee</th><th>Due</th><th>Status</th><th>Verification</th><th class="acts"><span class="slds-assistive-text">Actions</span></th></tr></thead>
+                    <tbody>
+                        <template for:each={rows} for:item="r">
+                            <tr key={r.key}>
+                                <td><a class="cq-link cq-strong titlelink" href={r.href} target="_blank" title="Open the correction">{r.title}</a><span class="sub">{r.name}</span></td>
+                                <td>{r.assigneeText}</td>
+                                <td><div>{r.dueText}</div><div class={r.dueSubCls}>{r.dueSub}</div></td>
+                                <td><span class={r.statusCls}>{r.statusText}</span></td>
+                                <td><span class={r.verCls}>{r.verText}</span></td>
+                                <td class="acts">
+                                    <template if:true={r.showReassign}><button class="cq-link plainbtn" data-id={r.id} onclick={handleOpenReassign}>Reassign</button></template>
+                                    <template if:true={r.showRemind}><button class="cq-btn-outline cq-btn-sm" data-id={r.id} onclick={handleRemind} disabled={busy}>Send Reminder</button></template>
+                                    <template if:true={r.showComplete}><button class="cq-btn-primary cq-btn-sm" data-id={r.id} onclick={handleOpenComplete}>Complete</button></template>
+                                    <template if:true={r.showVerify}><button class="cq-btn-primary cq-btn-sm" data-id={r.id} onclick={handleOpenVerify}>Verify</button></template>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table></div>
+            </template>
+            </section>
+
+            <!-- Verification: the owner closes it, or sends it to an approver who did not work on it (Lou 29 Nov; mockup NC Assignments, boards 3 and 4) -->
+            <!-- Board 20 (Lou, 29 Nov): its own grey card with a 16px title and a status tag; the signature at the top right; Who Closes
+                 as one switch; Resolution as radio rows; no warning until Sign is pressed; the short signing note -->
+            <template if:true={showClose}>
+                <section class="cq-sec">
+                <div class="grid closegrid">
+                    <div class="main">
+                        <div>
+                            <div class="cq-sec-head"><h3 class="cq-step-title nom">Close the Nonconformance</h3><span class={closeTag.cls}>{closeTag.text}</span></div>
+                            <p class="cq-step-intro sm0">{closeIntro}</p>
+                        </div>
+                        <template if:true={sentBackText}><div class="cq-msg warn"><span><strong>Sent back:</strong> {sentBackText}</span></div></template>
+                        <template if:true={hasBlockers}>
+                            <div class="cq-msg warn blockbox">
+                                <strong>{blockerHead}</strong>
+                                <div class="blist">
+                                    <template for:each={blockers} for:item="b">
+                                        <div key={b.key} class="bl">
+                                            <a class="cq-link cq-strong" href={b.href} target="_blank">{b.name}</a>
+                                            <span>{b.kind}</span>
+                                            <span class="cq-pill soft warn">{b.statusText}</span>
+                                            <span class="grow"></span>
+                                            <template if:true={b.canDo}><button class="cq-btn-primary cq-btn-sm" data-id={b.id} onclick={handleOpenContain}>Complete</button></template>
+                                        </div>
+                                    </template>
+                                </div>
+                                <template if:true={hasDispBlocker}>
+                                    <span class="sm">CQ completes a disposition only before Implement. Reopen the investigation, finish the disposition, then complete the investigation again.</span>
+                                    <span><button class="cq-btn-outline cq-btn-sm" onclick={handleReopenInv}>Reopen Investigation<svg class="ext" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5h5v5M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></span>
+                                </template>
+                                <span class="sm">You can fill in the resolution and summary now; only signing waits for the list to be empty.</span>
+                            </div>
+                        </template>
+                        <template if:true={showWays}>
+                            <div class="cq-field"><span class="cq-label">Who Closes<span class="cq-req">*</span></span>
+                                <div class="seg" role="group" aria-label="Who closes">
+                                    <template for:each={wayOpts} for:item="o">
+                                        <button key={o.key} class={o.cls} data-key={o.key} onclick={handleWay} aria-pressed={o.pressed} title={o.desc}>{o.title}</button>
+                                    </template>
+                                </div>
+                                <template if:true={wayDesc}><span class="cq-hint">{wayDesc}</span></template>
+                            </div>
+                        </template>
+                        <template if:true={showWaiting}>
+                            <div class="waitbox">
+                                <span class="wdot" aria-hidden="true"></span>
+                                <span class="grow"><span class="cq-strong">Waiting for {cs.closerName} to close.</span>&nbsp;<span class="cq-sub">{askedLine}</span></span>
+                                <template if:true={cs.canSend}>
+                                    <button class="cq-btn-outline cq-btn-sm" onclick={handleRemindCloser} disabled={busy}>Remind</button>
+                                    <button class="cq-btn-outline cq-btn-sm" onclick={handleChangeCloser} disabled={busy}>Change Closer</button>
+                                    <button class="cq-btn-outline cq-btn-sm" onclick={handleTakeBack} disabled={busy}>Take It Back</button>
+                                </template>
+                                <template if:true={showAdminTakeover}><button class="cq-btn-outline cq-btn-sm" onclick={handleAdminTakeover}>Close as Administrator</button></template>
+                            </div>
+                        </template>
+                        <template if:true={showAsk}>
+                            <div class="askbox">
+                                <span><span class="cq-strong">{cs.ownerName}</span>&nbsp;<span class="cq-sub">(owner) asked you to close it{askedOnText}</span></span>
+                                <template if:true={cs.note}><span>{cs.note}</span></template>
+                            </div>
+                        </template>
+                        <template if:true={cs.signBlocker}><div class="cq-msg warn"><span>{cs.signBlocker} Send it back so the owner can choose someone else.</span></div></template>
+                        <template if:true={showPicker}>
+                            <div class="cq-field"><span class="cq-label">Closer<span class="cq-req">*</span></span>
+                                <template if:true={hasCandidates}>
+                                    <div class="cq-tblwrap">
+                                        <table class="cq-tbl compact">
+                                            <thead><tr><th scope="col">Approver</th><th scope="col">Job Function</th><th scope="col">Site</th><th scope="col">Waiting to Close</th><th scope="col"><span class="cq-sr">Select</span></th></tr></thead>
+                                            <tbody>
+                                                <template for:each={closerRows} for:item="r">
+                                                    <tr key={r.id} class={r.cls}>
+                                                        <td class="cq-strong">{r.name}</td><td>{r.jobText}</td><td>{r.siteText}</td><td>{r.waitText}</td>
+                                                        <td class="acts"><button class={r.btnCls} data-id={r.id} onclick={handlePickCloser} aria-pressed={r.sel}>{r.btn}</button></td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </template>
+                                <template if:false={hasCandidates}>
+                                    <div class="cq-infobox">Nobody else on the approver list can close {v.ncName}. {leftOutText} {noCandidateTail}</div>
+                                </template>
+                            </div>
+                            <template if:true={hasCandidates}>
+                                <label class="cq-field"><span class="cq-label">Note to the Closer</span>
+                                    <textarea rows="2" value={closerNote} oninput={handleCloserNote} placeholder="Optional. For example, the re-test results are on the correction."></textarea>
+                                </label>
+                            </template>
+                        </template>
+                        <template if:true={showForm}>
+                            <template if:true={isAdminWay}>
+                                <label class="cq-field"><span class="cq-label">Why You Are Closing It as Administrator<span class="cq-req">*</span></span>
+                                    <input type="text" value={adminReason} oninput={handleAdminReason} placeholder="For example, the only approver at this site worked the NC" />
+                                    <span class="cq-hint">Saved with your signature.</span>
+                                </label>
+                            </template>
+                            <div class="cq-field"><span class="cq-label">Resolution<span class="cq-req">*</span></span>
+                                <div class="radios" role="radiogroup" aria-label="Resolution">
+                                    <template for:each={resolutionOpts} for:item="o">
+                                        <button key={o.key} class={o.cls} data-key={o.key} onclick={handleResolution} role="radio" aria-checked={o.pressed}>
+                                            <span class="rdot" aria-hidden="true"></span><span class="rt">{o.title}</span><span class="rd">{o.desc}</span>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
+                            <template if:true={isIneffective}>
+                                <div class="cq-msg warn ineff">
+                                    <strong>The fix did not hold. Closing now records that, but leaves the problem open.</strong>
+                                    <span>Usually you do one of these instead:</span>
+                                    <div class="links">
+                                        <button class="cq-btn-outline cq-btn-sm" onclick={handleReopenImpl}>Reopen Implementation<svg class="ext" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5h5v5M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+                                        <template if:false={hasCapa}><button class="cq-btn-outline cq-btn-sm" onclick={handleEscalate}>Escalate to a CAPA<svg class="ext" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5h5v5M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></template>
+                                        <template if:true={hasCapa}><a class="cq-link" href={capaHref} target="_blank">Already escalated: {v.capaName}</a></template>
+                                    </div>
+                                    <span class="sm">Reopen sends the NC back to Implement to add or redo corrections. Escalate opens CQ's Escalate to CAPA, where the cause gets fixed. Or close it as Ineffective, for example when a CAPA already covers it.</span>
+                                </div>
+                            </template>
+                            <label class="cq-field"><span class="cq-label">Closing Summary<span class="cq-req">*</span></span>
+                                <textarea rows="4" value={closeSummary} oninput={handleSummary} placeholder="For example, lot L26-0915 re-tested: 2 scrapped, 16 released. No repeat on the 3 lots built since."></textarea>
+                                <span class="cq-hint">Saved on the NC as CQ's closing comments.</span>
+                            </label>
+                        </template>
+                        <template if:true={showBackForm}>
+                            <label class="cq-field"><span class="cq-label">Why It Is Not Ready to Close<span class="cq-req">*</span></span>
+                                <textarea rows="2" value={backReason} oninput={handleBackReason} placeholder="For example, COR-0042's re-test results are not attached"></textarea>
+                            </label>
+                            <div class="links">
+                                <button class="cq-btn-primary cq-btn-sm" onclick={handleSendBack} disabled={cantSendBack}>Send Back to {cs.ownerName}</button>
+                                <button class="cq-link plainbtn" onclick={handleHideBack}>Cancel</button>
+                            </div>
+                        </template>
+                    </div>
+                    <aside class="signsec">
+                        <template if:true={showForm}>
+                            <c-cq-sign-seat record-id={recordId} policy-key="compliancequest__SQX_Nonconformance__c" actions={closeActions}
+                                seat="Closed By" person="You" sub={closeFor} status="Your Signature" tone="you" mine short-meaning
+                                meaning={closeLabelMeaning} comment-hint="Optional" submit={closeSubmit} disabled={busy}>
+                            </c-cq-sign-seat>
+                            <template if:true={showSendBackBtn}><button class="cq-btn-outline cq-btn-sm backbtn" onclick={handleShowBack}>Send Back to Owner</button></template>
+                        </template>
+                        <template if:true={showSendBackOnly}><button class="cq-btn-outline cq-btn-sm backbtn" onclick={handleShowBack}>Send Back to Owner</button></template>
+                        <template if:true={showPicker}>
+                            <template if:true={hasCandidates}>
+                                <div class="sendbox">
+                                    <span class="cq-label">Closer</span>
+                                    <span class="cq-strong">{pickedName}</span>
+                                    <span class="cq-sub">They get a notification, the NC shows on their Quality Home as Ready to Close, and they can edit it. Nothing is signed yet.</span>
+                                    <button class="cq-btn-primary" onclick={handleSendCloser} disabled={cantSendCloser}>{sendLabel}</button>
+                                </div>
+                            </template>
+                        </template>
+                    </aside>
+                </div>
+                </section>
+            </template>
+            <!-- Board 21 (Lou, 29 Nov): the closed summary in its own card; the resolution and date in the title line; only the summary
+                 (and the CAPA) in the table, since the cards above show the rest; no Next line -->
+            <template if:true={showClosed}>
+                <section class="cq-sec">
+                    <div class="cq-sec-head"><span class="cq-okdot sm">&#10003;</span><h3 class="cq-step-title nom">{v.ncName} Closed</h3>
+                        <template if:true={v.resolution}><span class={closedTag.cls}>{closedTag.text}</span></template><span class="cq-sec-count">{closedOnText}</span></div>
+                    <div class="cq-tblwrap cq-sum"><table class="cq-tbl">
+                        <tbody><template for:each={closedRows} for:item="r"><tr key={r.key}><td class="k">{r.k}</td><td class="v">{r.v}</td></tr></template></tbody>
+                    </table></div>
+                </section>
+            </template>
+
+            <template if:true={showNext}><p class="cq-note nextline"><strong>Next:</strong> {nextLine}</p></template>
+            </div>
+        </c-cq-ws-shell>
+
+        <!-- one pop-up for every row action: its form and, when CQ's policy asks, the signature -->
+        <template if:true={showModal}>
+            <div class="cq-modal-back" onkeydown={handleModalKey}>
+                <section class={modalCls} role="dialog" aria-modal="true" aria-label={modalTitle}>
+                    <header class="cq-modal-head">
+                        <h2 class="cq-modal-title">{modalTitle}</h2>
+                        <div class="cq-sub">{modalSub}</div>
+                        <button class="cq-modal-x" onclick={handleCancel} aria-label="Close" title="Close">&#10005;</button>
+                    </header>
+                    <!-- Board 19 (Lou, 29 Nov): wider, the form on the left and the signature on the right, nothing to scroll; the fields
+                         stacked; no warning until the button is pressed; one Evidence label; Skip in the footer -->
+                    <div class="cq-modal-body">
+                        <div class="mform">
+                        <!-- a containment: what was contained -->
+                        <template if:true={isContainModal}>
+                            <template if:true={modalItem.description}><div class="taskbox"><span class="cq-label">Task</span><span>{modalItem.description}</span></div></template>
+                            <label class="cq-field"><span class="cq-label">What Was Contained<span class="cq-req">*</span></span>
+                                <textarea rows="4" value={whatWasDone} oninput={handleDone} placeholder="For example, all remaining units of the lot held in quarantine; shipments stopped."></textarea>
+                                <span class="cq-hint">Saved in CQ as the Containment Summary.</span>
+                            </label>
+                            <div class="stack">
+                                <label class="cq-field"><span class="cq-label">Completed On<span class="cq-req">*</span></span>
+                                    <input class="date" type="date" value={completedOn} max={today} onchange={handleDate}>
+                                </label>
+                                <div class="cq-field"><span class="cq-label">Evidence</span>
+                                    <lightning-file-upload class="upl" label="" variant="label-hidden" record-id={modalId} accept={acceptTypes} multiple onuploadfinished={handleUploadFinished}></lightning-file-upload>
+                                    <template if:true={hasNewFiles}><ul class="files"><template for:each={files} for:item="f"><li key={f.key}>&#128206; {f.name}</li></template></ul></template>
+                                    <span class="cq-hint">Attached to {modalItem.name}.</span>
+                                </div>
+                            </div>
+                        </template>
+                        <!-- a correction: what was done, or why it is no longer needed -->
+                        <template if:true={isWorkModal}>
+                            <template if:true={modalItem.description}><div class="taskbox"><span class="cq-label">Task</span><span>{modalItem.description}</span></div></template>
+                            <template if:true={isComplete}>
+                                <label class="cq-field"><span class="cq-label">What Was Done<span class="cq-req">*</span></span>
+                                    <textarea rows="4" value={whatWasDone} oninput={handleDone} placeholder="For example, fitted a new pin to nominal; first-piece check passed on 5 units."></textarea>
+                                </label>
+                                <div class="stack">
+                                    <label class="cq-field"><span class="cq-label">Completed On<span class="cq-req">*</span></span>
+                                        <input class="date" type="date" value={completedOn} max={today} onchange={handleDate}>
+                                    </label>
+                                    <div class="cq-field"><span class="cq-label">Evidence</span>
+                                        <lightning-file-upload class="upl" label="" variant="label-hidden" record-id={modalId} accept={acceptTypes} multiple onuploadfinished={handleUploadFinished}></lightning-file-upload>
+                                        <template if:true={hasNewFiles}><ul class="files"><template for:each={files} for:item="f"><li key={f.key}>&#128206; {f.name}</li></template></ul></template>
+                                        <span class="cq-hint">Attached to {modalItem.name}.</span>
+                                    </div>
+                                </div>
+                            </template>
+                            <template if:true={isSkip}>
+                                <label class="cq-field"><span class="cq-label">Why It Is No Longer Needed<span class="cq-req">*</span></span>
+                                    <textarea rows="3" value={skipReason} oninput={handleReason}></textarea>
+                                </label>
+                            </template>
+                        </template>
+                        <!-- verify a done correction -->
+                        <template if:true={isVerifyModal}>
+                            <div class="cq-tblwrap cq-sum"><table class="cq-tbl"><tbody>
+                                <tr><td class="k">What Was Done</td><td class="v">{modalDoneText}</td></tr>
+                                <tr><td class="k">Done</td><td class="v">{modalDoneOn}</td></tr>
+                                <tr><td class="k">Evidence</td><td class="v"><template if:true={modalHasFiles}>&#128206; {modalFilesText}</template><template if:false={modalHasFiles}>None attached</template></td></tr>
+                            </tbody></table></div>
+                            <label class="cq-field"><span class="cq-label">How You Checked It<span class="cq-req">*</span></span>
+                                <textarea rows="3" value={howChecked} oninput={handleChecked} placeholder="For example, checked 5 bonded units from the next run: all within tolerance."></textarea>
+                            </label>
+                            <div class="links"><span class="cq-muted">Not done properly?</span><button class="cq-link plainbtn" onclick={handleReopenCorrection}>Send Back<svg class="ext" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5h5v5M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></div>
+                        </template>
+                        <!-- give it to someone else -->
+                        <template if:true={isReassignModal}>
+                            <lightning-record-picker label="Give It To" object-api-name="User" filter={userFilter} onchange={handlePick} placeholder="Search people"></lightning-record-picker>
+                            <span class="cq-hint">Now with {modalItem.assignee}. The due date stays the same.</span>
+                            <template if:true={modalError}><span class="cq-blocker">{modalError}</span></template>
+                        </template>
+
+                        </div>
+                        <template if:true={hasSeat}>
+                            <aside class="mseat">
+                                <c-cq-sign-seat record-id={modalId} policy-key={seatPolicyKey} actions={seatActions} popup
+                                    seat={seatName} person="You" sub={signFor} status="Your Signature" tone="you" mine short-meaning
+                                    meaning={seatMeaning} comment-hint="Optional" submit={modalSubmit} disabled={busy}>
+                                </c-cq-sign-seat>
+                            </aside>
+                        </template>
+                    </div>
+                    <footer class="cq-modal-foot mfoot">
+                        <span class="grow">
+                            <template if:true={isComplete}><span class="cq-muted">No longer needed?</span>&nbsp;<button class="cq-link plainbtn" onclick={handleSkipMode}>Skip this correction</button></template>
+                            <template if:true={isSkip}><button class="cq-link plainbtn" onclick={handleCompleteMode}>Back to Complete</button></template>
+                        </span>
+                        <button class="cq-btn-outline" onclick={handleCancel} disabled={busy}>Cancel</button>
+                        <template if:true={isReassignModal}><button class="cq-btn-primary" onclick={handleReassign} disabled={cantReassign}>Reassign</button></template>
+                    </footer>
+                </section>
+            </div>
+        </template>
+    </template>
+</template>

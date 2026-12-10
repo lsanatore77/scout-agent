@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>The NC Unit object records one serialized unit on a nonconformance: the Nonconformance, its Impacted Lot, the Lot Unit from the ERP, Serial Number (required, kept as text) and the CQ Disposition and Disposition Type once decided. Commonly used to scope, contain and disposition units.</description>
+    <enableReports>true</enableReports>
+    <label>NC Unit</label>
+    <nameField>
+        <displayFormat>NCU-{00000}</displayFormat>
+        <label>NC Unit Number</label>
+        <startingNumber>1</startingNumber>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>NC Units</pluralLabel>
+    <sharingModel>ReadWrite</sharingModel>
+    <visibility>Public</visibility>
+</CustomObject>

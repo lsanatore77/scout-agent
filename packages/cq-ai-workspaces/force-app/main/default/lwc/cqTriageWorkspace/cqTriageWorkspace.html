@@ -1,0 +1,22 @@
+<template>
+    <template if:true={workError}><div class="cq-msg crit">{workError}</div></template>
+    <template if:true={ready}>
+        <c-cq-triage-assistant inline record-id={recordId} glance={g} has-photo={hasPhoto} onchanged={handleChanged} ondone={handleChanged}>
+            <c-cq-triage-glance embedded record-id={recordId} onchanged={handleChanged}></c-cq-triage-glance>
+        </c-cq-triage-assistant>
+    </template>
+    <template if:true={isView}>
+        <c-cq-ws-shell record-id={recordId} icon="standard:incident" object-label="Nonconformance" record-name={viewName} fields={viewFields} hide-details audit-trail>
+            <div class="view">
+                <template if:true={note}>
+                    <div class="cq-infobox note">
+                        <span>{note}</span>
+                        <template if:true={canTake}><button class="cq-btn-primary cq-btn-sm" onclick={handleTake} disabled={taking}>{takeLabel}</button></template>
+                    </div>
+                </template>
+                <template if:true={takeError}><div class="cq-msg crit">{takeError}</div></template>
+                <c-cq-more-details record-id={recordId}></c-cq-more-details>
+            </div>
+        </c-cq-ws-shell>
+    </template>
+</template>

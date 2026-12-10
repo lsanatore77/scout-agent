@@ -1,0 +1,50 @@
+@import 'c/cqStyles';
+
+:host { display: block; color: var(--cq-ink); font-size: var(--cq-fs-meta); }
+
+.tabbox { display: flex; flex-direction: column; margin-top: 16px; border-radius: var(--cq-r-card); border: 1px solid var(--cq-line); background: var(--cq-bg); }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 14px; border-bottom: 1px solid var(--cq-line); }
+.tab { display: inline-flex; align-items: center; gap: 6px; padding: 12px 12px 10px; margin-bottom: -1px; border: none; border-bottom: 2px solid transparent; background: none; font: inherit; font-size: var(--cq-fs-btn); font-weight: 600; color: var(--cq-muted); cursor: pointer; }
+.tab:hover { color: var(--cq-ink); }
+.tab.on { font-weight: 700; color: var(--cq-ink); border-bottom-color: var(--cq-link); }
+.tnum { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; box-sizing: border-box; border-radius: 8px; border: 1px solid var(--cq-line-field); font-size: var(--cq-fs-2xs); font-weight: 700; color: var(--cq-muted); }
+.tnum.ok { border: none; background: var(--cq-pos-bg); color: var(--cq-pos-fg); }
+.tnum.warn { border: none; background: var(--cq-warn-bg); color: var(--cq-warn-fg); }
+.panel { display: flex; flex-direction: column; gap: 14px; height: 440px; box-sizing: border-box; padding: 18px 20px; overflow: auto; }
+
+
+
+
+/* the hold table is the shared compact table; a group row names the kind of stock under it */
+.cq-tbl tr.grp td { padding: 10px 8px 6px; font-size: var(--cq-fs-meta); font-weight: 700; color: var(--cq-ink); }
+/* the headings over each choice and field in the tabs (Action, How Far It Goes, Instruction, Check Level...): card-heading size */
+.panel .cq-field > .cq-label { font-size: var(--cq-fs-body); font-weight: 700; }
+.hc { width: 40px; }
+.b { font-weight: 600; }
+.what { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.addrow { display: flex; align-items: center; gap: 8px; }
+/* the On Hand card (split by location) is the shared .cq-ohpop in cqStyles, as on Scope */
+
+/* each tab: two choices (or a choice and its fields) side by side, as stacked lists (c-cq-ws-choice rows) */
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
+.two > .cq-field { margin-top: 0; }
+.checkf { display: flex; flex-direction: column; gap: 12px; }
+.checkf .cq-field { margin-top: 0; }
+/* a confirmed strategy: what was chosen, against what CQ.AI suggested */
+.sumbox { margin-top: 16px; padding: 4px 20px 14px; border-radius: var(--cq-r-card); border: 1px solid var(--cq-line); background: var(--cq-bg); }
+.srow { display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(0, 220px); gap: 16px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--cq-line); }
+.sk { color: var(--cq-muted); }
+.sv { display: flex; flex-direction: column; gap: 2px; min-width: 0; white-space: pre-line; }
+.svv { font-weight: 700; }
+.sai { font-size: var(--cq-fs-sm); color: var(--cq-muted); text-align: right; }
+.sai.same { color: var(--cq-accent); }
+.sfoot { display: flex; align-items: center; gap: 12px; padding-top: 14px; }
+@media (max-width: 900px) { .srow { grid-template-columns: 1fr; gap: 4px; } .sai { text-align: left; } }
+.addrow .addsel { flex: 0 1 480px; }
+/* the lot stays held by something else without this field action's hold */
+.stillheld { display: block; margin-top: 4px; font-size: var(--cq-fs-sm); line-height: 1.4; color: var(--cq-warn-fg); }
+/* the reason when a choice differs from CQ.AI, under the choices, as on the review's Reviewer Assessment */
+.cq-field.why { margin-top: 0; }
+.panel .cq-field.why > .cq-label { font-size: var(--cq-fs-label); font-weight: 600; color: var(--cq-ink); }
+.whynote { display: block; margin-top: 4px; font-size: var(--cq-fs-meta); color: var(--cq-muted); }

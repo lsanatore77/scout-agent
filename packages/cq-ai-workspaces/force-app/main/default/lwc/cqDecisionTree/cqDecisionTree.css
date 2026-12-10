@@ -1,0 +1,35 @@
+@import 'c/cqStyles';
+
+/* A complaint's decision tree step (Lou, 8 Dec 2026): CQ's questions two to a row, to use the width. */
+:host { display: block; }
+.nom { margin: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.head .sep { color: var(--cq-faint); }
+.head .meta { margin-left: auto; color: var(--cq-muted); font-size: var(--cq-fs-meta); }
+.prog { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 10px 0 12px; }
+.ptext { font-weight: 700; color: var(--cq-muted); font-size: var(--cq-fs-meta); }
+.bar { flex: 1 1 160px; height: 6px; border-radius: 3px; background: var(--cq-line); overflow: hidden; }
+.fill { display: block; height: 100%; background: var(--cq-link); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+.qcard { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; border-radius: 10px; border: 1px solid var(--cq-line); background: var(--cq-bg); }
+.qcard.done { border-color: var(--cq-pos-line, #9cc9ae); }
+.qcard.now { border: 2px solid var(--cq-link); }
+.qtop { display: flex; justify-content: space-between; gap: 8px; }
+.qnum { font-weight: 700; color: var(--cq-muted); font-size: var(--cq-fs-micro); }
+.tag { font-weight: 700; font-size: var(--cq-fs-micro); }
+.tag.ok { color: var(--cq-pos-fg); }
+.tag.now { color: var(--cq-link); }
+.qtext { font-size: var(--cq-fs-para); font-weight: 600; line-height: 1.35; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt { font: inherit; font-weight: 600; padding: 6px 16px; border-radius: var(--cq-r-pill); border: 1px solid var(--cq-line-field); background: var(--cq-bg); color: var(--cq-ink); cursor: pointer; }
+.opt.on { background: var(--cq-link); border-color: var(--cq-link); color: #fff; }
+.opt:disabled { cursor: default; opacity: 0.8; }
+.star { color: var(--cq-accent); }
+.opt.on .star { color: #fff; }
+.ai { font-size: var(--cq-fs-micro); color: var(--cq-ink); line-height: 1.4; }
+.ai strong { color: var(--cq-accent); }
+.txt { font: inherit; width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--cq-line-field); border-radius: 4px; }
+.sm { font-size: var(--cq-fs-micro); align-self: flex-start; }
+.result { margin-top: 14px; }
+.ansrow { padding: 6px 0; border-top: 1px solid var(--cq-line); }
+.actrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }

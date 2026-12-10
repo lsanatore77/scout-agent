@@ -1,0 +1,414 @@
+<template>
+    <template if:true={loadError}><div class="cq-msg crit errbox">{loadError}</div></template>
+    <template if:false={ready}><template if:false={loadError}><div class="spinwrap"><lightning-spinner alternative-text="Reading the hypotheses" size="small" class="spin"></lightning-spinner><span class="cq-muted">Reading the hypotheses and evidence…</span></div></template></template>
+    <template if:true={ready}>
+        <div class="tabs" role="tablist">
+            <template for:each={tabs} for:item="t">
+                <button key={t.key} class={t.cls} role="tab" aria-selected={t.sel} data-t={t.key} onclick={handleTab}>{t.label}</button>
+            </template>
+        </div>
+
+        <!-- Hypotheses -->
+        <template if:true={onHyp}>
+            <template if:true={noHyps}>
+                <div class="cq-infobox">No hypotheses yet. Add them from What Changed or Check History with Add as Hypothesis.</div>
+            </template>
+            <template if:true={hasHyps}>
+                <div class="side">
+                    <div class="leftcol">
+                    <section class="hlist" aria-label="Hypotheses">
+                        <div class="hlhead">Hypotheses</div>
+                        <template for:each={hypRows} for:item="h">
+                            <div key={h.id} class={h.rowCls} data-id={h.id} onclick={handleSelect}>
+                                <span class="hnum">{h.num}</span>
+                                <button class="cq-link hyplink" data-id={h.id} aria-pressed={h.pressed} onclick={handleSelect}>{h.title}</button>
+                                <span class="hmeta"><span>{h.category}</span><c-cq-ai-why variant="label" text={h.suggest} question={h.askWhy}></c-cq-ai-why><span class={h.statusCls}>{h.status}</span></span>
+                            </div>
+                        </template>
+                    </section>
+                    <!-- CQ.AI's suggested hypotheses sit under the list they would join (Lou, 27 Nov) -->
+                    <template if:true={hasNewHyps}>
+                        <section class="sugcard" aria-label="CQ.AI suggests a hypothesis">
+                            <div class="sughead"><span class="star">&#10022;</span>CQ.AI Suggests</div>
+                            <template for:each={newHyps} for:item="n">
+                                <div key={n.key} class="sugrow">
+                                    <span>{n.text}</span>
+                                    <span class="sugacts">
+                                        <button class="cq-link" data-key={n.key} onclick={handleNewHyp}>+ Add as Hypothesis</button>
+                                        <button class="plainbtn quiet" data-key={n.key} onclick={handleNewHypHide}>Not Relevant</button>
+                                    </span>
+                                </div>
+                            </template>
+                        </section>
+                    </template>
+                    </div>
+                    <template if:true={hasSel}>
+                        <section class="selcard" aria-label="Testing the selected hypothesis">
+                            <div class="selhead">
+                                <div class="cq-grow">
+                                    <div class="kicker">{selHead}</div>
+                                    <div class="seltitle">{sel.title}</div>
+                                </div>
+                                <span class={selStatusCls}>{sel.status}</span>
+                            </div>
+
+                            <div class="sec">
+                                <div class="sechead">
+                                    <span class="stepno">1</span><span class="stitle cq-grow">Evidence</span>
+                                    <template if:true={selCanPlan}><button class="cq-link" onclick={handlePlan}>Plan This Test</button></template>
+                                    <button class="cq-btn-outline" onclick={handleAddTest}>+ Add Evidence</button>
+                                </div>
+                                <template if:true={hasEvidence}>
+                                    <div class="cq-tblwrap">
+                                        <table class="cq-tbl compact">
+                                            <thead><tr><th>Kind</th><th>What It Shows</th><th>Source</th><th>Supports It?</th><th></th></tr></thead>
+                                            <tbody>
+                                                <template for:each={evidenceRows} for:item="e">
+                                                    <tr key={e.key}>
+                                                        <td class="cq-nowrap"><span class={e.tagCls}>{e.tag}</span></td>
+                                                        <td class="wide">{e.text}</td>
+                                                        <td class="src">{e.origin}<template if:true={e.hasRecord}> &middot; <a class="cq-link" href={e.recordHref} target="_blank">{e.recordName}</a></template><template if:true={e.files}> &middot; {e.files}</template></td>
+                                                        <td class="cq-nowrap"><span class={e.supCls}>{e.sup}</span></td>
+                                                        <td class="cq-nowrap">
+                                                            <template if:true={e.canEdit}>
+                                                                <span class="evact">
+                                                                    <template if:true={e.isPlanned}><button class="cq-link" data-id={e.id} onclick={handleRecordResult}>Record Result</button></template>
+                                                                    <button class="cq-link" data-id={e.id} onclick={handleRemoveEvidence}>Remove</button>
+                                                                </span>
+                                                            </template>
+                                                        </td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </template>
+                                <template if:true={noEvidence}><div class="evempty">No evidence yet. Add a test you ran, plan one, or check a CQ record.</div></template>
+                                <p class="cq-note sm0 indent">To keep an Ask CQ.AI answer here, ask it in Ask CQ.AI above and click Add to Evidence under the answer.</p>
+                            </div>
+
+                            <div class="sec">
+                                <div class="sechead"><span class="stepno">2</span><span class="stitle">Could This Be the Root Cause?</span></div>
+                                <div class="checks">
+                                    <template for:each={checks} for:item="c">
+                                        <div key={c.key} class={c.cls}><span class="cm">{c.mark}</span><span>{c.text}<template if:true={c.isBack}><button class="smalllink plainbtn gap" onclick={handleGoWhy}>Open 5 Why</button></template></span></div>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <div class="sec">
+                                <label class="cq-field"><span class="sechead"><span class="stepno">3</span><span class="stitle">How Do You Know?<span class="cq-req">*</span></span></span>
+                                    <textarea class="hk" rows="2" value={howKnowText} data-val={howKnowText} oninput={handleHowKnow} placeholder="For example, pin measured 0.12 mm under nominal; only BF-02 units leak"></textarea>
+                                </label>
+                                <div class="cq-splitline">
+                                    <span class="cq-note sm0"><template if:true={howKnowPrefilled}>Prefilled from the evidence. </template>It becomes the CQ root cause&rsquo;s Justification.</span>
+                                    <template if:true={howKnowDirty}><button class="cq-btn-outline" onclick={handleSaveHowKnow} disabled={saving}>Save</button></template>
+                                </div>
+                            </div>
+
+                            <div class="decide">
+                                <span class="stepno">4</span><span class="stitle">Decide</span>
+                                <span class="cq-grow cq-note sm0">{decideNote}</span>
+                                <template for:each={decideBtns} for:item="b">
+                                    <button key={b.s} class={b.cls} data-s={b.s} onclick={handleStatus} disabled={b.off}>{b.label}</button>
+                                </template>
+                            </div>
+                        </section>
+                    </template>
+                </div>
+            </template>
+        </template>
+
+        <!-- Is / Is Not -->
+        <template if:true={onIs}>
+            <p class="cq-step-intro">Say where the problem is and where it could be but is not. A hypothesis that cannot explain an Is Not is unlikely.<template if:true={isPrefilledNote}> Filled in from the NC; edit any cell, then save.</template></p>
+            <div class="cq-tblwrap">
+                <table class="cq-tbl istbl">
+                    <thead><tr><th></th><th>Is</th><th>Is Not</th><th>Which Hypotheses Fit</th></tr></thead>
+                    <tbody>
+                        <template for:each={isTable} for:item="r">
+                            <tr key={r.key}>
+                                <td class="cq-strong cq-nowrap">{r.label}</td>
+                                <td><div class="cq-field"><textarea class="cell" rows="2" data-k={r.key} data-f="isText" value={r.isText} data-val={r.isText} onchange={handleIsField} aria-label="Is"></textarea></div></td>
+                                <td><div class="cq-field"><textarea class="cell" rows="2" data-k={r.key} data-f="isNotText" value={r.isNotText} data-val={r.isNotText} onchange={handleIsField} aria-label="Is Not"></textarea></div></td>
+                                <td class="cq-nowrap">
+                                    <template for:each={r.fits} for:item="f">
+                                        <button key={f.key} class={f.cls} title={f.title} data-h={f.hypId} data-r={f.row} onclick={handleFit} disabled={saving}>{f.mark} {f.label}</button>
+                                    </template>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+            <div class="bar cq-mt16">
+                <span class="cq-grow cq-note sm0">Saved to CQ&rsquo;s 5W2H on {v.investigationName}, Is and Is Not in each field.</span>
+                <button class="cq-btn-outline" onclick={handleSaveIs} disabled={cantSaveIs}>Save Is / Is Not</button>
+                <template if:true={ruleOutLabel}><button class="cq-btn-outline" onclick={handleRuleOut} disabled={saving}>{ruleOutLabel}</button></template>
+            </div>
+        </template>
+
+        <!-- 5 Why -->
+        <template if:true={onWhy}>
+            <template if:false={hasWhyHyp}><div class="cq-infobox">Add a hypothesis first; each one can have its own 5 Why.</div></template>
+            <template if:true={hasWhyHyp}>
+                <div class="forrow">
+                    <span class="cq-strong">For</span>
+                    <template for:each={whyHyps} for:item="h">
+                        <button key={h.id} class={h.cls} aria-pressed={h.pressed} data-id={h.id} onclick={handleWhyHyp}>{h.label}</button>
+                    </template>
+                    <span class="cq-note sm0">One 5 Why per hypothesis; stop when the answer is something you can fix.</span>
+                </div>
+                <div class="probbox">
+                    <div class="cq-card-title">The Problem</div>
+                    <div class="cq-strong">{problemText}</div>
+                </div>
+                <div class="whycard">
+                    <template for:each={whyRows} for:item="w">
+                        <div key={w.key} class="whyrow">
+                            <span class="whylab">{w.label}</span>
+                            <div class={w.cls}>
+                                <div class="cq-field"><textarea class="whyta" rows="2" data-i={w.idx} value={w.text} data-val={w.text} oninput={handleWhyText} placeholder="Because…" aria-label={w.label}></textarea></div>
+                                <template for:each={w.evidence} for:item="e">
+                                    <div key={e.key} class={e.lineCls}>{e.line}<template if:true={e.hasRecord}> &middot; <a class="cq-link" href={e.recordHref} target="_blank">{e.recordName}</a></template></div>
+                                </template>
+                                <div class="whyacts">
+                                    <button class={w.rootCls} aria-pressed={w.rootPressed} data-i={w.idx} onclick={handleWhyRoot}>Root Cause</button>
+                                    <template if:true={w.canEvidence}>
+                                        <button class="smalllink plainbtn" data-why={w.id} onclick={handleAddTest}>+ Add Evidence</button>
+                                    </template>
+                                    <template if:true={w.canRemove}><button class="smalllink plainbtn" data-i={w.idx} onclick={handleWhyRemove}>Remove</button></template>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                    <div><button class="cq-btn-outline" onclick={handleWhyAdd}>+ Add Why</button></div>
+                </div>
+                <div class="bar cq-mt16">
+                    <span class="cq-grow cq-note sm0">Saved in CQ&rsquo;s own 5 Why on the investigation<template if:true={whyToolHref}> (<a class="cq-link" href={whyToolHref} target="_blank">{whyToolName}</a>)</template>, a 5 Why tool with its Why records. Evidence can be added to a why once it is saved.</span>
+                    <template if:true={whyDirty}><button class="cq-btn-outline" onclick={handleWhyUndo}>Undo</button></template>
+                    <button class="cq-btn-primary" onclick={handleSaveWhy} disabled={cantSaveWhy}>Save 5 Why</button>
+                </div>
+            </template>
+        </template>
+
+        <!-- Fishbone -->
+        <template if:true={onFish}>
+            <p class="cq-step-intro">Every hypothesis on its category&rsquo;s bone, with its status. Use it to see which categories nobody has looked at yet.</p>
+            <div class="fish">
+                <div class="fishbody">
+                    <div class="bones">
+                        <template for:each={fishTop} for:item="b">
+                            <div key={b.key} class="bone top">
+                                <div class="bonecat">{b.cat}</div>
+                                <template for:each={b.items} for:item="c">
+                                    <div key={c.key} class={c.cls} title={c.title}><span class="ctext">{c.label}</span><span class={c.pillCls}>{c.status}</span></div>
+                                </template>
+                                <button class="addc" data-c={b.cat} onclick={handleFishAdd}>+ Add a Hypothesis</button>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="spine" aria-hidden="true"><span class="spineline"></span><span class="spinehead"></span></div>
+                    <div class="bones">
+                        <template for:each={fishBottom} for:item="b">
+                            <div key={b.key} class="bone bottom">
+                                <template for:each={b.items} for:item="c">
+                                    <div key={c.key} class={c.cls} title={c.title}><span class="ctext">{c.label}</span><span class={c.pillCls}>{c.status}</span></div>
+                                </template>
+                                <button class="addc" data-c={b.cat} onclick={handleFishAdd}>+ Add a Hypothesis</button>
+                                <div class="bonecat">{b.cat}</div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+                <div class="fishhead">{fishHead}<div class="cq-note sm0">{fishHeadSub}</div></div>
+            </div>
+        </template>
+
+        <!-- Root Causes -->
+        <template if:true={onRoots}>
+            <template if:true={noRoots}><div class="cq-infobox">No root cause yet. Confirm a hypothesis, and mark the why you can fix as Root Cause in 5 Why.</div></template>
+            <template if:true={hasRoots}>
+                <div class="cq-tblwrap">
+                    <table class="cq-tbl">
+                        <thead><tr><th>Root Cause</th><th>Role</th><th>Category</th><th>CQ Cause Code</th><th>Evidence</th><th>Verified</th><th></th></tr></thead>
+                        <tbody>
+                            <template for:each={rootRows} for:item="r">
+                                <tr key={r.key}>
+                                    <td class="wide">
+                                        <template if:true={r.isNew}><div class="cq-field"><textarea class="cell" rows="2" data-i={r.idx} data-f="text" value={r.text} data-val={r.text} onchange={handleRootField} placeholder="Describe the cause" aria-label="Root Cause"></textarea></div></template>
+                                        <template if:false={r.isNew}><div class="cq-strong">{r.text}</div></template>
+                                        <div class="cq-note sm0">{r.source}<template if:true={r.savedHref}> &middot; <a class="cq-link" href={r.savedHref} target="_blank">In CQ</a></template></div>
+                                    </td>
+                                    <td class="cq-nowrap">
+                                        <div class="roles">
+                                            <template for:each={r.roleOpts} for:item="o">
+                                                <button key={o.label} class={o.cls} aria-pressed={o.pressed} data-i={r.idx} data-v={o.label} onclick={handleRootRole}>{o.label}</button>
+                                            </template>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="cq-field sel"><select data-i={r.idx} onchange={handleRootCat} aria-label="Category">
+                                            <option value="">Choose</option>
+                                            <template for:each={r.catOpts} for:item="c"><option key={c.value} value={c.value} selected={c.sel}>{c.label}</option></template>
+                                        </select></div>
+                                    </td>
+                                    <td>
+                                        <div class="cq-field sel code"><select data-i={r.idx} onchange={handleRootCode} aria-label="CQ Cause Code">
+                                            <template for:each={r.codeOpts} for:item="c"><option key={c.value} value={c.value} selected={c.sel}>{c.label}</option></template>
+                                        </select></div>
+                                    </td>
+                                    <td class="wide"><div class="cq-field"><textarea class="cell" rows="2" data-i={r.idx} data-f="evidence" value={r.evidence} data-val={r.evidence} onchange={handleRootField} aria-label="Evidence"></textarea></div></td>
+                                    <td class="center"><input type="checkbox" class="cb" data-i={r.idx} checked={r.verified} onchange={handleRootVerified} aria-label="Verified"></td>
+                                    <td><template if:true={r.isNew}><button class="smalllink plainbtn" data-i={r.idx} onclick={handleRootRemove}>Remove</button></template></td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="cq-note">Rows come from confirmed hypotheses and the whys marked Root Cause in their 5 Why; root causes already in CQ show here too. There can be more than one Primary. Evidence starts from the evidence on the why, or How Do You Know?</p>
+            </template>
+            <div class="bar cq-mt16">
+                <span class="cq-grow cq-note sm0"><template if:true={rootOpenNote}><span class="warnword">{rootOpenNote}</span> </template><strong>On Save Root Causes:</strong> each row is saved as a CQ root cause on {v.investigationName} with its role, category, cause code, the evidence as justification, and Verified. Ruled-out hypotheses stay on the investigation with their evidence.</span>
+                <button class="cq-btn-outline" onclick={handleRootAdd}>+ Add Root Cause</button>
+            </div>
+        </template>
+
+        <template if:true={notice}><div class="cq-msg pos okbox">{notice}</div></template>
+        <template if:true={error}><div class="cq-msg crit errbox">{error}</div></template>
+
+        <!-- + Add a Hypothesis from the fishbone -->
+        <template if:true={hypNewOpen}>
+            <div class="cq-modal-back" onkeydown={handleNewKey}>
+                <section class="cq-modal modal" role="dialog" aria-modal="true" aria-labelledby="nh-head">
+                    <header class="cq-modal-head">
+                        <h2 id="nh-head" class="cq-modal-title">Add a Hypothesis</h2>
+                        <button class="cq-modal-x" aria-label="Close" onclick={handleNewCancel}>&times;</button>
+                    </header>
+                    <div class="cq-modal-body">
+                        <label class="cq-field"><span class="cq-label">Hypothesis<span class="cq-req">*</span></span>
+                            <textarea class="newta" rows="3" value={hypNew.title} data-val={hypNew.title} oninput={handleNewTitle} placeholder="For example, second-shift operators were not trained on WI-2210 Rev D"></textarea>
+                        </label>
+                        <div class="cq-field"><span class="cq-label">Category<span class="cq-req">*</span></span>
+                            <div class="cq-chips">
+                                <template for:each={hypNewCats} for:item="c">
+                                    <button key={c.label} class={c.cls} aria-pressed={c.pressed} data-c={c.label} onclick={handleNewCat}>{c.label}</button>
+                                </template>
+                            </div>
+                        </div>
+                        <div class="cq-note sm0">It starts Open; test it on the Hypotheses tab.</div>
+                    </div>
+                    <footer class="cq-modal-foot">
+                        <span class="cq-blocker">{hypNewBlocker}</span>
+                        <button class="cq-btn-outline" onclick={handleNewCancel}>Cancel</button>
+                        <button class="cq-btn-primary" onclick={handleNewSave} disabled={cantAddNew}>Add Hypothesis</button>
+                    </footer>
+                </section>
+            </div>
+        </template>
+
+        <!-- the evidence popup -->
+        <template if:true={formOpen}>
+            <div class="cq-modal-back" onkeydown={handleFormKey}>
+                <section class="cq-modal modal" role="dialog" aria-modal="true" aria-labelledby="ev-head">
+                    <header class="cq-modal-head">
+                        <h2 id="ev-head" class="cq-modal-title">{formTitle}</h2>
+                        <button class="cq-modal-x" aria-label="Close" onclick={handleFormCancel}>&times;</button>
+                    </header>
+                    <div class="cq-modal-body">
+                        <template if:true={formIsPin}>
+                            <div class="cq-field"><span class="cq-label">For<span class="cq-req">*</span></span>
+                                <div class="cq-chips">
+                                    <template for:each={pinTargets} for:item="t">
+                                        <button key={t.id} class={t.cls} aria-pressed={t.pressed} data-k="hypId" data-v={t.id} onclick={handleFormPick}>{t.label}</button>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+                        <div class="fromcard">
+                            <div class="cq-note sm0">For</div>
+                            <div>{formFor}</div>
+                        </div>
+                        <template if:true={formIsTest}>
+                            <div class="cq-field"><span class="cq-label">Kind of Test<span class="cq-req">*</span></span>
+                                <div class="cq-chips">
+                                    <template for:each={testTypeOpts} for:item="t">
+                                        <button key={t.label} class={t.cls} aria-pressed={t.pressed} data-k="testType" data-v={t.label} onclick={handleFormPick}>{t.label}</button>
+                                    </template>
+                                </div>
+                            </div>
+                            <div class="cq-field"><span class="cq-label">Is It Done?<span class="cq-req">*</span></span>
+                                <div class="cq-chips">
+                                    <template for:each={testStatusOpts} for:item="s">
+                                        <button key={s.v} class={s.cls} aria-pressed={s.pressed} data-k="status" data-v={s.v} onclick={handleFormPick}>{s.label}</button>
+                                    </template>
+                                </div>
+                            </div>
+                            <label class="cq-field"><span class="cq-label">{detailLabel}</span>
+                                <textarea rows="2" data-first="1" data-k="detail" value={form.detail} data-val={form.detail} oninput={handleFormField} placeholder={detailPlaceholder}></textarea>
+                            </label>
+                            <template if:true={formDone}>
+                                <label class="cq-field"><span class="cq-label">Result<span class="cq-req">*</span></span>
+                                    <input type="text" data-k="result" value={form.result} oninput={handleFormField} placeholder="For example, pin 0.12 mm under nominal">
+                                </label>
+                            </template>
+                            <div class="cq-fields">
+                                <div class="cq-field owner"><span class="cq-label">Owner</span>
+                                    <lightning-record-picker label="Owner" variant="label-hidden" object-api-name="User" placeholder="You, if left empty" value={form.ownerId} onchange={handleFormOwner}></lightning-record-picker>
+                                </div>
+                                <template if:true={formPlanned}>
+                                    <label class="cq-field"><span class="cq-label">Due</span>
+                                        <input class="date" type="date" data-k="due" value={form.due} onchange={handleFormField}>
+                                    </label>
+                                </template>
+                            </div>
+                        </template>
+                        <template if:true={formShowsRecord}>
+                            <template if:false={form.recordId}>
+                                <label class="cq-field"><span class="cq-label">{formRecordLabel}<template if:true={formRecordReq}><span class="cq-req">*</span></template></span>
+                                    <input type="search" data-first="1" value={form.search} oninput={handleSearch} placeholder="Type a number, such as CAL-000006 or NC-000172">
+                                </label>
+                                <template if:true={hasFound}>
+                                    <div class="found">
+                                        <template for:each={form.found} for:item="f">
+                                            <button key={f.key} class="foundrow" data-id={f.id} onclick={handlePickRecord}>{f.line}</button>
+                                        </template>
+                                    </div>
+                                </template>
+                                <template if:true={noneFound}><div class="cq-note sm0">No CQ record starts with that number.</div></template>
+                            </template>
+                            <template if:true={form.recordId}>
+                                <div class="picked"><a class="cq-link" href={pickedHref} target="_blank">{form.recordName}</a> <span class="cq-muted">{form.recordType}</span> <button class="smalllink plainbtn" onclick={handleClearRecord}>Change</button></div>
+                            </template>
+                        </template>
+                        <template if:true={formIsLink}>
+                            <label class="cq-field"><span class="cq-label">What It Shows</span>
+                                <input type="text" data-k="result" value={form.result} oninput={handleFormField} placeholder="For example, BF-02 maintenance plan has no pin check">
+                            </label>
+                        </template>
+                        <template if:true={formIsPin}>
+                            <label class="cq-field"><span class="cq-label">The Answer<span class="cq-req">*</span></span>
+                                <textarea class="pin" rows="5" data-first="1" data-k="detail" value={form.detail} data-val={form.detail} oninput={handleFormField}></textarea>
+                            </label>
+                            <template if:true={form.recordName}><div class="cq-note sm0">Source kept with it: {form.recordName}</div></template>
+                        </template>
+                        <template if:true={formShowsSupports}>
+                            <div class="cq-field"><span class="cq-label">Does It Support the Hypothesis?<span class="cq-req">*</span></span>
+                                <div class="cq-chips">
+                                    <template for:each={supportOpts} for:item="s">
+                                        <button key={s.v} class={s.cls} aria-pressed={s.pressed} data-k="supports" data-v={s.v} onclick={handleFormPick}>{s.label}</button>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                    <footer class="cq-modal-foot">
+                        <span class="cq-blocker">{formBlocker}</span>
+                        <button class="cq-btn-outline" onclick={handleFormCancel}>Cancel</button>
+                        <button class="cq-btn-primary" onclick={handleFormSave} disabled={cantSaveForm}>{formSaveLabel}</button>
+                    </footer>
+                </section>
+            </div>
+        </template>
+    </template>
+</template>

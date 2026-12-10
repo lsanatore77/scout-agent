@@ -1,0 +1,23 @@
+<template>
+    <template if:true={hasPrev}>
+        <section class="cq-sec">
+            <div class="cq-sec-head"><h3 class="cq-step-title nom">Compare With the Previous Revision</h3></div>
+            <p class="cq-note">The previous revision is on the left and this one is on the right.</p>
+            <div class="bar"><button class="cq-btn-outline" onclick={handleToggle}>{buttonLabel}</button></div>
+            <template if:true={open}>
+                <template if:true={hasChange}><p class="chg"><span class="cq-strong">What changed: </span>{whatChanged}</p></template>
+                <div class="two">
+                    <div class="side">
+                        <div class="cap"><span class="cq-strong">{prevName}</span><span class="cq-pill soft neu">{prevStatus}</span></div>
+                        <c-cq-file-viewer document-id={prevFile}></c-cq-file-viewer>
+                    </div>
+                    <div class="side">
+                        <div class="cap"><span class="cq-strong">{curName}</span><span class="cq-pill soft warn">This revision</span></div>
+                        <c-cq-file-viewer document-id={curFile}></c-cq-file-viewer>
+                    </div>
+                </div>
+            </template>
+        </section>
+    </template>
+    <template if:true={error}><div class="cq-msg crit" role="alert">{error}</div></template>
+</template>

@@ -1,0 +1,85 @@
+@import 'c/cqStyles';
+
+/* The Quality Management home: cards, pills, toned rows, the checklist rows, messages and the popup all come from
+   cqStyles. Only this page's own layout (the process tiles and their role lines) is here, and every size and colour is
+   a cqStyles token. */
+:host { display: block; }
+.page { display: flex; flex-direction: column; gap: var(--cq-s5); padding: var(--cq-s5); color: var(--cq-ink); font-size: var(--cq-fs-meta); }
+.head { display: flex; flex-direction: column; gap: 2px; }
+.nom { margin: 0; }
+.msgline { display: flex; align-items: center; gap: var(--cq-s4); }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 22rem); gap: var(--cq-s5); align-items: start; }
+.side { gap: var(--cq-s5); }
+
+/* the process tiles */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--cq-s5); }
+.tile { display: flex; flex-direction: column; gap: var(--cq-s3); min-height: 9rem; padding: var(--cq-s5); box-sizing: border-box;
+        border: 1px solid var(--cq-line); border-radius: var(--cq-r-card); background: var(--cq-bg); }
+.tile.soon { background: var(--cq-surface); }
+.tiles > .span { grid-column: 1 / -1; }
+.tile.soon .gray { opacity: .55; }
+.thead { display: flex; align-items: center; gap: var(--cq-s3); }
+.thead .cq-pill { margin-left: auto; }
+.tname { font-size: var(--cq-fs-body); font-weight: 700; color: var(--cq-ink); }
+.tlink { padding: 0; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; }
+.tlink:hover { color: var(--cq-link); text-decoration: underline; }
+/* + on a process card: create one (Nonconformance: the Report a Nonconformance popup) */
+.addbtn { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 1.25rem; height: 1.25rem; padding: 0;
+          border: 1px solid var(--cq-line-field); border-radius: var(--cq-r-field); background: var(--cq-bg); cursor: pointer;
+          --slds-c-icon-color-foreground-default: var(--cq-link); }
+.addbtn:hover { background: var(--cq-link-soft); border-color: var(--cq-link); }
+
+/* one line per role, each opening its view of the Triage Inbox */
+.roles { display: flex; flex-direction: column; margin-top: auto; border-top: 1px solid var(--cq-line); }
+.rline { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--cq-s3);
+         padding: var(--cq-s3) 2px; border: 0; border-bottom: 1px solid var(--cq-line); background: none;
+         font: inherit; color: var(--cq-ink); text-align: left; cursor: pointer; }
+.rline:last-child { border-bottom: 0; }
+.rline:hover, .rline:focus-visible { background: var(--cq-link-soft); }
+.rname { margin: 0; }
+.rstats { display: flex; flex-wrap: wrap; gap: var(--cq-s1) var(--cq-s4); color: var(--cq-muted); }
+.sn { font-weight: 700; color: var(--cq-ink); font-variant-numeric: tabular-nums; }
+.sn.warn { color: var(--cq-warn-fg); }
+.arrow { color: var(--cq-link); font-weight: 700; }
+
+/* approvals and Needs You inside their cards */
+.cq-card { display: flex; flex-direction: column; gap: var(--cq-s3); background: var(--cq-bg); }
+.list { margin-top: var(--cq-s1); }
+.one { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* one line; the full text shows on hover */
+.age { font-size: var(--cq-fs-micro); color: var(--cq-muted); white-space: nowrap; }
+.atop { display: flex; align-items: baseline; justify-content: space-between; gap: var(--cq-s3); flex-wrap: wrap; }
+/* Review, Reject and Approve sit on one text baseline, so the buttons line up with the Review link */
+.aacts { display: flex; align-items: baseline; gap: var(--cq-s3); margin-top: var(--cq-s4); }
+/* the two small buttons: text centred in the pill (the font sits low, so the same 0.1875rem lift as the full-size buttons),
+   and the same height (the outline one has a border, so the filled one gets a border in its own colour) */
+.aacts .cq-btn-sm { display: inline-flex; align-items: center; justify-content: center; padding-bottom: 0.1875rem; line-height: 1; }
+.aacts .cq-btn-primary { border: 1px solid var(--cq-link); }
+.needs { display: flex; flex-direction: column; }
+.why { display: block; font-size: var(--cq-fs-micro); font-weight: 700; }
+
+@media (max-width: 1100px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .tiles { grid-template-columns: 1fr; } }
+
+/* card 5A (Lou 29 Nov): one number, one line, Open Inbox */
+.big { display: flex; align-items: baseline; gap: var(--cq-s3); margin-top: var(--cq-s2); }
+.bignum { font-size: 2.5rem; font-weight: 700; line-height: 1; color: var(--cq-ink); font-variant-numeric: tabular-nums; }
+.biglbl { font-size: var(--cq-fs-body); color: var(--cq-ink); }
+.cardsub { display: block; }
+.openbtn { margin-top: auto; align-self: flex-start; }
+
+/* the Audit Programs card (Lou, 7 Dec 2026): up to three programs, each a link and a line */
+.plist { display: flex; flex-direction: column; gap: var(--cq-s2); margin-top: var(--cq-s2); }
+.prow { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.prow a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Approvals, Triage Sign-off and Verify Complaint: one card, three tabs (Lou, 8 Dec 2026); they wrap when the column is narrow */
+.aptabs { display: flex; flex-wrap: wrap; gap: var(--cq-s3) var(--cq-s4); border-bottom: 1px solid var(--cq-line); }
+.aptab { display: inline-flex; align-items: center; gap: var(--cq-s2); padding: 0 0 var(--cq-s2); margin-bottom: -1px; border: 0;
+         border-bottom: 2px solid transparent; background: none; font: inherit; font-size: var(--cq-fs-body); font-weight: 700;
+         color: var(--cq-muted); cursor: pointer; }
+.aptab:hover { color: var(--cq-ink); }
+.aptab:focus-visible { outline: 2px solid var(--cq-link); outline-offset: 2px; }
+.aptab.on { color: var(--cq-ink); border-bottom-color: var(--cq-link); }
+.pane { display: flex; flex-direction: column; gap: var(--cq-s3); }

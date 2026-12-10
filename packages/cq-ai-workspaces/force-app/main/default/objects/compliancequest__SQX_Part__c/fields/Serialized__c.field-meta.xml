@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Serialized__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Whether each unit of the part has its own serial number. When on, NCs on the part scope, contain and disposition units by serial number.</description>
+    <inlineHelpText>Tick when every unit of this part carries its own serial number.</inlineHelpText>
+    <label>Serialized</label>
+    <type>Checkbox</type>
+</CustomField>

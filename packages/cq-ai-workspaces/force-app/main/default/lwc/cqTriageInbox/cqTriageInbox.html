@@ -1,0 +1,307 @@
+<template>
+    <div class="page">
+        <section class="cq-box">
+            <header class="cq-hl">
+                <div class="cq-hl-top">
+                    <div class="cq-hl-who">
+                        <span class="cq-hl-icon"><lightning-icon icon-name="standard:queue" size="medium" alternative-text=""></lightning-icon></span>
+                        <div class="cq-hl-name">
+                            <span class="cq-hl-obj">Inbox</span>
+                            <div class="cq-pick vpick" onkeydown={handleMenuKey}>
+                                <button class="vbtn" aria-haspopup="listbox" aria-expanded={menuExpanded} onclick={handleMenu}>
+                                    <span class="cq-hl-title">{viewName}</span>
+                                    <lightning-icon icon-name="utility:down" size="x-small" alternative-text="Choose a list view"></lightning-icon>
+                                </button>
+                                <template if:true={menuOpen}>
+                                    <!-- a click anywhere else closes the list; it sits under the list in the same layer -->
+                                    <div class="veil" onclick={handleMenuClose}></div>
+                                    <div class="list vlist" role="listbox" aria-label="List views">
+                                        <template for:each={views} for:item="v">
+                                            <div key={v.key} role="presentation">
+                                                <template if:true={v.head}><span class="cq-pick-head vhead">{v.head}</span></template>
+                                                <div class={v.cls} role="option" aria-selected={v.selected} tabindex="0" data-key={v.key} onclick={handleView}>
+                                                    <span class="tick" aria-hidden="true">{v.tick}</span>
+                                                    <span class="cq-pick-n">{v.label}</span>
+                                                    <span class="cq-sub vn">{v.n}</span>
+                                                    <span class="vpin" aria-hidden="true"><template if:true={v.pinned}><lightning-icon icon-name="utility:pinned" size="xx-small" alternative-text=""></lightning-icon></template></span>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                                <template if:true={canPin}><button class={pinCls} aria-pressed={pinPressed} title={pinTitle} aria-label={pinTitle} onclick={handlePin} disabled={pinBusy}>
+                                    <lightning-icon icon-name={pinIcon} size="x-small" alternative-text=""></lightning-icon>
+                                </button></template>
+                            </div>
+                            <span class="cq-sub">{subLine}</span>
+                        </div>
+                    </div>
+                    <div class="cq-hl-actions">
+                        <template if:true={showReassignLink}><button class="cq-link bulk" onclick={handleReassignTicked} disabled={cantReassignTicked}>{reassignLinkLabel}</button></template>
+                        <button class="cq-btn-outline" onclick={refresh}>Refresh</button>
+                    </div>
+                </div>
+            </header>
+
+            <div class="body">
+                <!-- the Process row; All Quality Records has its own record-type row instead (Lou, 7 Dec 2026) -->
+                <template if:false={isFind}>
+                    <div class="cq-chips procs" role="group" aria-label="Process">
+                        <template for:each={processes} for:item="p">
+                            <button key={p.key} class="cq-chip" aria-pressed={p.pressed} data-key={p.key} onclick={handleProcess}>{p.text}</button>
+                        </template>
+                    </div>
+                </template>
+                <template if:true={loading}>
+                    <div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div><span class="cq-sub">Loading the inbox&hellip;</span></div>
+                </template>
+                <template if:true={error}><div class="cq-msg crit" role="alert">{error}</div></template>
+
+                <template if:true={msg}>
+                    <div class={msgCls} role="status">
+                        <span class="cq-grow">{msg.text}</span>
+                        <template if:true={msg.id}><button class="cq-link" onclick={handleMsgOpen}>Open</button></template>
+                        <button class="cq-link" onclick={handleMsgClose} aria-label="Dismiss">&times;</button>
+                    </div>
+                </template>
+
+                <template if:false={loading}>
+                    <!-- Waiting for Triage -->
+                    <template if:true={isWaiting}>
+                        <template if:true={showNoQueue}><div class="cq-infobox">{noQueueText}</div></template>
+                        <template if:true={showCantOwn}><div class="cq-infobox">You can see your queue, but taking an NC needs CQ's <strong>Can Own NC</strong> permission. Ask your administrator.</div></template>
+                        <template if:true={hasWaiting}>
+                            <div class="cq-tblwrap">
+                                <table class="cq-tbl compact">
+                                    <thead><tr><th scope="col" class="c-nc" aria-sort={sh.waiting.name.aria}><button class="cq-sortbtn" data-table="waiting" data-key="name" title={sh.waiting.name.title} onclick={handleSort}>Record<span class={sh.waiting.name.arrowCls} aria-hidden="true"></span></button></th><th scope="col" aria-sort={sh.waiting.title.aria}><button class="cq-sortbtn" data-table="waiting" data-key="title" title={sh.waiting.title.title} onclick={handleSort}>Title<span class={sh.waiting.title.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-part" aria-sort={sh.waiting.part.aria}><button class="cq-sortbtn" data-table="waiting" data-key="part" title={sh.waiting.part.title} onclick={handleSort}>Part<span class={sh.waiting.part.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-type" aria-sort={sh.waiting.type.aria}><button class="cq-sortbtn" data-table="waiting" data-key="type" title={sh.waiting.type.title} onclick={handleSort}>Type<span class={sh.waiting.type.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-when" aria-sort={sh.waiting.waitDays.aria}><button class="cq-sortbtn" data-table="waiting" data-key="waitDays" title={sh.waiting.waitDays.title} onclick={handleSort}>Waiting<span class={sh.waiting.waitDays.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-flags" aria-sort={sh.waiting.flagsText.aria}><button class="cq-sortbtn" data-table="waiting" data-key="flagsText" title={sh.waiting.flagsText.title} onclick={handleSort}>Flags<span class={sh.waiting.flagsText.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-take"><span class="cq-sr">Actions</span></th></tr></thead>
+                                    <tbody>
+                                        <template for:each={waitingRows} for:item="r">
+                                            <tr key={r.id}>
+                                                <td><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a></td>
+                                                <td class="ttl" title={r.title}>{r.title}</td>
+                                                <td>{r.part}</td>
+                                                <td>{r.type}</td>
+                                                <td><span class={r.waitCls}>{r.waiting}</span></td>
+                                                <td><div class="flags"><template for:each={r.flagList} for:item="f"><span key={f.key} class="cq-pill soft warn">{f.text}</span></template></div></td>
+                                                <td><div class="acts"><button class="cq-btn-primary cq-btn-sm" data-id={r.id} data-kind={r.kind} onclick={handleTake} disabled={r.cantTake}>{r.takeLabel}</button></div></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
+                        <template if:false={hasWaiting}>
+                            <template if:false={showNoQueue}><div class="cq-infobox">Nothing is waiting for triage.</div></template>
+                        </template>
+                    </template>
+
+                    <!-- My Records (the NCs you own) -->
+                    <template if:true={isMine}>
+                        <template if:true={hasMine}>
+                            <div class="cq-tblwrap">
+                                <table class="cq-tbl compact">
+                                    <thead><tr><th scope="col" class="c-tick"><input type="checkbox" class="tick" aria-label="Tick every record" checked={allTicked} onchange={handleTickAll}></th><th scope="col" class="c-nc" aria-sort={sh.mine.name.aria}><button class="cq-sortbtn" data-table="mine" data-key="name" title={sh.mine.name.title} onclick={handleSort}>Record<span class={sh.mine.name.arrowCls} aria-hidden="true"></span></button></th><th scope="col" aria-sort={sh.mine.title.aria}><button class="cq-sortbtn" data-table="mine" data-key="title" title={sh.mine.title.title} onclick={handleSort}>Title<span class={sh.mine.title.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-part" aria-sort={sh.mine.part.aria}><button class="cq-sortbtn" data-table="mine" data-key="part" title={sh.mine.part.title} onclick={handleSort}>Part<span class={sh.mine.part.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-type" aria-sort={sh.mine.type.aria}><button class="cq-sortbtn" data-table="mine" data-key="type" title={sh.mine.type.title} onclick={handleSort}>Type<span class={sh.mine.type.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-when" aria-sort={sh.mine.statusSort.aria}><button class="cq-sortbtn" data-table="mine" data-key="statusSort" title={sh.mine.statusSort.title} onclick={handleSort}>Status<span class={sh.mine.statusSort.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-flags" aria-sort={sh.mine.flagsText.aria}><button class="cq-sortbtn" data-table="mine" data-key="flagsText" title={sh.mine.flagsText.title} onclick={handleSort}>Flags<span class={sh.mine.flagsText.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-step"><span class="cq-sr">Actions</span></th></tr></thead>
+                                    <template for:each={mineGroups} for:item="g">
+                                        <tbody key={g.key}>
+                                            <tr class="grp"><td colspan="8">{g.label}</td></tr>
+                                            <template for:each={g.rows} for:item="r">
+                                                <tr key={r.key} class={r.rowCls}>
+                                                    <td><template if:true={r.canTick}><input type="checkbox" class="tick" aria-label={r.tickLabel} data-id={r.id} checked={r.ticked} onchange={handleTick}></template></td>
+                                                    <td><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a></td>
+                                                    <td class="ttl" title={r.title}>{r.title}</td>
+                                                    <td>{r.part}</td>
+                                                    <td>{r.type}</td>
+                                                    <td><span class={r.statusCls}>{r.status}</span></td>
+                                                    <td><div class="flags"><template for:each={r.flagList} for:item="f"><span key={f.key} class="cq-pill soft warn">{f.text}</span></template></div></td>
+                                                    <td><div class="acts"><button class={r.btnCls} data-id={r.id} data-part={r.openPart} onclick={handleOpen}>{r.stepLabel}</button></div></td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </template>
+                                </table>
+                            </div>
+                        </template>
+                        <template if:false={hasMine}><div class="cq-infobox">You don't own any open records.</div></template>
+                    </template>
+
+                    <!-- Assigned to You (CqMyWork) -->
+                    <template if:true={isAssigned}>
+                        <template if:true={hasAssigned}>
+                            <div class="cq-tblwrap">
+                                <table class="cq-tbl compact">
+                                    <thead><tr><th scope="col" class="c-nc" aria-sort={sh.assigned.ncName.aria}><button class="cq-sortbtn" data-table="assigned" data-key="ncName" title={sh.assigned.ncName.title} onclick={handleSort}>Record<span class={sh.assigned.ncName.arrowCls} aria-hidden="true"></span></button></th><th scope="col" aria-sort={sh.assigned.titleText.aria}><button class="cq-sortbtn" data-table="assigned" data-key="titleText" title={sh.assigned.titleText.title} onclick={handleSort}>Title<span class={sh.assigned.titleText.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-item" aria-sort={sh.assigned.name.aria}><button class="cq-sortbtn" data-table="assigned" data-key="name" title={sh.assigned.name.title} onclick={handleSort}>Item<span class={sh.assigned.name.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-part" aria-sort={sh.assigned.partText.aria}><button class="cq-sortbtn" data-table="assigned" data-key="partText" title={sh.assigned.partText.title} onclick={handleSort}>Part<span class={sh.assigned.partText.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-due" aria-sort={sh.assigned.statusSort.aria}><button class="cq-sortbtn" data-table="assigned" data-key="statusSort" title={sh.assigned.statusSort.title} onclick={handleSort}>Status<span class={sh.assigned.statusSort.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-owner" aria-sort={sh.assigned.ownerText.aria}><button class="cq-sortbtn" data-table="assigned" data-key="ownerText" title={sh.assigned.ownerText.title} onclick={handleSort}>Owner<span class={sh.assigned.ownerText.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-step"><span class="cq-sr">Actions</span></th></tr></thead>
+                                    <template for:each={assignedGroups} for:item="g">
+                                        <tbody key={g.key}>
+                                            <tr class="grp"><td colspan="7">{g.label}</td></tr>
+                                            <template for:each={g.rows} for:item="i">
+                                                <tr key={i.id}>
+                                                    <td><a href={i.ncUrl} data-id={i.ncId} data-part={i.openPart} onclick={handleOpen}>{i.ncName}</a></td>
+                                                    <td class="ttl" title={i.titleText}>{i.titleText}</td>
+                                                    <td><a href={i.url} data-id={i.id} onclick={handleOpen}>{i.name}</a></td>
+                                                    <td>{i.partText}</td>
+                                                    <td><span class={i.dueCls}>{i.dueText}</span></td>
+                                                    <td>{i.ownerText}</td>
+                                                    <td><div class="acts"><button class={i.btnCls} data-id={i.ncId} data-part={i.openPart} onclick={handleOpen}>{i.kind}</button></div></td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </template>
+                                </table>
+                            </div>
+                        </template>
+                        <template if:false={hasAssigned}><div class="cq-infobox">Nothing is assigned to you right now.</div></template>
+                    </template>
+
+                    <!-- To Close: NCs an owner asked you to close (CqCloseFlow) -->
+                    <template if:true={isToClose}>
+                        <template if:true={hasToClose}>
+                            <div class="cq-tblwrap">
+                                <table class="cq-tbl compact">
+                                    <thead><tr><th scope="col" class="c-nc" aria-sort={sh.toclose.name.aria}><button class="cq-sortbtn" data-table="toclose" data-key="name" title={sh.toclose.name.title} onclick={handleSort}>Record<span class={sh.toclose.name.arrowCls} aria-hidden="true"></span></button></th><th scope="col" aria-sort={sh.toclose.title.aria}><button class="cq-sortbtn" data-table="toclose" data-key="title" title={sh.toclose.title.title} onclick={handleSort}>Title<span class={sh.toclose.title.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-part" aria-sort={sh.toclose.part.aria}><button class="cq-sortbtn" data-table="toclose" data-key="part" title={sh.toclose.part.title} onclick={handleSort}>Part<span class={sh.toclose.part.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-owner" aria-sort={sh.toclose.owner.aria}><button class="cq-sortbtn" data-table="toclose" data-key="owner" title={sh.toclose.owner.title} onclick={handleSort}>Owner<span class={sh.toclose.owner.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-type" aria-sort={sh.toclose.askedOn.aria}><button class="cq-sortbtn" data-table="toclose" data-key="askedOn" title={sh.toclose.askedOn.title} onclick={handleSort}>Asked<span class={sh.toclose.askedOn.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-close"><span class="cq-sr">Actions</span></th></tr></thead>
+                                    <tbody>
+                                        <template for:each={toCloseRows} for:item="t">
+                                            <tr key={t.id}>
+                                                <td><a href={t.url} data-id={t.id} onclick={handleOpen}>{t.name}</a></td>
+                                                <td class="ttl" title={t.title}>{t.title}<template if:true={t.note}><span class="cq-sub block">{t.note}</span></template></td>
+                                                <td>{t.part}</td>
+                                                <td>{t.owner}</td>
+                                                <td>{t.asked}</td>
+                                                <td><div class="acts"><button class="cq-btn-primary cq-btn-sm next" data-id={t.id} onclick={handleOpen}>Review and Close</button></div></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
+                        <template if:false={hasToClose}><div class="cq-infobox">Nobody has asked you to close an NC.</div></template>
+                    </template>
+
+                    <!-- Waiting for Verification (Lou, 8 Dec 2026): the steps on your complaints in Verification; Verify opens the complaint on its Verification page -->
+                    <template if:true={isVerify}>
+                        <template if:true={hasVerify}>
+                            <div class="cq-tblwrap">
+                                <table class="cq-tbl compact">
+                                    <thead><tr><th scope="col" class="c-nc" aria-sort={sh.verify.complaintName.aria}><button class="cq-sortbtn" data-table="verify" data-key="complaintName" title={sh.verify.complaintName.title} onclick={handleSort}>Complaint<span class={sh.verify.complaintName.arrowCls} aria-hidden="true"></span></button></th><th scope="col" aria-sort={sh.verify.step.aria}><button class="cq-sortbtn" data-table="verify" data-key="step" title={sh.verify.step.title} onclick={handleSort}>Step<span class={sh.verify.step.arrowCls} aria-hidden="true"></span></button></th><th scope="col" aria-sort={sh.verify.title.aria}><button class="cq-sortbtn" data-table="verify" data-key="title" title={sh.verify.title.title} onclick={handleSort}>Title<span class={sh.verify.title.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-owner" aria-sort={sh.verify.assignee.aria}><button class="cq-sortbtn" data-table="verify" data-key="assignee" title={sh.verify.assignee.title} onclick={handleSort}>Done By<span class={sh.verify.assignee.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-type" aria-sort={sh.verify.completedOn.aria}><button class="cq-sortbtn" data-table="verify" data-key="completedOn" title={sh.verify.completedOn.title} onclick={handleSort}>Done<span class={sh.verify.completedOn.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-close"><span class="cq-sr">Actions</span></th></tr></thead>
+                                    <tbody>
+                                        <template for:each={verifyRows} for:item="t">
+                                            <tr key={t.id}>
+                                                <td><a href={t.url} data-id={t.complaintId} onclick={handleOpen}>{t.complaintName}</a></td>
+                                                <td>{t.step}<template if:true={t.stepLine}><span class="cq-sub block">{t.stepLine}</span></template></td>
+                                                <td class="ttl" title={t.title}>{t.title}</td>
+                                                <td>{t.assignee}</td>
+                                                <td>{t.done}</td>
+                                                <td><div class="acts"><button class="cq-btn-primary cq-btn-sm next" data-id={t.complaintId} onclick={handleOpen}>Verify</button></div></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
+                        <template if:false={hasVerify}><div class="cq-infobox">No complaint step is waiting for your verification.</div></template>
+                    </template>
+
+                    <!-- Reported by You: read only, open first (the Quality Home arrow) -->
+                    <template if:true={isReported}>
+                        <template if:true={hasReported}>
+                            <div class="cq-tblwrap">
+                                <table class="cq-tbl compact">
+                                    <thead><tr><th scope="col" class="c-nc" aria-sort={sh.reported.name.aria}><button class="cq-sortbtn" data-table="reported" data-key="name" title={sh.reported.name.title} onclick={handleSort}>Record<span class={sh.reported.name.arrowCls} aria-hidden="true"></span></button></th><th scope="col" aria-sort={sh.reported.title.aria}><button class="cq-sortbtn" data-table="reported" data-key="title" title={sh.reported.title.title} onclick={handleSort}>Title<span class={sh.reported.title.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-part" aria-sort={sh.reported.part.aria}><button class="cq-sortbtn" data-table="reported" data-key="part" title={sh.reported.part.title} onclick={handleSort}>Part<span class={sh.reported.part.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-type" aria-sort={sh.reported.reported.aria}><button class="cq-sortbtn" data-table="reported" data-key="reported" title={sh.reported.reported.title} onclick={handleSort}>Reported<span class={sh.reported.reported.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-stage" aria-sort={sh.reported.stageLabel.aria}><button class="cq-sortbtn" data-table="reported" data-key="stageLabel" title={sh.reported.stageLabel.title} onclick={handleSort}>Stage<span class={sh.reported.stageLabel.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-owner" aria-sort={sh.reported.owner.aria}><button class="cq-sortbtn" data-table="reported" data-key="owner" title={sh.reported.owner.title} onclick={handleSort}>Owner<span class={sh.reported.owner.arrowCls} aria-hidden="true"></span></button></th></tr></thead>
+                                    <tbody>
+                                        <template for:each={reportedRows} for:item="r">
+                                            <tr key={r.id}>
+                                                <td><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a></td>
+                                                <td class="ttl" title={r.title}>{r.title}</td>
+                                                <td>{r.part}</td>
+                                                <td>{r.when}</td>
+                                                <td><span class={r.stageCls}>{r.stageLabel}</span></td>
+                                                <td>{r.owner}</td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
+                        <template if:false={hasReported}><div class="cq-infobox">You have not reported any NCs yet.</div></template>
+                    </template>
+
+                    <!-- My Records, Field Actions: the reviews waiting on you (Lou, 6 Dec 2026) -->
+                    <template if:true={showMineFa}>
+                        <template if:true={hasFaRows}>
+                            <div class="cq-tblwrap">
+                                <table class="cq-tbl compact">
+                                    <thead><tr><th scope="col" class="c-nc" aria-sort={sh.fa.name.aria}><button class="cq-sortbtn" data-table="fa" data-key="name" title={sh.fa.name.title} onclick={handleSort}>Record<span class={sh.fa.name.arrowCls} aria-hidden="true"></span></button></th><th scope="col" aria-sort={sh.fa.title.aria}><button class="cq-sortbtn" data-table="fa" data-key="title" title={sh.fa.title.title} onclick={handleSort}>Title<span class={sh.fa.title.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-part" aria-sort={sh.fa.part.aria}><button class="cq-sortbtn" data-table="fa" data-key="part" title={sh.fa.part.title} onclick={handleSort}>Part<span class={sh.fa.part.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-type" aria-sort={sh.fa.risk.aria}><button class="cq-sortbtn" data-table="fa" data-key="risk" title={sh.fa.risk.title} onclick={handleSort}>Risk<span class={sh.fa.risk.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-stage" aria-sort={sh.fa.step.aria}><button class="cq-sortbtn" data-table="fa" data-key="step" title={sh.fa.step.title} onclick={handleSort}>Step<span class={sh.fa.step.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-when" aria-sort={sh.fa.due.aria}><button class="cq-sortbtn" data-table="fa" data-key="due" title={sh.fa.due.title} onclick={handleSort}>Due<span class={sh.fa.due.arrowCls} aria-hidden="true"></span></button></th><th scope="col" class="c-step"><span class="cq-sr">Actions</span></th></tr></thead>
+                                    <tbody>
+                                        <template for:each={faRows} for:item="r">
+                                            <tr key={r.id}>
+                                                <td><a href={r.url} data-id={r.id} onclick={handleOpen}>{r.name}</a></td>
+                                                <td class="ttl" title={r.title}>{r.title}</td>
+                                                <td>{r.part}</td>
+                                                <td>{r.risk}</td>
+                                                <td>{r.step}</td>
+                                                <td><span class={r.dueCls}>{r.dueText}</span></td>
+                                                <td><div class="acts"><button class={r.btnCls} data-id={r.id} onclick={handleOpen}>Review</button></div></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
+                        <template if:false={hasFaRows}><div class="cq-infobox">No Field Action reviews are waiting on you.</div></template>
+                    </template>
+
+                    <!-- Documents (CqDocInbox): My Records, Waiting for Your Approval, Waiting for Your Review -->
+                    <template if:true={showDocList}><c-cq-doc-list view={docView} data={docs} onrefresh={handleDocRefresh}></c-cq-doc-list></template>
+
+                    <!-- a view this process has nothing for yet -->
+                    <template if:true={showNone}><div class="cq-infobox">{noneText}</div></template>
+
+                    <!-- All Quality Records -->
+                    <template if:true={isFind}><c-cq-record-finder></c-cq-record-finder></template>
+                </template>
+            </div>
+        </section>
+
+        <!-- Reassign -->
+        <template if:true={showReassign}>
+            <div class="cq-modal-back" onkeydown={handleModalKey}>
+                <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="rt">
+                    <header class="cq-modal-head">
+                        <h2 id="rt" class="cq-modal-title">{reassignTitle}</h2>
+                        <span class="cq-sub block">{reassignSub}</span>
+                        <button class="cq-modal-x" onclick={handleReassignClose} aria-label="Close">&times;</button>
+                    </header>
+                    <div class="cq-modal-body">
+                        <template if:true={peopleLoading}><div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div></div></template>
+                        <template if:false={peopleLoading}>
+                            <template if:true={hasPeople}>
+                                <fieldset class="people">
+                                    <legend class="cq-label">New Owner</legend>
+                                    <template for:each={peopleRows} for:item="p">
+                                        <label key={p.id} class={p.cls}>
+                                            <input type="radio" name="newowner" value={p.id} checked={p.checked} onchange={handlePick} />
+                                            <span class="cq-grow cq-strong">{p.name}</span>
+                                            <span class="cq-sub">{p.load}</span>
+                                        </label>
+                                    </template>
+                                </fieldset>
+                                <span class="cq-hint">Members of your triage queue who can own NCs. Open = NCs they own now.</span>
+                                <label class="cq-field"><span class="cq-label">{noteLabel}</span>
+                                    <textarea rows="3" value={note} oninput={handleNote}></textarea>
+                                    <span class="cq-hint">Optional. Goes on the NC's feed with the reassignment.</span>
+                                </label>
+                            </template>
+                            <template if:false={hasPeople}>
+                                <template if:false={modalError}><div class="cq-infobox">No one else in your triage queue can own NCs.</div></template>
+                            </template>
+                        </template>
+                        <template if:true={modalError}><div class="cq-msg crit" role="alert">{modalError}</div></template>
+                    </div>
+                    <footer class="cq-modal-foot">
+                        <button class="cq-btn-outline" onclick={handleReassignClose} disabled={saving}>Cancel</button>
+                        <button class="cq-btn-primary" onclick={handleReassignSave} disabled={cantReassign}>{reassignLabel}</button>
+                    </footer>
+                </section>
+            </div>
+        </template>
+    </div>
+</template>

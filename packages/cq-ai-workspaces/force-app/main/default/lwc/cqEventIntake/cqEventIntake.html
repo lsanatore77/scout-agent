@@ -1,0 +1,142 @@
+<template>
+    <template if:true={loadError}><div class="cq-msg crit errbox">{loadError}</div></template>
+    <template if:true={ready}>
+        <div class="cq-box">
+            <header class="cq-hl">
+                <div class="cq-hl-top">
+                    <div class="cq-hl-who">
+                        <span class="cq-hl-icon"><lightning-icon icon-name="standard:incident" size="medium" alternative-text="Quality Event"></lightning-icon></span>
+                        <div class="cq-hl-name">
+                            <span class="cq-hl-obj">Quality Event &middot; New</span>
+                            <span class="cq-hl-title">Report a Problem</span>
+                        </div>
+                    </div>
+                </div>
+            </header>
+            <div class="cq-ws-main">
+                <div class="tabs" role="tablist">
+                    <button class={reportTabCls} data-t="report" role="tab" onclick={handleTab}>Full Report</button>
+                    <button class={quickTabCls} data-t="quick" role="tab" onclick={handleTab}>Quick Log (Trend Only)</button>
+                </div>
+
+                <!-- Full Report -->
+                <template if:true={showForm}>
+                    <p class="cq-step-intro">Describe the problem on the left and answer the quick questions on the right. The event reviewer decides what it becomes.</p>
+                    <div class="cols">
+                        <div class="stack">
+                            <label class="cq-field"><span class="cq-label">Problem Statement<span class="cq-req">*</span></span>
+                                <textarea class="big" rows="7" data-f="problem" oninput={handleField} placeholder="What happened, in your own words."></textarea>
+                            </label>
+                            <label class="cq-field"><span class="cq-label">Title<span class="cq-req">*</span></span>
+                                <input type="text" maxlength="255" data-f="title" oninput={handleField} placeholder="A short name for the problem">
+                            </label>
+                            <div class="cq-field"><span class="cq-label">Product</span>
+                                <div class="cq-group">
+                                    <c-cq-lot-picker class="rlot cq-span" part-id={partId} onchange={handleLot}></c-cq-lot-picker>
+                                    <c-cq-part-picker class="rpart" onchange={handlePart}></c-cq-part-picker>
+                                    <input class="cq-num" type="number" min="0" data-f="units" oninput={handleField} placeholder="Units affected">
+                                </div>
+                                <span class="cq-hint">Start with the lot if you know it and the part fills in. Leave blank if no product was affected.</span>
+                            </div>
+                            <div class="cq-note">{capturedText}</div>
+                        </div>
+                        <div class="stack">
+                            <template for:each={questions} for:item="q">
+                                <div key={q.id} class={q.cls}>
+                                    <span class="cq-label">{q.label}<template if:true={q.required}><span class="cq-req">*</span></template></span>
+                                    <template if:true={q.isChoice}>
+                                        <div class="cq-chips">
+                                            <template for:each={q.opts} for:item="o">
+                                                <button key={o.key} class={o.cls} data-q={o.qid} data-v={o.label} aria-pressed={o.pressed} onclick={handleAnswer}>{o.label}</button>
+                                            </template>
+                                        </div>
+                                    </template>
+                                    <template if:true={q.isText}><input type="text" data-q={q.id} oninput={handleAnswer}></template>
+                                    <template if:true={q.isNumber}><input type="number" data-q={q.id} oninput={handleAnswer}></template>
+                                    <template if:true={q.isDate}><input type="date" data-q={q.id} onchange={handleAnswer}></template>
+                                    <template if:true={q.help}><span class="cq-hint">{q.help}</span></template>
+                                </div>
+                            </template>
+                            <template if:true={urgent}><div class="cq-msg warn"><strong>{urgentText}</strong></div></template>
+                        </div>
+                    </div>
+                    <div class="plainbox cq-mt16">
+                        <div class="cq-ai-head"><lightning-icon icon-name="utility:summary" size="x-small" class="cq-ai-icon" alternative-text=""></lightning-icon> What CQ.AI Prepares for the Reviewer</div>
+                        <div class="whyv">A proposed path (nonconformance, complaint, add to an open record, or not a quality issue) with why, open records on the same part and problem, similar past events and what they became, and the urgency from your answers. The reviewer confirms or changes it; your answers carry into whatever it becomes.</div>
+                    </div>
+                </template>
+                <template if:true={showSent}>
+                    <div class="sentrow">
+                        <span class="cq-okdot">&#10003;</span>
+                        <div class="cq-grow">
+                            <div class="cq-step-title nom">{sentTitle}</div>
+                            <div class="cq-note">Thanks. You're done. An event reviewer decides what it becomes.</div>
+                        </div>
+                        <button class="cq-btn-outline" data-id={sent.id} onclick={handleOpenEvent}>Open {sent.name}</button>
+                        <button class="cq-btn-primary" onclick={handleAnother}>Report Another</button>
+                    </div>
+                </template>
+
+                <!-- Quick Log -->
+                <template if:true={isQuick}>
+                    <p class="cq-step-intro">Quick log creates a normal NC marked trend only, closed with the category's disposition. No triage or investigation unless the count reaches the limit.</p>
+                    <div class="cols">
+                        <div class="stack">
+                            <div class="cq-field"><span class="cq-label">1. What was it?<span class="cq-req">*</span></span>
+                                <template if:true={hasCats}>
+                                    <div class="grid">
+                                        <template for:each={cats} for:item="c">
+                                            <button key={c.id} class={c.cls} data-id={c.id} aria-pressed={c.pressed} onclick={handleCat}><b>{c.name}</b><span>{c.description}</span></button>
+                                        </template>
+                                    </div>
+                                </template>
+                                <template if:false={hasCats}><span class="cq-hint">No categories are approved for quick logging yet.</span></template>
+                                <span class="cq-hint">Only categories your quality team approved for trend-only logging appear here. Anything else needs a Full Report.</span>
+                            </div>
+                            <div class="cq-field"><span class="cq-label">2. Which lot or part, and how many?<span class="cq-req">*</span></span>
+                                <div class="cq-group">
+                                    <c-cq-lot-picker class="qlot cq-span" part-id={qPartId} onchange={handleQLot}></c-cq-lot-picker>
+                                    <c-cq-part-picker class="qpart" onchange={handleQPart}></c-cq-part-picker>
+                                    <input class="cq-num" type="number" min="1" data-f="qty" value={qty} oninput={handleQField} placeholder="Quantity" aria-label="Quantity">
+                                </div>
+                            </div>
+                            <label class="cq-field"><span class="cq-label">Note</span>
+                                <input type="text" maxlength="255" data-f="note" oninput={handleQField} placeholder="Optional">
+                            </label>
+                        </div>
+                        <div class="plainbox trendbox">
+                            <div class="cq-card-title">{trendHead}</div>
+                            <template if:true={showCount}>
+                                <div class="count"><span class="bignum">{totalText}</span> <span class="cq-muted">{ofText}</span></div>
+                                <div class="bar"><i style={barStyle}></i></div>
+                            </template>
+                            <div class="whyv">{trendNote}</div>
+                            <template if:true={cat}>
+                                <div class="cq-card-title top8">Category Rule</div>
+                                <div class="cq-kv"><span class="cq-kv-k">Disposition</span><span class="cq-kv-v">{ruleDisposition}</span></div>
+                                <div class="cq-kv"><span class="cq-kv-k">Opens an event at</span><span class="cq-kv-v">{ruleOpens}</span></div>
+                                <div class="cq-kv"><span class="cq-kv-k">Approved by</span><span class="cq-kv-v">{ruleApproved}</span></div>
+                            </template>
+                        </div>
+                    </div>
+                    <template if:true={logged}><div class="cq-msg pos okbox">{loggedText}</div></template>
+                    <template if:true={showTriggered}><div class="cq-msg warn top8"><strong>Limit reached:</strong>{triggeredText} <button class="smalllink plainbtn" data-id={logged.eventId} onclick={handleOpenEvent}>Open {logged.eventName}</button></div></template>
+                </template>
+
+                <template if:true={error}><div class="cq-msg crit errbox">{error}</div></template>
+                <template if:true={showForm}>
+                    <footer class="cq-ws-foot">
+                        <span class="cq-blocker">{reportBlocker}</span>
+                        <button class="cq-btn-primary" onclick={handleSend} disabled={cantSend}>{sendLabel}</button>
+                    </footer>
+                </template>
+                <template if:true={isQuick}>
+                    <footer class="cq-ws-foot">
+                        <span class="cq-blocker">{quickBlocker}</span>
+                        <button class="cq-btn-primary" onclick={handleLog} disabled={cantLog}>{logLabel}</button>
+                    </footer>
+                </template>
+            </div>
+        </div>
+    </template>
+</template>

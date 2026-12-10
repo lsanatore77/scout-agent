@@ -43,7 +43,7 @@ global with sharing class CqFieldActionAgentContext {
         List<String> lines = new List<String>();
         Savepoint sp = Database.setSavepoint();
         try {
-            if (type == 'Field_Action_Review__c') {
+            if (type == String.valueOf(Field_Action_Review__c.SObjectType)) {
                 CqFieldActionReview.View rv = CqFieldActionReview.getView(recordId);
                 review(lines, rv);
                 if (rv.faId != null) {
@@ -51,7 +51,7 @@ global with sharing class CqFieldActionAgentContext {
                     lines.add('The field action opened from this review follows.');
                     fieldAction(lines, rv.faId);
                 }
-            } else if (type == 'Field_Action__c') {
+            } else if (type == String.valueOf(Field_Action__c.SObjectType)) {
                 fieldAction(lines, recordId);
             } else {
                 lines.add('This record is a ' + recordId.getSObjectType().getDescribe().getLabel()

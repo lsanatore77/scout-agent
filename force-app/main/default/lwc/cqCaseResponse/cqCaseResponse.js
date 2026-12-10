@@ -2,6 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { notifyRecordUpdateAvailable } from 'lightning/uiRecordApi';
 import caseView from '@salesforce/apex/CqFieldActionCases.caseView';
 import saveCaseLine from '@salesforce/apex/CqFieldActionCases.saveCaseLine';
+import FIELD_ACTION from '@salesforce/schema/Field_Action__c';
 
 /**
  * On a Case that notifies a customer about a field action: the lots the customer received, and what they reported for
@@ -18,7 +19,7 @@ export default class CqCaseResponse extends LightningElement {
         catch (e) { this.error = (e && e.body && e.body.message) || 'Could not read the response.'; }
     }
     get show() { return !!this.v && this.v.fieldAction; }
-    get faHref() { return '/lightning/r/Field_Action__c/' + this.v.fieldActionId + '/view'; }
+    get faHref() { return '/lightning/r/' + FIELD_ACTION.objectApiName + '/' + this.v.fieldActionId + '/view'; }
     get rows() {
         const val = (x) => (x === undefined || x === null ? '' : x);
         return this.v.lines.map((l) => ({ lot: l.lot, shipped: l.shipped === undefined || l.shipped === null ? '—' : String(l.shipped),

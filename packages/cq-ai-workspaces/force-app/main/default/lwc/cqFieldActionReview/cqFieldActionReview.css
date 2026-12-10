@@ -1,0 +1,11 @@
+@import 'c/cqStyles';
+
+:host { display: block; font-size: var(--cq-fs-meta); color: var(--cq-ink); }
+/* one decision card, the same as Disposition and Investigation in Next Steps: name and state, the suggestion, the choices */
+:host { height: 100%; }
+.kard { display: flex; flex-direction: column; gap: 8px; min-width: 0; height: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--cq-line); background: var(--cq-bg); }
+.cq-msg.err { margin-top: 8px; }
+.cq-chip:disabled { opacity: 0.6; }
+.drowk { display: flex; gap: 12px; }
+/* turned off (Lou, 29 Nov): the whole card greyed, nothing on it can be clicked */
+.kard.off { opacity: .5; pointer-events: none; user-select: none; background: var(--cq-surface); }

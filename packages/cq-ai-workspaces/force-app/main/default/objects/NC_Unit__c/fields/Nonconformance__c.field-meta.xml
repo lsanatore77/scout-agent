@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Nonconformance__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The nonconformance this unit is on.</description>
+    <inlineHelpText>The NC the unit was scoped into at Impact.</inlineHelpText>
+    <label>Nonconformance</label>
+    <referenceTo>compliancequest__SQX_Nonconformance__c</referenceTo>
+    <relationshipLabel>NC Units</relationshipLabel>
+    <relationshipName>NC_Units</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

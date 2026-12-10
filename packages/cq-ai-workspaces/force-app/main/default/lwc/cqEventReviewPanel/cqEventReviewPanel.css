@@ -1,0 +1,33 @@
+@import 'c/cqStyles';
+
+/* workspace header, box and error message come from cqStyles (.cq-box, .cq-hl*, .cq-msg) */
+.cq-box { overflow: hidden; }
+.body { padding: 16px; font-size: var(--cq-fs-body); color: var(--cq-ink); }
+
+/* two columns: left = problem + facts + decision, right = CQ.AI */
+.cols { display: grid; grid-template-columns: 1.5fr 1fr; gap: 1rem; align-items: start; }
+@media (max-width: 48rem) { .cols { grid-template-columns: 1fr; } }
+.colmain { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+
+.card { border: 1px solid var(--cq-line); border-radius: var(--cq-r-card); padding: 1rem; background: var(--cq-bg); }
+.probhd { margin-bottom: 0.5rem; }
+.probby { font-size: var(--cq-fs-meta); font-weight: 400; color: var(--cq-muted); }
+.stmt { margin: 0 0 0.875rem; line-height: 1.5; color: var(--cq-ink); }
+
+/* facts: vertical label/value list, width hugs content */
+.facts { display: inline-flex; flex-direction: column; min-width: 14rem; }
+.factrow { display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding: 0.4rem 0; border-top: 1px solid var(--cq-line); }
+.factrow:first-child { border-top: 0; }
+.factlabel { font-size: var(--cq-fs-micro); font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; color: var(--cq-muted); }
+.factval { font-weight: 600; color: var(--cq-ink); }
+
+/* decision card: uniform 2x2 */
+.decide { border: 1px solid var(--cq-line); border-radius: var(--cq-r-card); padding: 1rem; background: var(--cq-bg); }
+.becomes { margin: 0 0 0.6rem; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.choices .cq-chip { gap: 0.35rem; white-space: nowrap; }
+.choices .cq-chip.ai { color: var(--cq-accent); }
+.choices .cq-chip:disabled { opacity: 1; }
+/* the CQ.AI mark on the suggested choice comes from cqStyles */
+
+/* the CQ.AI recommendation card and its answer rows come from cqStyles (.cq-ai-*, .cq-qa*) */

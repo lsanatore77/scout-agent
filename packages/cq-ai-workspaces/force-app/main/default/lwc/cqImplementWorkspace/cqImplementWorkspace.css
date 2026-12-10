@@ -1,0 +1,114 @@
+@import 'c/cqStyles';
+
+/* Implement workspace (the NC owner's view of every correction, Lou 27 Nov). Page-local while cqStyles is on hold: backlog. */
+:host { display: block; color: var(--cq-ink); font-size: var(--cq-fs-meta); }
+.nom { margin: 0; }
+/* 8px between a heading and its intro line: cqStyles pulls the intro up by 6px, which left them touching (page-local, backlog) */
+.headgap { margin: 0 0 8px; }
+.cq-step-intro { margin-top: 0; }
+/* Close the Nonconformance starts below a full-width line, so it reads as its own section */
+.divided { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--cq-line); }
+.titlelink { display: block; }
+.sm0 { margin: 0; }
+.plainbtn { padding: 0; border: none; background: none; font-family: inherit; text-align: left; cursor: pointer; }
+.notebar { display: flex; gap: 16px; align-items: center; justify-content: space-between; margin-top: 12px; }
+.tcards { margin: 16px 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 760px) { .tcards { grid-template-columns: minmax(0, 1fr); } }
+.cq-statcard-v.ok { color: var(--cq-pos-fg); }
+.cq-statcard-v.bad { color: var(--cq-crit-fg); }
+.sub { display: block; font-size: var(--cq-fs-micro); color: var(--cq-muted); }
+.sub.crit { color: var(--cq-crit-fg); font-weight: 600; }
+.you { font-weight: 700; color: var(--cq-link); }
+td.acts { white-space: nowrap; text-align: right; }
+td.acts > * + * { margin-left: 10px; }
+tr.is-open > td { background: var(--cq-surface); border-bottom: none; }
+tr.panelrow > td { background: var(--cq-surface); padding: 4px 16px 16px; }
+/* the panel under a row: the form three quarters, the signature one quarter, as on the assignee's page */
+.grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.two { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; align-items: start; }
+.signsec { min-width: 0; }
+@media (max-width: 900px) { .grid, .two { grid-template-columns: minmax(0, 1fr); } }
+.links { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+.files { margin: 4px 0 0; padding: 0; list-style: none; }
+.cq-field input.date { width: 170px; }
+.reassign { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; max-width: 640px; }
+.reassign lightning-record-picker { flex: 1 1 280px; }
+.nextline { margin: 16px 0 0; }
+/* Close the Nonconformance (Verification) */
+.cq-mt16 { margin-top: 16px; }
+.rchips { display: flex; flex-wrap: wrap; gap: 8px; }
+.rchip { display: flex; flex-direction: column; gap: 2px; min-width: 220px; padding: 10px 12px; border: 1px solid var(--cq-line-field); border-radius: var(--cq-r-card);
+         background: var(--cq-bg); font: inherit; text-align: left; cursor: pointer; color: var(--cq-ink); }
+.rchip.on { border: 2px solid var(--cq-link); background: var(--cq-surface); padding: 9px 11px; }
+.rchip:focus-visible { outline: 2px solid var(--cq-link); outline-offset: 2px; }
+.rt { font-weight: 700; }
+.rd { font-size: var(--cq-fs-micro); color: var(--cq-muted); }
+.ineff { display: flex; flex-direction: column; gap: 8px; }
+.ineff .sm { font-size: var(--cq-fs-micro); }
+.closedtbl { max-width: 900px; margin-top: 8px; }
+/* the opens-in-a-new-tab arrow, drawn in the text colour (the ↗ character shows as a blue emoji on Windows) */
+.ext { width: 0.72em; height: 0.72em; margin-left: 4px; vertical-align: 0; flex: none; }
+/* Containment, and one pop-up for every row action (Lou 27 Nov) */
+.tcards.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .tcards.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cq-modal.wide { max-width: 720px; }
+.cq-modal.wide .cq-modal-body { max-height: 72vh; gap: 12px; }
+.cq-modal-head .cq-sub { margin-top: 2px; }
+.blockbox { display: flex; flex-direction: column; gap: 8px; }
+.blockbox .sm { font-size: var(--cq-fs-micro); }
+.blist { display: flex; flex-direction: column; border: 1px solid var(--cq-line); border-radius: 6px; overflow: hidden; background: var(--cq-bg); color: var(--cq-ink); }
+.bl { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--cq-line); }
+.bl:first-child { border-top: none; }
+.grow { flex: 1; }
+/* Disposition in Implement, read only (Lou 28 Nov): five stat cards */
+.tcards.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .tcards.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .tcards.five { grid-template-columns: minmax(0, 1fr); } }
+.dnote { margin: 8px 0 0; }
+/* Who closes (Lou 29 Nov; mockup NC Assignments, boards 3 and 4) */
+.ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; max-width: 640px; }
+.rchip.way { min-width: 0; padding: 5px 10px; gap: 1px; }
+.rchip.way.on { padding: 4px 9px; }
+.waitbox { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--cq-line); border-radius: var(--cq-r-card); background: var(--cq-surface); }
+.wdot { width: 10px; height: 10px; border-radius: 50%; background: var(--cq-warn-fg); flex: none; }
+.askbox { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--cq-r-card); background: var(--cq-link-soft); }
+tr.picked > td { background: var(--cq-link-soft); }
+.sendbox { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--cq-line); border-radius: var(--cq-r-card); }
+.backbtn { margin-top: 10px; }
+/* Board 17 (Lou, 29 Nov). Containment, Disposition and Corrections each sit in a light grey card; the table header is a darker
+   blue-grey than the card and the rows stay white. The cards themselves (.cq-sec) are in cqStyles since 29 Nov. */
+/* Board 18 (Lou, 29 Nov): the header and page card run full width like the other workspaces; only the content is centred: 80% of the card, but never under 1000px (or the card's
+   width when the card is narrower), so a small laptop gets nearly the full width (Lou, 29 Nov) */
+/* the centred column is the frame's own since 29 Nov (cqStyles: a page with no step list) */
+.cq-sec .cq-step-intro { margin-bottom: 12px; }
+.cq-sec .dnote { margin-top: 12px; }
+/* no stat tiles: each card shows its status beside a 16px title (Lou, 29 Nov) */
+/* Board 19 (Lou, 29 Nov): a pop-up that signs is 960px, the form (fields stacked) on the left and the signature on the right, so
+   nothing scrolls; Skip sits in the footer across from Cancel. Under 900px it stacks. */
+.cq-modal.split { max-width: 960px; }
+.cq-modal.split .cq-modal-body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; max-height: 80vh; }
+@media (max-width: 900px) { .cq-modal.split .cq-modal-body { grid-template-columns: minmax(0, 1fr); } }
+.mform { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.mseat { min-width: 0; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.mfoot { justify-content: space-between; }
+/* the correction's description as the task, in a light grey box with a small label; the upload box sits right under Evidence
+   (it keeps an empty line for its own label, which is pulled up) (Lou, 29 Nov) */
+.taskbox { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--cq-line); border-radius: var(--cq-r-card); background: var(--cq-surface); }
+.upl { margin-top: -16px; }
+/* Board 20 (Lou, 29 Nov): Close the Nonconformance in its own card. Who Closes is one switch; Resolution is two radio rows. */
+.cq-sec .closegrid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; }
+@media (max-width: 900px) { .cq-sec .closegrid { grid-template-columns: minmax(0, 1fr); } }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--cq-line-field); border-radius: var(--cq-r-card); overflow: hidden; background: var(--cq-bg); align-self: flex-start; }
+.segbtn { padding: 6px 14px; border: none; border-left: 1px solid var(--cq-line-field); background: var(--cq-bg); font: inherit; font-size: var(--cq-fs-para); color: var(--cq-ink); cursor: pointer; }
+.segbtn:first-child { border-left: none; }
+.segbtn.on { background: var(--cq-link-soft); color: var(--cq-link); font-weight: 700; }
+.segbtn:focus-visible, .rrow:focus-visible { outline: 2px solid var(--cq-link); outline-offset: -2px; }
+.radios { display: flex; flex-direction: column; border: 1px solid var(--cq-line); border-radius: var(--cq-r-card); background: var(--cq-bg); overflow: hidden; }
+.rrow { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; border: none; border-top: 1px solid var(--cq-line); background: var(--cq-bg); font: inherit; text-align: left; cursor: pointer; color: var(--cq-ink); }
+.rrow:first-child { border-top: none; }
+.rrow .rt { min-width: 90px; }
+.rdot { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 1.5px solid var(--cq-faint); position: relative; top: 2px; box-sizing: border-box; }
+.rrow.on .rdot { border: 4px solid var(--cq-link); }
+.rrow.on { background: var(--cq-link-soft); }

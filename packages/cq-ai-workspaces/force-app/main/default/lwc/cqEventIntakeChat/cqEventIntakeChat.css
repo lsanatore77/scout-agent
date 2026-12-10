@@ -1,0 +1,30 @@
+@import 'c/cqStyles';
+
+.shell { border: 1px solid var(--cq-line); border-radius: 0.75rem; overflow: hidden; background: var(--cq-bg); max-width: 40rem; font-size: var(--cq-fs-body); color: var(--cq-ink); }
+.cq-msg.err { margin: 0.75rem 1rem 0; }
+
+.body { padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.q { margin: 0; font-size: var(--cq-fs-h3); font-weight: 700; }
+.p { margin: 0; color: var(--cq-muted); line-height: 1.45; }
+.hintbox { margin: 0; padding: 0.625rem 0.75rem; border-radius: var(--cq-r-card); background: var(--cq-surface); border: 1px solid var(--cq-line); color: var(--cq-muted); }
+
+.said { padding: 0.625rem 0.75rem; border-radius: var(--cq-r-card); background: var(--cq-surface); border: 1px solid var(--cq-line); color: var(--cq-muted); line-height: 1.45; }
+.said-lab { display: block; font-size: var(--cq-fs-label); font-weight: 600; color: var(--cq-ink); margin-bottom: 0.25rem; }
+
+/* section heading across the card */
+.band { margin: 0.25rem -1rem; padding: 0.5rem 1rem; background: var(--cq-surface); border-top: 1px solid var(--cq-line); border-bottom: 1px solid var(--cq-line); }
+
+.picked { display: flex; align-items: center; gap: 0.75rem; min-height: var(--cq-field-h); box-sizing: border-box; padding: 0 var(--cq-field-pad-x); border-radius: var(--cq-r-field); border: 1px solid var(--cq-line); background: var(--cq-surface); font-weight: 600; }
+.change { margin-left: auto; }
+.src { margin: 0; font-size: var(--cq-fs-meta); color: var(--cq-muted); }
+.resolved { padding: 0.5rem 0.75rem; border-radius: var(--cq-r-card); background: var(--cq-link-soft); border: 1px solid var(--cq-line); color: var(--cq-ink); font-size: var(--cq-fs-meta); line-height: 1.4; }
+
+.qq { padding: 0.75rem 0; border-bottom: 1px solid var(--cq-line); }
+.qlabel { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.cq-pill.soft.ai { background: var(--cq-accent-soft); color: var(--cq-accent); }
+
+.ft { display: flex; align-items: center; gap: 0.625rem; padding: 0.875rem 1rem; border-top: 1px solid var(--cq-line); background: var(--cq-surface); }
+.ft .sp { flex: 1; }
+
+.done { align-items: center; text-align: center; padding: 1.75rem 1rem; }
+.ok { width: 3rem; height: 3rem; border-radius: 50%; background: var(--cq-pos-bg); color: var(--cq-pos-fg); display: flex; align-items: center; justify-content: center; font-size: var(--cq-fs-glyph-xl); font-weight: 700; }

@@ -1,0 +1,16 @@
+@import 'c/cqStyles';
+
+:host { display: block; color: var(--cq-ink); font-size: var(--cq-fs-meta); }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+.stack { display: flex; flex-direction: column; gap: var(--cq-row-gap); min-width: 0; }
+.cq-field textarea.big { min-height: 140px; }
+.bar { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 16px; }
+.numrow { display: flex; gap: 8px; align-items: center; }
+.numrow input { flex: 1; min-width: 0; }
+.start { display: flex; flex-direction: column; gap: 16px; max-width: 720px; margin: 0 auto; padding: 24px 0; }
+.drop { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 24px; border: 2px dashed var(--cq-line-field); border-radius: 12px; background: var(--cq-bg); }
+.cad { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border: 1px solid var(--cq-line); border-radius: 8px; background: var(--cq-surface); }
+.tpl { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 12px 16px; border: 1px solid var(--cq-line); border-radius: 8px; background: var(--cq-surface); color: inherit; font: inherit; cursor: pointer; }
+.tpl:hover, .tpl:focus { border-color: var(--cq-line-field); outline: none; }
+.filecard { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--cq-line); border-radius: 8px; background: var(--cq-surface); flex-wrap: wrap; }
+@media (max-width: 760px) { .cols { grid-template-columns: minmax(0, 1fr); } }

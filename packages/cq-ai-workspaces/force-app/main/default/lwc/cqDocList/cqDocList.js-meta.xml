@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>62.0</apiVersion>
+    <isExposed>false</isExposed>
+    <masterLabel>CQ.AI Document List</masterLabel>
+    <description>The document rows of the Inbox: waiting for your approval, waiting for your review, your drafts, with a page 1 thumbnail. Used inside c-cq-triage-inbox.</description>
+</LightningComponentBundle>

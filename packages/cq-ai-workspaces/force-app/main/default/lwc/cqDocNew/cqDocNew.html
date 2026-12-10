@@ -1,0 +1,148 @@
+<template>
+    <template if:true={loadError}><div class="cq-msg crit">{loadError}</div></template>
+    <template if:true={ready}>
+        <div class="cq-box">
+            <header class="cq-hl">
+                <div class="cq-hl-top">
+                    <div class="cq-hl-who">
+                        <span class="cq-hl-icon"><lightning-icon icon-name="standard:document" size="medium" alternative-text="Controlled Document"></lightning-icon></span>
+                        <div class="cq-hl-name">
+                            <span class="cq-hl-obj">{objLabel}</span>
+                            <span class="cq-hl-title">{pageTitle}</span>
+                        </div>
+                    </div>
+                </div>
+            </header>
+            <div class="cq-ws-main">
+                <template if:true={isFile}>
+                    <div class="start">
+                        <h2 class="cq-step-title nom">Start with the file</h2>
+                        <p class="cq-step-intro">The PDF or Word document is the controlled document. CQ.AI reads it and fills in the rest for you to check.</p>
+                        <div class="drop">
+                            <lightning-file-upload label="Document file" name="docfile" accept={accept} onuploadfinished={handleUploaded}></lightning-file-upload>
+                            <span class="cq-hint">PDF or Word (.docx), up to 4 MB</span>
+                        </div>
+                        <div class="cad">
+                            <span class="cq-strong">No file yet?</span>
+                            <span class="cq-sub">Start from a template instead. The template's Word file is copied into your new draft with the spots filled in. A template is not required.</span>
+                            <div><button class="cq-btn-outline" disabled={busy} onclick={handleStartTemplate}>Start from a template</button></div>
+                        </div>
+                        <div class="cad">
+                            <span class="cq-strong">Is this a CAD drawing?</span>
+                            <span class="cq-sub">Add the PDF of the drawing here. People review and approve the PDF. The CAD file can be added with it as a source file.</span>
+                        </div>
+                        <template if:true={error}><div class="cq-msg crit cq-mt16">{error}</div></template>
+                        <div class="bar">
+                            <template if:true={embedded}><button class="cq-btn-outline" onclick={handleBack}>Back to Inbox</button></template>
+                        </div>
+                    </div>
+                </template>
+
+                <template if:true={isTemplates}>
+                    <div class="start">
+                        <h2 class="cq-step-title nom">Start from a template</h2>
+                        <p class="cq-step-intro">Pick a Current template. Its file is copied into your new draft, and its title, category, approval matrix and must-read job functions come along for you to check.</p>
+                        <template if:true={noTemplates}><div class="cq-msg warn">There are no Current templates with a file yet. Build one from the Inbox, or add your own file.</div></template>
+                        <template for:each={templateRows} for:item="t">
+                            <button key={t.id} class="tpl" data-id={t.id} onclick={handlePickTemplate}>
+                                <span class="cq-strong">{t.title}</span>
+                                <span class="cq-sub">{t.sub}</span>
+                                <span class="cq-sub">{t.description}</span>
+                            </button>
+                        </template>
+                        <template if:true={error}><div class="cq-msg crit cq-mt16">{error}</div></template>
+                        <div class="bar"><button class="cq-btn-outline" onclick={handleTemplatesBack}>Back</button></div>
+                    </div>
+                </template>
+
+                <template if:true={isReading}>
+                    <div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Reading the file"></lightning-spinner></div><span class="cq-sub">{readingText}</span></div>
+                </template>
+
+                <template if:true={isDetails}>
+                    <div class="filecard">
+                        <lightning-icon icon-name="doctype:attachment" size="small" alternative-text="File"></lightning-icon>
+                        <div class="cq-grow">
+                            <div class="cq-strong">{staged.name}</div>
+                            <div class="cq-sub">{fileMeta}</div>
+                        </div>
+                        <template if:true={notRevision}><button class="cq-btn-outline" onclick={handleChangeFile}>{changeLabel}</button></template>
+                    </div>
+                    <template if:true={hasNote}><div class="cq-msg warn cq-mt16">{note}</div></template>
+                    <p class="cq-step-intro">{sugIntro}</p>
+                    <div class="cols">
+                        <div class="stack">
+                            <label class="cq-field"><span class="cq-label">Title<span class="cq-req">*</span></span>
+                                <input type="text" maxlength="255" data-f="title" value={title} oninput={handleField}>
+                                <span class="cq-hint">{titleWhy}</span>
+                            </label>
+                            <template if:true={needTitleReason}>
+                                <label class="cq-field"><span class="cq-label">Why Change The Title?<span class="cq-req">*</span></span>
+                                    <textarea rows="2" data-f="reasonTitle" value={reasonTitle} oninput={handleField}></textarea>
+                                    <span class="cq-hint">CQ.AI suggested a different title. Your reason goes in the audit trail.</span>
+                                </label>
+                            </template>
+                            <label class="cq-field"><span class="cq-label">Category</span>
+                                <select data-f="category" onchange={handleCategory}>
+                                    <option value="">Choose a category</option>
+                                    <template for:each={categories} for:item="c"><option key={c.value} value={c.value} selected={c.selected}>{c.label}</option></template>
+                                </select>
+                                <span class="cq-hint">{categoryWhy}</span>
+                            </label>
+                            <template if:true={needCategoryReason}>
+                                <label class="cq-field"><span class="cq-label">Why Change The Category?<span class="cq-req">*</span></span>
+                                    <textarea rows="2" data-f="reasonCategory" value={reasonCategory} oninput={handleField}></textarea>
+                                    <span class="cq-hint">CQ.AI suggested a different category. Your reason goes in the audit trail.</span>
+                                </label>
+                            </template>
+                            <div class="cq-field"><span class="cq-label">Document Number<span class="cq-req">*</span></span>
+                                <div class="numrow">
+                                    <input type="text" maxlength="80" data-f="number" value={number} oninput={handleField} aria-label="Document Number" readonly={isRevision}>
+                                    <template if:true={notRevision}><button class="cq-btn-outline" onclick={handleSuggest}>Suggest</button></template>
+                                </div>
+                                <span class="cq-hint">{numberWhy} CQ adds the revision, so this one is saved as {numberPreview}.</span>
+                            </div>
+                            <template if:true={needNumberReason}>
+                                <label class="cq-field"><span class="cq-label">Why A Different Number?<span class="cq-req">*</span></span>
+                                    <textarea rows="2" data-f="reasonNumber" value={reasonNumber} oninput={handleField}></textarea>
+                                    <span class="cq-hint">CQ.AI suggested the next free number. Your reason goes in the audit trail.</span>
+                                </label>
+                            </template>
+                        </div>
+                        <div class="stack">
+                            <label class="cq-field"><span class="cq-label">What Is This Document For?</span>
+                                <textarea class="big" rows="5" data-f="description" value={description} oninput={handleField}></textarea>
+                                <span class="cq-hint">{descriptionWhy}</span>
+                            </label>
+                            <template if:true={needDescriptionReason}>
+                                <label class="cq-field"><span class="cq-label">Why Change This?<span class="cq-req">*</span></span>
+                                    <textarea rows="2" data-f="reasonDescription" value={reasonDescription} oninput={handleField}></textarea>
+                                    <span class="cq-hint">CQ.AI suggested different wording. Your reason goes in the audit trail.</span>
+                                </label>
+                            </template>
+                            <label class="cq-field"><span class="cq-label">Review Every (days)</span>
+                                <input type="number" min="1" data-f="interval" value={interval} oninput={handleField}>
+                                <span class="cq-hint">CQ uses 365 days when this is left alone.</span>
+                            </label>
+                            <label class="cq-field"><span class="cq-label">Who Approves It<span class="cq-req">*</span></span>
+                                <select data-f="matrix" onchange={handleField}>
+                                    <option value="">Choose who approves it</option>
+                                    <template for:each={matrixOptions} for:item="m"><option key={m.value} value={m.value} selected={m.selected}>{m.label}</option></template>
+                                </select>
+                                <span class="cq-hint">The approval matrix is decided now, so Send for Approval only sends.</span>
+                            </label>
+                            <template if:false={buildingMatrix}><div><button class="cq-btn-outline" onclick={handleBuildMatrix}>Build a new matrix</button></div></template>
+                            <template if:true={buildingMatrix}><c-cq-doc-matrix onsaved={handleMatrixSaved} oncancel={handleMatrixCancel}></c-cq-doc-matrix></template>
+                        </div>
+                    </div>
+                    <p class="cq-hint cq-mt16">The file is saved to the Controlled Document Draft library, and the Release library is set for when it is released.</p>
+                    <template if:true={error}><div class="cq-msg crit cq-mt16">{error}</div></template>
+                    <div class="bar">
+                        <template if:true={embedded}><button class="cq-btn-outline" onclick={handleBack}>Cancel</button></template>
+                        <button class="cq-btn-primary" disabled={cantCreate} onclick={handleCreate}>{createLabel}</button>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </template>
+</template>

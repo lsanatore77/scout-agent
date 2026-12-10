@@ -8,8 +8,8 @@ public with sharing class CqEsigBridge implements CqEsigGateway {
 
     /** The class that keeps each signable object's signatures (CqSignable). A new signable object is added here, and to CqApprovals.SIGNABLE. */
     private static final Map<String, String> SIGNABLE = new Map<String, String>{
-        'Field_Action_Review__c' => 'CqFarSignable',
-        'Field_Action__c' => 'CqFaSignable',
+        String.valueOf(Field_Action_Review__c.SObjectType) => 'CqFarSignable',   // tokens, not text: they carry the namespace once packaged
+        String.valueOf(Field_Action__c.SObjectType) => 'CqFaSignable',
         'compliancequest__SQX_Nonconformance__c' => 'CqNcSignable',
         'compliancequest__SQX_Action__c' => 'CqActionSignable',
         'compliancequest__SQX_Containment__c' => 'CqContainmentSignable',

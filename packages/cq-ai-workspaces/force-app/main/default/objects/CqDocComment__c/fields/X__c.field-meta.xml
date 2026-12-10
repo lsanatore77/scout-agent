@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>X__c</fullName>
+    <label>Across</label>
+    <description>Position across the page, 0 (left) to 1 (right).</description>
+    <type>Number</type>
+    <precision>6</precision>
+    <scale>3</scale>
+    <required>false</required>
+    <unique>false</unique>
+    <trackTrending>false</trackTrending>
+</CustomField>

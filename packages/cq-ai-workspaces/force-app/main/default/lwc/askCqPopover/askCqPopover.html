@@ -1,0 +1,62 @@
+<template>
+    <div class="wrap">
+        <button class="trigger" onclick={toggle} title="Ask CQ.AI: facts only, can't change or sign anything">
+            <span class="star">&#10022;</span> Ask CQ.AI
+        </button>
+
+        <template if:true={open}>
+            <section class="pop" role="dialog" aria-label="Ask CQ.AI">
+                <header class="head">
+                    <span class="star">&#10022;</span>
+                    <span class="title">Ask CQ.AI</span>
+                    <span class="sub">facts only &middot; can&rsquo;t change or sign anything</span>
+                    <lightning-button-icon icon-name="utility:close" variant="bare" alternative-text="Close" onclick={close} class="close"></lightning-button-icon>
+                </header>
+
+                <div class="log">
+                    <template for:each={shownMessages} for:item="m">
+                        <div key={m.key} class={m.cls}>
+                            <template if:false={m.isAgent}><lightning-formatted-text value={m.text}></lightning-formatted-text></template>
+                            <template if:true={m.isAgent}>
+                                <template if:true={m.isClaude}><div class="ctag">Claude &middot; demo only</div></template>
+                                <div class="ans">
+                                    <template for:each={m.blocks} for:item="b">
+                                        <div key={b.key} class={b.cls}>
+                                            <template if:true={b.isItem}><span class="dot" aria-hidden="true">&#8226;</span><span class="txt"><template for:each={b.parts} for:item="p"><template if:true={p.isLink}><a key={p.key} class="alink" href={p.href} target="_blank">{p.text}</a></template><template if:true={p.isAction}><button key={p.key} class="alink act" data-action={p.action} onclick={handleAction}>{p.text}</button></template><template if:true={p.isText}><span key={p.key}>{p.text}</span></template></template></span></template>
+                                            <template if:true={b.isPara}><span><template for:each={b.parts} for:item="p"><template if:true={p.isLink}><a key={p.key} class="alink" href={p.href} target="_blank">{p.text}</a></template><template if:true={p.isAction}><button key={p.key} class="alink act" data-action={p.action} onclick={handleAction}>{p.text}</button></template><template if:true={p.isText}><span key={p.key}>{p.text}</span></template></template></span></template>
+                                        </div>
+                                    </template>
+                                </div>
+                                <template if:true={m.hasActions}><div class="pinrow">
+                                    <template if:true={m.canPin}><button class="pinbtn" data-key={m.key} onclick={handlePin}>{pinLabel}</button></template>
+                                    <template if:true={m.canClaude}><button class="pinbtn claudebtn" data-key={m.key} onclick={handleClaude} disabled={busy} title="Demo orgs only: sends this question and answer to Anthropic's Claude">Ask Claude</button></template>
+                                </div></template>
+                                <template if:true={m.pinned}><div class="pinrow pinned">&#10003; {pinnedText}</div></template>
+                            </template>
+                        </div>
+                    </template>
+                    <template if:true={busy}>
+                        <div class="msg agent thinking"><lightning-spinner alternative-text="Thinking" size="small"></lightning-spinner></div>
+                    </template>
+                    <template if:true={error}>
+                        <div class="err">{error}</div>
+                    </template>
+                </div>
+
+                <template if:true={showSuggestions}>
+                    <div class="suggest">
+                        <span class="label">Questions for this page</span>
+                        <template for:each={suggestionList} for:item="q">
+                            <button key={q.key} class="chip" data-q={q.label} onclick={handleSuggestion}>{q.label}</button>
+                        </template>
+                    </div>
+                </template>
+
+                <footer class="foot">
+                    <lightning-input variant="label-hidden" placeholder={placeholder} value={draft} onchange={handleDraft} onkeyup={handleKey} disabled={busy}></lightning-input>
+                    <lightning-button-icon icon-name="utility:send" variant="brand" alternative-text="Send" onclick={handleSend} disabled={sendDisabled}></lightning-button-icon>
+                </footer>
+            </section>
+        </template>
+    </div>
+</template>

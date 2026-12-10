@@ -1,0 +1,112 @@
+<template>
+    <lightning-card>
+        <div slot="title" class="head">
+            <span class="title">Relevant Records</span>
+        </div>
+        <div slot="actions" class="actions">
+            <lightning-input type="checkbox" label="Include BOM" checked={includeBom} onchange={handleBom} class="bom"></lightning-input>
+            <div class="cols">
+                <lightning-button-icon icon-name="utility:settings" variant="border" size="small" alternative-text="Choose columns" title="Choose columns" onclick={toggleCols}></lightning-button-icon>
+                <template if:true={colsOpen}>
+                    <div class="cols-menu" role="menu">
+                        <div class="cols-title">Columns</div>
+                        <template for:each={colOptions} for:item="c">
+                            <label key={c.key} class="cols-item">
+                                <input type="checkbox" data-key={c.key} checked={c.on} onchange={handleCol} />
+                                <span>{c.label}</span>
+                            </label>
+                        </template>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <template if:true={hasSuggested}>
+            <div class="sub">
+                <span class="tag"><span class="st">&#10022;</span>{summaryLabel}</span>
+            </div>
+        </template>
+
+        <template if:true={error}>
+            <div class="cq-msg crit msg">{error}</div>
+        </template>
+        <template if:true={notice}>
+            <div class="cq-msg pos msg">{notice}</div>
+        </template>
+        <template if:true={loading}>
+            <div class="loading"><lightning-spinner alternative-text="Scouting" size="small"></lightning-spinner></div>
+        </template>
+
+        <div class="tabs" role="tablist">
+            <template for:each={tabs} for:item="t">
+                <button key={t.key} class={t.cls} role="tab" data-key={t.key} onclick={handleTab}>
+                    {t.label}
+                    <template if:true={t.badge}><span class="on-badge">{t.badge}</span></template>
+                </button>
+            </template>
+        </div>
+
+        <div class="cq-tblwrap">
+        <table class="cq-tbl">
+            <thead>
+                <tr>
+                    <th class="c-score">Score</th>
+                    <th>Record</th>
+                    <template if:true={col.status}><th>Status</th></template>
+                    <template if:true={col.title}><th>Title</th></template>
+                    <template if:true={col.rootCause}><th>Root Cause</th></template>
+                    <template if:true={col.match}><th>Matched On</th></template>
+                    <th class="c-why">Recommendation</th>
+                    <th class="c-add">Add to PHR</th>
+                </tr>
+            </thead>
+            <tbody>
+                <template for:each={rows} for:item="r">
+                    <tr key={r.id}>
+                        <td><span class={r.badgeClass}>{r.score}</span></td>
+                        <td>
+                            <a href={r.link} target="_blank" class="cq-link">{r.recordNumber}</a>
+                            <div class="line">{r.partText}</div>
+                            <div class="line dim">{r.lotText}</div>
+                        </td>
+                        <template if:true={col.status}><td class="cq-muted">{r.status}</td></template>
+                        <template if:true={col.title}><td>{r.titleText}</td></template>
+                        <template if:true={col.rootCause}><td>{r.rootCauseText}</td></template>
+                        <template if:true={col.match}><td class="cq-muted">{r.match}</td></template>
+                        <td class="c-why">
+                            <template if:true={r.suggested}>
+                                <c-cq-ai-why variant="pill" question={r.why}></c-cq-ai-why>
+                            </template>
+                        </td>
+                        <td>
+                            <template if:true={r.added}>
+                                <span class="added">Added</span>
+                            </template>
+                            <template if:true={r.canToggle}>
+                                <button class={r.switchClass} data-id={r.id} onclick={handleToggle} role="switch" aria-checked={r.on} aria-label="Add to PHR"><span class="knob"></span></button>
+                            </template>
+                        </td>
+                    </tr>
+                </template>
+            </tbody>
+        </table>
+        </div>
+
+        <div class="pager">
+            <span class="page-label">{pageLabel}</span>
+            <span class="cq-grow"></span>
+            <template if:true={hasPages}>
+                <nav class="cq-pages" aria-label="Record pages">
+                    <button class="pg" onclick={handlePrev} disabled={prevDisabled} aria-label="Previous page">&laquo;</button>
+                    <template for:each={pageItems} for:item="p">
+                        <button key={p.key} class={p.cls} data-p={p.p} onclick={handlePage} disabled={p.off} aria-current={p.current} aria-label={p.label}>{p.text}</button>
+                    </template>
+                    <button class="pg" onclick={handleNext} disabled={nextDisabled} aria-label="Next page">&raquo;</button>
+                </nav>
+                <span class="vdiv"></span>
+            </template>
+            <button class="cq-btn-primary" onclick={handleSubmit} disabled={submitDisabled}>{submitLabel}</button>
+            <slot name="actions"></slot>
+        </div>
+    </lightning-card>
+</template>

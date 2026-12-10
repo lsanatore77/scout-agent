@@ -3,11 +3,12 @@
  * revisions, we have to be able to create a document"; "use the Controlled Document Agent as a guide").
  *
  * The file comes first (Lou, 3 Dec 2026). The person adds the PDF or Word (.docx) file, the screen saves it as the person's own
- * private file (inspect), then reads it the way the Controlled Document Agent does and suggests the details (read):
- *   - the text: a Word file is read in Apex, a PDF by Google Vision (GoogleVisionPdfService, as the agent's flow does);
- *   - title, description and category: the agent's AI prompt template first (DocPdfAiSuggestions), then its rules
- *     (DocPdfFieldParser: first line, Purpose section; DocPdfNumbering: the category whose template headings the file has);
- *   - number: the agent's numbering (DocPdfNumbering: the category's prefix and the next free number).
+ * private file (inspect), then reads it and suggests the details (read), through CqDocReader:
+ *   - where the Controlled Document Agent's classes are in the org (dev: the add-on CqDocReaderDocPdf), the file is read the
+ *     agent's way: Word in Apex, PDF by Google Vision; title, description and category from the agent's prompt, then its rules
+ *     (first line, Purpose section, the category whose template headings the file has); number from its Category Templates;
+ *   - in the CQ.AI Workspaces package (Lou, 10 Dec 2026: file reading left out of the first version) the file is not read: the
+ *     title comes from the file name, and the number is the category's initials and the next free number.
  * create() makes the Controlled Document (record type Controlled Document) as a Draft with that file, in one transaction, and sets
  * the Draft and Release Library like CQ's own create screen. CQ itself sets revision 001, the name Number[001], the 365-day
  * review interval and Secondary Content Disabled when it is given a document number. Nothing here releases, approves or signs.
@@ -55,13 +56,14 @@ public with sharing class CqDocNew {
         return s;
     }
 
-    /** The agent's number prefix for a category (its Category Templates line, else its initials). */
-    public static String prefixOf(String category) { return DocPdfNumbering.prefixFor(category); }
+    /** The number prefix for a category (CqDocReader: the agent's Category Templates line where it is in the org, else its initials). */
+    public static String prefixOf(String category) { return CqDocReader.instance().prefixFor(category); }
 
-    /** The next free number for a category: the agent's numbering (prefix, a dash, six digits, one more than the highest in use). */
+    /** The next free number for a category: prefix, a dash, six digits, one more than the highest in use. */
     @AuraEnabled
     public static String nextNumber(String category) {
-        return DocPdfNumbering.nextNumber(DocPdfNumbering.prefixFor(category));
+        CqDocReader r = CqDocReader.instance();
+        return r.nextNumber(r.prefixFor(category));
     }
 
     // ------------------------------------------------------------------------------------------------ the file
@@ -89,8 +91,9 @@ public with sharing class CqDocNew {
     public static Staged inspect(Id versionId) {
         ContentVersion cv = mine(versionId);
         String name = String.isBlank(cv.PathOnClient) ? cv.Title : cv.PathOnClient;
-        if (!DocPdfDocxReader.isSupported(cv.FileType)) {
-            String msg = DocPdfDocxReader.unsupportedMessage(name, cv.FileType);
+        CqDocReader r = CqDocReader.instance();
+        if (!r.isSupported(cv.FileType)) {
+            String msg = r.unsupportedMessage(name, cv.FileType);
             discardFile(cv);
             throw new AuraHandledException(msg);
         }
@@ -100,7 +103,7 @@ public with sharing class CqDocNew {
         }
         Staged s = new Staged();
         s.versionId = cv.Id; s.name = name; s.size = cv.ContentSize;
-        s.kind = DocPdfDocxReader.isWord(cv.FileType) ? 'Word' : 'PDF';
+        s.kind = r.isWord(cv.FileType) ? 'Word' : 'PDF';
         return s;
     }
 
@@ -130,8 +133,8 @@ public with sharing class CqDocNew {
     }
 
     /**
-     * Reads the file and suggests the details, as the Controlled Document Agent does. Makes a callout for a PDF (Google Vision), so
-     * nothing is written here. A file that cannot be read still gives its name as the title and a note saying why.
+     * Reads the file and suggests the details (CqDocReader). Where the agent's reader is in the org it makes a callout for a PDF
+     * (Google Vision), so nothing is written here. A file that is not read still gives its name as the title.
      */
     @AuraEnabled
     public static Suggestion read(Id versionId) {
@@ -139,23 +142,26 @@ public with sharing class CqDocNew {
         String fileName = String.isBlank(cv.PathOnClient) ? cv.Title : cv.PathOnClient;
         Suggestion s = new Suggestion();
         String text = '';
-        try {
-            GoogleVisionPdfService.Extraction ex = GoogleVisionPdfService.extract(cv.Id);
-            if (ex.success) { s.read = true; text = ex.text; }
-            else { s.note = 'CQ.AI could not read the text of this file. ' + (String.isBlank(ex.message) ? '' : ex.message + ' ') + 'Fill in the details yourself.'; }
-        } catch (Exception e) {
-            s.note = 'CQ.AI could not read this file (' + e.getMessage() + '). Fill in the details yourself.';
+        CqDocReader r = CqDocReader.instance();
+        if (r.canRead()) {
+            try {
+                CqDocReader.Extraction ex = r.extract(cv.Id);
+                if (ex.success) { s.read = true; text = ex.text; }
+                else { s.note = 'CQ.AI could not read the text of this file. ' + (String.isBlank(ex.message) ? '' : ex.message + ' ') + 'Fill in the details yourself.'; }
+            } catch (Exception e) {
+                s.note = 'CQ.AI could not read this file (' + e.getMessage() + '). Fill in the details yourself.';
+            }
         }
 
-        DocPdfAiSuggestions.Result ai = s.read ? DocPdfAiSuggestions.suggest(text) : null;
-        s.aiUsed = ai != null && ai.used;
+        Map<String, String> ai = s.read ? r.suggest(text) : null;
+        s.aiUsed = ai != null;
         Map<String, String> cats = categoryValues();
 
         // Title: the AI answer, then the first line that reads like a title, then the file name.
         String t = s.aiUsed ? ai.get('title') : null;
         if (String.isNotBlank(t)) { s.title = t.left(255); s.titleWhy = 'Read from the file by CQ.AI'; }
         if (String.isBlank(s.title) && s.read) {
-            String first = DocPdfFieldParser.firstLineOf(text);
+            String first = r.firstLineOf(text);
             if (String.isNotBlank(first)) { s.title = first.left(255); s.titleWhy = 'From the first line of the file'; }
         }
         if (String.isBlank(s.title)) { s.title = fromName(fileName); s.titleWhy = 'From the file name'; }
@@ -164,11 +170,11 @@ public with sharing class CqDocNew {
         String d = s.aiUsed ? ai.get('description') : null;
         if (String.isNotBlank(d)) { s.description = d.left(1000); s.descriptionWhy = 'Read from the file by CQ.AI'; }
         if (String.isBlank(s.description) && s.read) {
-            String sec = DocPdfFieldParser.sectionText(text, 'Purpose');
-            if (String.isNotBlank(sec)) { s.description = DocPdfFieldParser.firstSentenceOf(sec, 600); s.descriptionWhy = 'From the Purpose section'; }
+            String sec = r.sectionText(text, 'Purpose');
+            if (String.isNotBlank(sec)) { s.description = r.firstSentenceOf(sec, 600); s.descriptionWhy = 'From the Purpose section'; }
             else {
-                sec = DocPdfFieldParser.sectionText(text, 'Summary');
-                if (String.isNotBlank(sec)) { s.description = DocPdfFieldParser.firstSentenceOf(sec, 600); s.descriptionWhy = 'From the Summary section'; }
+                sec = r.sectionText(text, 'Summary');
+                if (String.isNotBlank(sec)) { s.description = r.firstSentenceOf(sec, 600); s.descriptionWhy = 'From the Summary section'; }
             }
         }
 
@@ -176,16 +182,16 @@ public with sharing class CqDocNew {
         String c = s.aiUsed ? ai.get('documenttype') : null;
         if (String.isNotBlank(c) && cats.containsKey(c.toLowerCase())) { s.category = cats.get(c.toLowerCase()); s.categoryWhy = 'Read from the file by CQ.AI'; }
         if (String.isBlank(s.category) && s.read) {
-            DocPdfNumbering.BestFit bf = DocPdfNumbering.bestFit(text);
+            CqDocReader.BestFit bf = r.bestFit(text);
             if (bf != null && cats.containsKey(bf.category.toLowerCase())) {
                 s.category = cats.get(bf.category.toLowerCase());
                 s.categoryWhy = 'Its sections match a ' + bf.category + ' (' + bf.found + ' of ' + bf.total + ' found)';
             }
         }
 
-        // Number: the agent's numbering for the category.
-        String pre = DocPdfNumbering.prefixFor(s.category);
-        s.documentNumber = DocPdfNumbering.nextNumber(pre);
+        // Number: the next free number for the category.
+        String pre = r.prefixFor(s.category);
+        s.documentNumber = r.nextNumber(pre);
         s.numberWhy = 'Next free ' + pre + ' number';
         return s;
     }
@@ -211,7 +217,8 @@ public with sharing class CqDocNew {
         ContentVersion cv = null;
         if (templateId == null) {
             cv = mine(versionId);
-            if (!DocPdfDocxReader.isSupported(cv.FileType)) { throw new AuraHandledException(DocPdfDocxReader.unsupportedMessage(cv.Title, cv.FileType)); }
+            CqDocReader r = CqDocReader.instance();
+            if (!r.isSupported(cv.FileType)) { throw new AuraHandledException(r.unsupportedMessage(cv.Title, cv.FileType)); }
         }
         Savepoint sp = Database.setSavepoint();
         try { return make(title, category, documentNumber, description, reviewIntervalDays, approvalMatrixId, cv, templateId, auditJson); }

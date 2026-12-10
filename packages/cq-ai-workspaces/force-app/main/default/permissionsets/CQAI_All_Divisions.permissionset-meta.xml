@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>CQAI_All_Divisions</name>
+    </customPermissions>
+    <description>See records in every division when access scoping is on (custom permission All Divisions). Not in a group: given per person or job function.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>CQ.AI All Divisions</label>
+</PermissionSet>

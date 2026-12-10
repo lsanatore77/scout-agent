@@ -1,0 +1,21 @@
+<template>
+    <section class="box" aria-labelledby="bt">
+        <div class="head"><h2 id="bt" class="ttl">Binders</h2><span class="cq-sub">Current documents, as CQ's binders file them</span></div>
+        <template if:true={error}><div class="cq-msg crit">{error}</div></template>
+        <template for:each={binders} for:item="b">
+            <div key={b.id} class="binder">
+                <span class="bname">{b.name}</span>
+                <div class="folders">
+                    <template for:each={b.folders} for:item="f">
+                        <button key={f.id} class="folder" data-binder={b.id} data-folder={f.id} onclick={handleOpen}>
+                            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"></path></svg>
+                            <span class="ftext"><span class="fname">{f.name}</span><span class="cq-sub">{f.countText}</span></span>
+                        </button>
+                    </template>
+                </div>
+            </div>
+        </template>
+        <template if:true={empty}><p class="cq-note nom">No binders yet. Binders and their folders are set up in CQ.</p></template>
+        <template if:true={loaded}><span class="cq-sub">Each folder shows only the documents you are allowed to open.</span></template>
+    </section>
+</template>

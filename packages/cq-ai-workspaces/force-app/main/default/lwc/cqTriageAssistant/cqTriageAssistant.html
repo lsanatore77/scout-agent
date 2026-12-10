@@ -1,0 +1,589 @@
+<template>
+    <div class={veilCls} role={dlgRole} aria-modal={dlgModal} aria-label={heading}>
+        <div class={boxCls}>
+            <template if:true={popup}>
+            <header class="top">
+                <div class="tt"><div class="h"><span class="star">&#10022;</span> {heading}</div><div class="sub">{title}</div></div>
+                <button class="x" onclick={handleClose} aria-label="Close">&times;</button>
+            </header>
+            </template>
+            <c-cq-ws-shell record-id={recordId} icon="standard:incident" object-label="Nonconformance" record-name={g.name}
+                fields={headerFields} show-edit={inline} agent-name={agentName} placeholder="Ask about this nonconformance…" ask-step={askStep} ask-suggestions={askSuggestions}
+                steps={railSteps} can-restart={canRestart} resumed={showResumed} error={error} progress={progress}
+                show-foot={footNav} blocker={blocker} back-disabled={cantBack} next-disabled={cantNext} next-label={nextLabel}
+                header-link={glanceLink} onheaderlink={handleGlance}
+                onstep={handleStep} onback={handleBack} onnext={handleNext} onedit={handleEdit} onrestart={handleRestart} onopen={handleShellOpen}>
+                        <!-- Triage at a Glance: a pop-up from the header link while triaging; in the page once triage is done.
+                             Always in the page and hidden when closed: the slotted glance is only drawn into a slot that exists from the start. -->
+                        <div class={glanceCls} onkeydown={handleGlanceKey}>
+                            <section class={glanceBoxCls} role="dialog" aria-modal="true" aria-label="Triage at a Glance">
+                                <template if:false={finished}>
+                                    <header class="cq-modal-head">
+                                        <h2 class="cq-modal-title">Triage at a Glance</h2>
+                                        <span class="cq-sub block">{title}</span>
+                                        <button class="cq-modal-x" aria-label="Close" onclick={handleGlanceClose}>&times;</button>
+                                    </header>
+                                </template>
+                                <div class="glancebody"><slot></slot>
+                        <template if:true={showRepGlance}>
+                            <div class="cq-recur">
+                                <div class="cq-recur-head"><span aria-hidden="true">&#9888;</span> Happened Before, and the Fix Didn&rsquo;t Hold</div>
+                                <div class="lh"><a class="cq-link" href={repBox.ncHref} target="_blank">{repBox.ncName}</a>{repBox.text1}<a class="cq-link" href={repBox.capaHref} target="_blank">{repBox.capaName}</a>{repBox.text2}</div>
+                                <template if:true={repBox.efrText}><div class={repBox.efrCls}><a class="cq-redlink" href={repBox.efrHref} target="_blank">{repBox.efrName}</a>{repBox.efrText}</div></template>
+                                <template if:true={repBox.noReview}><div class="lh cq-muted">{repBox.capaName} closed with no effectiveness review on record.</div></template>
+                                <div class="lh"><strong>What this changes in triage:</strong> {repBox.changes}</div>
+                                <div class="repacts">
+                                    <a class="cq-btn-outline cq-linkbtn" href={repBox.ncHref} target="_blank">Open {repBox.ncName}</a>
+                                    <a class="cq-btn-outline cq-linkbtn" href={repBox.capaHref} target="_blank">Open {repBox.capaName}</a>
+                                    <button class="smalllink" onclick={handleNotSame} disabled={repBusy}>Not the Same Problem</button>
+                                </div>
+                            </div>
+                        </template>
+                        <template if:true={showRepDismissed}>
+                            <div class="repoff">
+                                <span class="cq-muted">Marked Not the Same Problem:</span>
+                                <template for:each={repDismissed} for:item="d">
+                                    <span key={d.key} class="repoffitem">{d.name} <button class="cq-btn-outline" data-id={d.id} onclick={handleRepRestore} disabled={repBusy}>Restore</button></span>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                                <template if:false={finished}>
+                                    <footer class="cq-modal-foot"><button class="cq-btn-outline" onclick={handleGlanceClose}>Close</button></footer>
+                                </template>
+                            </section>
+                        </div>
+                    <template if:true={isImpact}>
+                        <div class="impact">
+                        <h3 class="cq-step-title">Impact</h3>
+                        <p class="cq-step-instr">{impactInstr}</p>
+                        <template if:true={impLoading}><div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div><span class="cq-sub">Reading the lots&hellip;</span></div></template>
+                        <template if:true={impError}><div class="cq-msg crit">{impError}</div></template>
+                        <template if:true={impReady}>
+                            <!-- Board 22 (Lou, 29 Nov): the lots in a grey card with a status tag; Other NCs in its own card, folded until opened -->
+                            <section class="cq-sec first">
+                            <div class="cq-sec-head"><h3 class="cq-step-title nom">Lots</h3><span class={lotsTag.cls}>{lotsTag.text}</span><span class="cq-sec-count">{lotsTag.count}</span></div>
+                            <template if:true={hasLots}>
+                                <div class="cq-tblwrap lotswrap"><table class="cq-tbl lots">
+                                    <thead><tr><th scope="col" class="c-lot">Lot</th><th scope="col" class="c-part">Part</th><th scope="col" class="c-where">Where Is It?</th><th scope="col" class="c-qty">{qtyHead}<span class="cq-req">*</span></th><th scope="col" class="c-cn">Containment</th><th scope="col">Containment Title</th><th scope="col" class="c-rm"><span class="cq-sr">Actions</span></th></tr></thead>
+                                    <tbody>
+                                        <template for:each={lotRows} for:item="r">
+                                            <tr key={r.key}>
+                                                <td class="mid cq-strong cut" title={r.lot}>{r.lot}</td>
+                                                <td class="mid cut" title={r.part}>{r.part}</td>
+                                                <td class="mid">
+                                                    <template if:true={r.whereErp}><span class="nowrap" title={r.whereSplitTip}>{r.whereText}</span><span class="cq-sub nowrap">&nbsp;&middot; from the ERP</span></template>
+                                                    <template if:false={r.whereErp}>
+                                                        <select class="where" data-id={r.id} onchange={handleWhere} disabled={r.whereOff} aria-label="Where is it?" title={r.whereTip}>
+                                                            <template for:each={r.places} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template>
+                                                        </select>
+                                                        <template if:true={r.whereFrom}><div class="cq-sub fromrec">From the lot records</div></template>
+                                                    </template>
+                                                </td>
+                                                <td class="mid">
+                                                    <template if:true={r.plainQty}><input class="qty" type="number" min="1" max="99999" step="1" value={r.qtyText} data-key={r.key} onchange={handleQty} disabled={r.qtyOff} aria-label="Quantity" /></template>
+                                                    <template if:false={r.plainQty}><span class="nowrap"><button class="smalllink unitslink" data-id={r.id} data-lot={r.lot} onclick={handleUnitsOpen} disabled={r.unitsOff} title={r.unitsTip}>{r.unitsText}</button><template if:true={r.unitsOf}><span class="cq-sub">&nbsp;{r.unitsOf}</span></template></span></template>
+                                                </td>
+                                                <td class="mid">
+                                                    <template if:true={r.hasCn}><div class="cnlist"><template for:each={r.cns} for:item="c"><button key={c.key} class="smalllink cq-strong cnname" data-id={c.id} onclick={handleCnOpen}>{c.name}</button></template></div></template>
+                                                    <template if:false={r.hasCn}>
+                                                        <template if:true={r.canAddCn}><button class="smalllink" data-id={r.id} data-lot={r.lot} onclick={handleAddCn}>+ Add Containment</button></template>
+                                                        <template if:true={r.needQty}><button class="smalllink" onclick={handleSavePending} disabled={lotBusy}>Save Quantity</button></template>
+                                                    </template>
+                                                </td>
+                                                <td class="mid"><div class="cnlist"><template for:each={r.cns} for:item="c"><span key={c.key} class="cut" title={c.titleTip}>{c.titleText}</span></template></div></td>
+                                                <td class="mid right"><template if:true={r.showRemove}><button class="smalllink" data-id={r.id} onclick={handleRemoveLot} disabled={lotBusy}>Remove</button></template></td>
+                                            </tr>
+                                        </template>
+                                        <template if:true={addingLot}>
+                                            <tr class="newlot" onkeydown={handleNewLotKey}>
+                                                <td class="lotcell" colspan="3"><c-cq-nc-lot-picker record-id={recordId} data-f="lot" value={newLot.lot} oninput={handleNewLot}></c-cq-nc-lot-picker></td>
+                                                <td class="mid"><template if:false={newLotSerialized}><input class="qty" type="number" min="1" max="99999" step="1" data-f="qty" value={newLot.qty} oninput={handleNewLot} aria-label="Quantity" /></template></td>
+                                                <td class="mid" colspan="3"><div class="newacts">
+                                                    <template if:false={newLotSerialized}><button class="cq-btn-primary cq-btn-sm" onclick={handleNewLotSave} disabled={cantSaveLot}>Add Lot</button></template>
+                                                    <template if:true={newLotSerialized}><button class="cq-btn-primary cq-btn-sm" onclick={handleNewLotPick} disabled={cantPickNew}>Pick Units</button></template>
+                                                    <button class="smalllink" onclick={handleNewLotCancel}>Cancel</button></div></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table></div>
+                            </template>
+                            <template if:false={hasLots}>
+                                <template if:false={addingLot}><div class="cq-infobox">No lot is recorded on this NC. Add the lots with the problem, if there are any.</div></template>
+                                <template if:true={addingLot}>
+                                    <div class="mrow" onkeydown={handleNewLotKey}>
+                                        <div class="cq-field"><span class="cq-label">Lot<span class="cq-req">*</span></span><c-cq-nc-lot-picker record-id={recordId} data-f="lot" value={newLot.lot} oninput={handleNewLot} label="Lot" placeholder=""></c-cq-nc-lot-picker></div>
+                                        <template if:false={newLotSerialized}><label class="cq-field"><span class="cq-label">Quantity<span class="cq-req">*</span></span><input class="qty" type="number" min="1" max="99999" step="1" data-f="qty" value={newLot.qty} oninput={handleNewLot} /></label></template>
+                                        <div class="newacts">
+                                            <template if:false={newLotSerialized}><button class="cq-btn-primary cq-btn-sm" onclick={handleNewLotSave} disabled={cantSaveLot}>Add Lot</button></template>
+                                            <template if:true={newLotSerialized}><button class="cq-btn-primary cq-btn-sm" onclick={handleNewLotPick} disabled={cantPickNew}>Pick Units</button></template>
+                                            <button class="smalllink" onclick={handleNewLotCancel}>Cancel</button></div>
+                                    </div>
+                                </template>
+                            </template>
+                            <template if:true={lotError}><div class="cq-msg crit" role="alert">{lotError}</div></template>
+                            <template if:true={lotsEditable}>
+                                <div class="lotacts">
+                                    <template if:false={addingLot}><button class="smalllink" onclick={handleAddLot} title="Add another lot found with the same problem. Give how many units of it are affected; each lot can have its own containment.">+ Add Lot</button></template>
+                                    <template if:true={canAddAll}><button class="smalllink" onclick={handleAddAllCn} title="One containment that covers every lot on this NC, such as stopping all shipments of the part. Use + Add Containment in the table for a single lot.">+ Containment for All Lots</button></template>
+                                </div>
+                            </template>
+                            </section>
+                            <!-- CQ.AI Suggests Other Lots to Check: dropped from Impact (Lou, 29 Nov) -->
+                            <!-- Other NCs on These Lots (board 11): every other NC with one of these lots; Possibly Related marks one to look at -->
+                            <template if:true={showOthersCard}>
+                            <section class="cq-sec others">
+                                <div class="cq-sec-head"><h3 class="cq-step-title nom">Other NCs on These Lots</h3><span class="cq-sec-count">{othersLine}</span>
+                                    <template if:true={hasOthers}><button class="smalllink" onclick={handleOthersToggle} aria-expanded={othersOpenText}>{othersToggleText}</button></template></div>
+                                <template if:true={hasOthers}><p class="cq-step-intro sm0">Mark any that may be the same problem.</p></template>
+                                <template if:true={showOthers}>
+                                    <div class="cq-tblwrap"><table class="cq-tbl othtbl">
+                                        <thead><tr><th scope="col" class="c-onc">NC</th><th scope="col" class="c-olot">Lot</th><th scope="col">Title</th><th scope="col" class="c-ostage">Stage</th><th scope="col" class="c-oown">Owner</th><th scope="col" class="c-orep">Reported</th><th scope="col" class="c-orel"><span class="cq-sr">Possibly Related</span></th></tr></thead>
+                                        <tbody>
+                                            <template for:each={otherRows} for:item="o">
+                                                <tr key={o.id} class={o.rowCls}>
+                                                    <td><a class="cq-link cq-strong" href={o.url} target="_blank">{o.name}</a></td>
+                                                    <td class="cut" title={o.lot}>{o.lot}</td>
+                                                    <td class="cut" title={o.title}>{o.title}</td>
+                                                    <td class="cut" title={o.stage}>{o.stage}</td>
+                                                    <td class="cut" title={o.owner}>{o.owner}</td>
+                                                    <td>{o.when}</td>
+                                                    <td class="right nowrap">
+                                                        <template if:true={o.related}><span class="relmark">&#10003; Possibly Related</span><template if:true={o.canMark}><button class="smalllink undo" data-id={o.id} data-on="false" onclick={handleRelated} disabled={relBusy}>Undo</button></template></template>
+                                                        <template if:false={o.related}>
+                                                            <template if:true={o.relatedThere}><span class="relmark" title={o.thereTip}>&#10003; Possibly Related</span></template>
+                                                            <template if:false={o.relatedThere}><template if:true={o.canMark}><button class="smalllink" data-id={o.id} data-on="true" onclick={handleRelated} disabled={relBusy}>Possibly Related</button></template></template>
+                                                        </template>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table></div>
+                                </template>
+                                <template if:true={relError}><div class="cq-msg crit" role="alert">{relError}</div></template>
+                            </section>
+                            </template>
+                        </template>
+                        </div>
+
+                        <!-- Add Containment: one pop-up for a lot (or all lots); created in CQ straight away. Clicking a containment opens it here to change or remove (board 11). -->
+                        <template if:true={cn}>
+                            <div class="cq-modal-back" onkeydown={handleCnKey}>
+                                <section class="cq-modal modal" role="dialog" aria-modal="true" aria-labelledby="cn-head">
+                                    <header class="cq-modal-head">
+                                        <h2 id="cn-head" class="cq-modal-title">{cnTitle}</h2>
+                                        <span class="cq-sub block">{cnSub}</span>
+                                        <button class="cq-modal-x" aria-label="Close" onclick={handleCnCancel}>&times;</button>
+                                    </header>
+                                    <div class="cq-modal-body">
+                                        <div class="cq-field"><span class="cq-label">{cnSuggestLabel}</span>
+                                            <div class="cq-chips"><template for:each={cnSuggestions} for:item="s"><button key={s.key} class={s.cls} aria-pressed={s.pressed} data-t={s.text} onclick={handleCnPick}>{s.text}</button></template></div>
+                                            <span class="cq-hint">Pick one to fill in the title, or write your own.</span>
+                                        </div>
+                                        <label class="cq-field"><span class="cq-label">Title<span class="cq-req">*</span></span>
+                                            <input type="text" data-f="title" value={cn.title} oninput={handleCnInput} />
+                                        </label>
+                                        <label class="cq-field"><span class="cq-label">Description</span>
+                                            <textarea rows="2" data-f="desc" value={cn.desc} oninput={handleCnInput}></textarea>
+                                        </label>
+                                        <div class="pair">
+                                            <label class="cq-field"><span class="cq-label">Due Date<span class="cq-req">*</span></span>
+                                                <input class="date" type="date" data-f="due" value={cn.due} onchange={handleCnInput} />
+                                            </label>
+                                            <div class="cq-field">
+                                                <lightning-record-picker label="Assignee" object-api-name="User" value={cn.assignee} onchange={handleCnAssignee}></lightning-record-picker>
+                                            </div>
+                                        </div>
+                                        <template if:true={cn.error}><div class="cq-msg crit" role="alert">{cn.error}</div></template>
+                                    </div>
+                                    <footer class="cq-modal-foot cnfoot">
+                                        <template if:true={cnCanRemove}><button class="smalllink cnremove" onclick={handleCnRemove} disabled={cn.saving}>{cnRemoveLabel}</button></template>
+                                        <span class="cq-grow"></span>
+                                        <button class="cq-btn-outline" onclick={handleCnCancel} disabled={cn.saving}>Cancel</button>
+                                        <button class="cq-btn-primary" onclick={handleCnSave} disabled={cantCn}>{cnSaveLabel}</button>
+                                    </footer>
+                                </section>
+                            </div>
+                        </template>
+
+                        <!-- Units (board 15): scan, type or pick the serial numbers of the units with the problem, from the ERP's units of the lot -->
+                        <template if:true={unOpen}>
+                            <div class="cq-modal-back" onkeydown={handleUnKey}>
+                                <section class="cq-modal modal unitsbox" role="dialog" aria-modal="true" aria-labelledby="un-head">
+                                    <header class="cq-modal-head">
+                                        <h2 id="un-head" class="cq-modal-title">{unTitle}</h2>
+                                        <span class="cq-sub block">{unSub}</span>
+                                        <button class="cq-modal-x" aria-label="Close" onclick={handleUnCancel}>&times;</button>
+                                    </header>
+                                    <div class="cq-modal-body unbody">
+                                        <template if:true={un.loading}><div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div><span class="cq-sub">Reading the units&hellip;</span></div></template>
+                                        <template if:true={unReady}>
+                                            <template if:true={unEditable}>
+                                                <input class="scanbox" type="text" placeholder="Scan or type a serial number, or paste a list, then Enter" aria-label="Scan or type a serial number" onkeydown={handleUnScanKey} autocomplete="off" />
+                                            </template>
+                                            <template if:true={un.ask}>
+                                                <div class="askbox">
+                                                    <template if:false={unAskEdit}><span><strong>{unAskText}</strong> is not in the ERP for lot {unAskLot}. Add it anyway?</span></template>
+                                                    <template if:true={unAskEdit}><span>Why <strong>{unAskText}</strong> is on this NC though the ERP does not have it in lot {unAskLot}.</span></template>
+                                                    <div class="askrow">
+                                                        <label class="cq-field askreason"><span class="cq-label">Reason<span class="cq-req">*</span></span>
+                                                            <input class="reasonbox" type="text" value={un.ask.reason} oninput={handleUnReason} onkeydown={handleUnAskKey} placeholder="For example, the ERP is a day behind; the unit is in hand" />
+                                                        </label>
+                                                        <button class="cq-btn-primary" onclick={handleUnAdd} disabled={cantAddManual}>{unAskBtn}</button>
+                                                        <button class="smalllink" onclick={handleUnAskCancel}>Cancel</button>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                            <template if:true={un.notice}><div class="cq-msg crit unnotice" role="alert">{un.notice}</div></template>
+                                            <div class="fbar">
+                                                <div class="fchips">
+                                                    <template for:each={unFilters} for:item="f"><button key={f.id} class={f.cls} data-id={f.id} aria-pressed={f.pressed} onclick={handleUnFilter}>{f.label}</button></template>
+                                                </div>
+                                                <template if:true={unEditable}><span class="cq-sub fbtns"><button class="smalllink" onclick={handleUnPickStock}>Pick All In Stock</button> &middot; <button class="smalllink" onclick={handleUnClear}>Clear</button></span></template>
+                                            </div>
+                                            <div class="unwrap">
+                                                <table class="cq-tbl untbl">
+                                                    <thead><tr>
+                                                        <th scope="col" class="c-ucb"><input type="checkbox" class="cb" checked={unAllChecked} onchange={handleUnToggleAll} disabled={un.saving} aria-label="Pick every unit shown" /></th>
+                                                        <th scope="col" class="c-usn">Serial Number</th><th scope="col">Where</th><th scope="col" class="c-uoth"><span class="cq-sr">Notes</span></th>
+                                                    </tr></thead>
+                                                    <tbody>
+                                                        <template for:each={unRows} for:item="u">
+                                                            <tr key={u.key} class={u.rowCls} data-serial={u.serial}>
+                                                                <td><input type="checkbox" class="cb" checked={u.checked} disabled={u.off} data-id={u.id} data-serial={u.serial} onchange={handleUnToggle} aria-label={u.serial} /></td>
+                                                                <td class="usn">{u.serial}</td>
+                                                                <td><template if:true={u.manual}><span class="notin">Not in the ERP</span> <span class="cq-sub">&middot; {u.reasonText}</span></template><template if:false={u.manual}>{u.whereText}</template></td>
+                                                                <td class="right"><template if:true={u.other}><span class="othtag">{u.other}</span></template><template if:true={u.canEdit}><button class="smalllink" data-serial={u.serial} onclick={handleUnEditReason}>Edit Reason</button></template></td>
+                                                            </tr>
+                                                        </template>
+                                                    </tbody>
+                                                </table>
+                                                <template if:true={unNoRows}><div class="cq-sub unempty">No units here.</div></template>
+                                            </div>
+                                            <template if:true={unMoreText}><div class="cq-sub">{unMoreText}</div></template>
+                                        </template>
+                                        <template if:true={un.error}><div class="cq-msg crit" role="alert">{un.error}</div></template>
+                                    </div>
+                                    <footer class="cq-modal-foot cnfoot">
+                                        <span class="cq-sub"><strong class="uncount">{unCountText}</strong> picked{unManualNote}</span>
+                                        <span class="cq-grow"></span>
+                                        <button class="cq-btn-outline" onclick={handleUnCancel} disabled={un.saving}>Cancel</button>
+                                        <template if:true={unEditable}><button class="cq-btn-primary" onclick={handleUnSave} disabled={cantSaveUnits}>{unSaveLabel}</button></template>
+                                    </footer>
+                                </section>
+                            </div>
+                        </template>
+                    </template>
+
+                    <template if:true={isRisk}>
+                        <h3 class="cq-step-title">Risk</h3>
+                        <template if:false={riskReady}><p class="cq-step-intro">Working out the risk&hellip;</p></template>
+                        <template if:true={riskReady}>
+                            <p class="cq-step-instr">CQ.AI suggests the risk and it is already selected. Click another cell to change it; hover over a cell for its score.</p>
+                            <!-- Board 23 (Lou, 29 Nov): the matrix in a grey Risk Matrix card with a tag -->
+                            <section class="cq-sec first">
+                            <div class="cq-sec-head"><h3 class="cq-step-title nom">Risk Matrix</h3><span class={riskTag.cls}>{riskTag.text}</span><span class="cq-sec-count">{riskTag.count}</span></div>
+                            <div class="riskwrap">
+                                <div class="heat">
+                                    <div class="hrow">
+                                        <span class="axis">Severity</span>
+                                    </div>
+                                    <template for:each={heatRows} for:item="r">
+                                        <div key={r.key} class="hrow">
+                                            <span class="hlab"><span class="cnum">{r.num}</span>{r.rest}</span>
+                                            <template for:each={r.cells} for:item="c">
+                                                <button key={c.key} class={c.cls} data-s={c.s} data-l={c.l} onclick={handleCell} aria-label={c.aria} aria-pressed={c.pressed}>
+                                                    <template if:true={c.sug}><span class="cstar">&#10022;</span></template>{c.text}
+                                                    <span class="tip" role="tooltip">
+                                                        <template if:true={c.sug}><span class="tips">&#10022; CQ.AI Suggests</span></template>
+                                                        <span class="tiph"><span class={c.lvlCls}>{c.text}</span><span class="tipdot">&middot;</span><span>Score {c.n} of 25</span></span>
+                                                        <span class="tipc">{c.tipSev}</span>
+                                                        <span class="tipx">&times;</span>
+                                                        <span class="tipc">{c.tipLik}</span>
+                                                    </span>
+                                                </button>
+                                            </template>
+                                        </div>
+                                    </template>
+                                    <div class="hrow">
+                                        <span class="hlab"></span>
+                                        <template for:each={heatCols} for:item="c">
+                                            <span key={c.key} class="clab"><span class="cnum">{c.num}</span><span>{c.word}</span></span>
+                                        </template>
+                                    </div>
+                                    <div class="hrow">
+                                        <span class="hlab"></span>
+                                        <span class="axis across">Likelihood</span>
+                                    </div>
+                                </div>
+                                <div class="rside">
+                                    <div class="cq-ai-card">
+                                        <div class="cq-ai-eyebrow"><c-cq-ai-why variant="label" text="CQ.AI Suggests" lead="Why does CQ.AI suggest risk " subject={suggestedRisk}></c-cq-ai-why></div>
+                                        <div class="sughead"><span class={sugCls}>{suggestedRisk}</span><span class="cq-sub">Score {suggestedScore} of 25</span></div>
+                                        <div class="why">
+                                            <div class="whyk">Severity: {sevHead}</div>
+                                            <div class="cq-ai-says">{sevWhy}</div>
+                                        </div>
+                                        <div class="why">
+                                            <div class="whyk">Likelihood: {likHead} <span class="raised">{likRaised}</span></div>
+                                            <div class="cq-ai-says">{likWhy}</div>
+                                            <template if:true={rep}><div class="cq-ai-says redtext">{repRiskLine}</div></template>
+                                            <template if:true={recentList}><div class="cq-ai-says cq-muted">Latest: {recentList}</div></template>
+                                        </div>
+                                        <template if:true={escaped}><div class="why bad">{escapedWhy}. Risk is High whatever cell is chosen.</div></template>
+                                    </div>
+                                    <div class="yours">
+                                        <div class="cq-card-title">Selected</div>
+                                        <div class="sughead"><span class={riskCls}>{risk}</span><span class="cq-sub">Score {score} of 25</span></div>
+                                        <div class="cq-ai-says">{sevLabel} severity &times; {likLabel} likelihood</div>
+                                    </div>
+                                </div>
+                            </div>
+                            </section>
+                        </template>
+                    </template>
+
+                    <template if:true={isNext}>
+                        <h3 class="cq-step-title">Next Steps</h3>
+                        <p class="cq-step-instr">CQ.AI suggests; you decide. Complete Triage moves the NC to Disposition / Investigate.</p>
+                        <!-- Board 24 (Lou, 29 Nov): the decisions in a grey card with a tag; the research links in their own card -->
+                        <section class="cq-sec first">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Decisions</h3><template if:true={nextReady}><span class={decTag.cls}>{decTag.text}</span><span class="cq-sec-count">{decTag.count}</span></template></div>
+                        <div class="cards">
+                            <c-cq-field-action-review record-id={recordId}></c-cq-field-action-review>
+                            <template if:true={nextReady}>
+                                <div class="kard">
+                                    <div>
+                                        <div class="cq-dcard-name">Disposition</div>
+                                        <div class="cq-dcard-state">{dispState}<template if:true={dispReq}> &middot; <button class="smalllink" data-kind="disp" onclick={handleDlgEdit}>Edit</button></template></div>
+                                    </div>
+                                    <div class="cq-dcard-sug"><c-cq-ai-why variant="label" text="CQ.AI Suggests:" question="Does this nonconformance need a disposition?"></c-cq-ai-why> <strong>{dispSugText}.</strong></div>
+                                    <div class="cq-dcard-chips">
+                                        <template for:each={dispOpts} for:item="o">
+                                            <button key={o.id} class={o.cls} data-id={o.id} onclick={handleDisp} aria-pressed={o.pressed}>{o.label}</button>
+                                        </template>
+                                    </div>
+                                </div>
+                                <div class="kard">
+                                    <div>
+                                        <div class="cq-dcard-name">Investigation</div>
+                                        <div class="cq-dcard-state">{invState}<template if:true={invReq}> &middot; <button class="smalllink" data-kind="inv" onclick={handleDlgEdit}>Edit</button></template></div>
+                                    </div>
+                                    <div class="cq-dcard-sug"><c-cq-ai-why variant="label" text="CQ.AI Suggests:" question="Should this nonconformance be investigated or logged only?"></c-cq-ai-why> <strong>{invSugText}.</strong></div>
+                                    <div class="cq-dcard-chips">
+                                        <template for:each={invOpts} for:item="o">
+                                            <button key={o.id} class={o.cls} data-id={o.id} onclick={handleInv} aria-pressed={o.pressed}>{o.label}</button>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                        <!-- Boards 25 and 27 (Lou, 29 Nov): a repeat problem's CAPA decision as a full-width strip under the three cards, white with
+                             an amber edge; the choices as radio rows, each saying what it does -->
+                        <template if:true={nextReady}><template if:true={rep}>
+                            <div class="capastrip">
+                                <div>
+                                    <div class="capahead"><span class="cq-dcard-name">CAPA</span><span class="hbtag">&#9888; Happened before</span></div>
+                                    <div class="cq-dcard-sug capasug"><c-cq-ai-why variant="label" text="CQ.AI Suggests:" question="Should this repeat problem be escalated to a CAPA?"></c-cq-ai-why> <strong>Escalate to CAPA.</strong> {capaWhy}</div>
+                                    <div class="capalinks"><a class="cq-link" href={repBox.ncHref} target="_blank">Open {rep.ncName}</a><span class="cq-dotsep">&middot;</span><a class="cq-link" href={repBox.capaHref} target="_blank">Open {capaLinkName}</a></div>
+                                </div>
+                                <div class="radios" role="radiogroup" aria-label="CAPA">
+                                    <template for:each={capaOpts} for:item="o">
+                                        <button key={o.id} class={o.cls} data-id={o.id} onclick={handleCapa} role="radio" aria-checked={o.checked}>
+                                            <span class="rdot" aria-hidden="true"></span><span class="rt"><template if:true={o.ai}><span class="rstar">&#10022;</span></template>{o.label}</span><span class="rd">{o.desc}</span>
+                                        </button>
+                                    </template>
+                                </div>
+                                <template if:true={capaNeedsReason}>
+                                    <label class="cq-field"><span class="cq-label">Why Not Escalated<span class="cq-req">*</span></span>
+                                        <input type="text" data-f="capaReason" value={capaReason} oninput={handleInput} placeholder="For example, the cause is different: a new adhesive lot, not the fixture" />
+                                    </label>
+                                </template>
+                            </div>
+                        </template></template>
+                        <template if:true={nextReady}><template if:true={needsDiffReason}>
+                            <label class="cq-field"><span class="cq-label">Why Did You Choose Differently From CQ.AI?<span class="cq-req">*</span></span>
+                                <input type="text" data-f="diffReason" value={diffReason} oninput={handleInput} placeholder="For example: the defect is cosmetic and was reworked on the line" />
+                                <span class="cq-hint">{diffWhat}</span>
+                            </label>
+                        </template></template>
+                        <template if:false={nextReady}><p class="cq-note">Working out the next steps&hellip;</p></template>
+                        </section>
+                        <template if:true={nextReady}>
+                        <template if:true={dlg}>
+                            <div class="cq-modal-back" onkeydown={handleDlgKey}>
+                                <section class="cq-modal modal" role="dialog" aria-modal="true" aria-labelledby="dlg-head">
+                                    <header class="cq-modal-head">
+                                        <h2 id="dlg-head" class="cq-modal-title">{dlgTitle}</h2>
+                                        <button class="cq-modal-x" aria-label="Close" onclick={handleDlgCancel}>&times;</button>
+                                    </header>
+                                    <div class="cq-modal-body">
+                                        <div class="mrow">
+                                            <label class="cq-field"><span class="cq-label">{dlgDueLabel}<span class="cq-req">*</span></span>
+                                                <input class="date" type="date" data-f="due" value={dlg.due} onchange={handleDlgInput} />
+                                            </label>
+                                            <button class="cq-chip" onclick={handleDlgAppr} aria-pressed={dlgApprPressed}>Needs Approval</button>
+                                        </div>
+                                        <template if:true={dlgShowMatrix}>
+                                            <label class="cq-field"><span class="cq-label">Approval Matrix<span class="cq-req">*</span></span>
+                                                <select onchange={handleDlgMatrix}>
+                                                    <template for:each={dlgMatrixOpts} for:item="m"><option key={m.value} value={m.value} selected={m.selected}>{m.label}</option></template>
+                                                </select>
+                                                <template if:true={dlgNoMatrix}><span class="cq-hint">No nonconformance approval matrix covers this approval. Add a step for it in CQ's Approval Matrix.</span></template>
+                                                <template if:false={dlgNoMatrix}><span class="cq-hint">Approvers come from the matrix. CQ asks them when it is submitted.</span></template>
+                                            </label>
+                                        </template>
+                                        <template if:true={dlgIsDisp}>
+                                            <label class="cq-field"><span class="cq-label">Dispositioner<span class="cq-req">*</span></span>
+                                                <select onchange={handleDlgDispositioner}>
+                                                    <template for:each={dispositionerOpts} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template>
+                                                </select>
+                                                <template if:true={noDispositioners}><span class="cq-blocker">No one can complete dispositions yet (CQ.AI NC Disposition), so nobody can be the dispositioner. Ask your administrator.</span></template>
+                                                <template if:false={noDispositioners}><span class="cq-hint">People who can complete dispositions. Every disposition made on this NC is assigned to this person.</span></template>
+                                            </label>
+                                        </template>
+                                        <template if:false={dlgIsDisp}>
+                                            <label class="cq-field"><span class="cq-label">Investigator<span class="cq-req">*</span></span>
+                                                <select onchange={handleDlgInvestigator}>
+                                                    <template for:each={investigatorOpts} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template>
+                                                </select>
+                                                <template if:true={noAnalysts}><span class="cq-blocker">No one has the Analyst role yet, so nobody can be the investigator. Ask your administrator.</span></template>
+                                                <template if:false={noAnalysts}><span class="cq-hint">Analysts only. They get the investigation, a notification, and it shows on their Quality Home. You stay the NC owner.</span></template>
+                                            </label>
+                                        </template>
+                                        <label class="cq-field"><span class="cq-label">{dlgNoteLabel}</span>
+                                            <textarea rows="3" data-f="note" value={dlg.note} oninput={handleDlgInput} placeholder={dlgNotePh}></textarea>
+                                            <span class="cq-hint">{dlgNoteHint}</span>
+                                        </label>
+                                        <template if:true={dlgIsDisp}><p class="cq-note mnote">The dispositioner decides what happens to the units after triage: in the Disposition workspace, or in Implement.</p></template>
+                                    </div>
+                                    <footer class="cq-modal-foot">
+                                        <button class="cq-btn-outline" onclick={handleDlgCancel}>Cancel</button>
+                                        <button class="cq-btn-primary" onclick={handleDlgSave} disabled={dlgCantSave}>Save</button>
+                                    </footer>
+                                </section>
+                            </div>
+                        </template>
+                        <!-- Board 28 (Lou, 29 Nov): when CQ's policy asks for a signature to complete triage, Complete Triage opens this pop-up:
+                             what triage records on the left, the signature on the right. Off, Complete Triage completes straight away. -->
+                        <template if:true={sgn}>
+                            <div class="cq-modal-back" onkeydown={handleSignKey}>
+                                <section class="cq-modal signbox" role="dialog" aria-modal="true" aria-labelledby="sign-head">
+                                    <header class="cq-modal-head">
+                                        <h2 id="sign-head" class="cq-modal-title">Complete Triage</h2>
+                                        <span class="cq-sub block">{signFor}</span>
+                                        <button class="cq-modal-x" aria-label="Close" onclick={handleSignCancel}>&times;</button>
+                                    </header>
+                                    <div class="cq-modal-body signbody">
+                                        <div class="signleft">
+                                            <span class="cq-label">What Triage Records</span>
+                                            <div class="cq-tblwrap cq-sum"><table class="cq-tbl">
+                                                <tbody><template for:each={signRows} for:item="r"><tr key={r.key}><td class="k">{r.k}</td><td class="v">{r.v}</td></tr></template></tbody>
+                                            </table></div>
+                                        </div>
+                                        <div class="signright">
+                                            <c-cq-sign-seat record-id={recordId} policy-key="compliancequest__SQX_Nonconformance__c" actions={signActions} popup
+                                                seat="Completed By" person="You" status="Your Signature" tone="you" mine short-meaning
+                                                meaning="completing the triage of this nonconformance" comment-hint="Optional" submit={signSubmit} disabled={saving}>
+                                            </c-cq-sign-seat>
+                                        </div>
+                                    </div>
+                                    <footer class="cq-modal-foot"><button class="cq-btn-outline" onclick={handleSignCancel} disabled={saving}>Cancel</button></footer>
+                                </section>
+                            </div>
+                        </template>
+                        <template if:true={invReq}>
+                            <section class="cq-sec">
+                            <div class="cq-sec-head"><h3 class="cq-step-title nom">Relevant Investigations to Link for Research</h3><span class="cq-pill soft neu">Optional</span><template if:true={linksReady}><span class="cq-sec-count">{linksCount}</span></template></div>
+                            <p class="cq-step-intro sm0">Linked investigations are for research only and do not replace this NC&rsquo;s own investigation. Ticked ones are linked when you complete triage.</p>
+                                <template if:false={linksReady}><p class="cq-note">Looking for relevant investigations&hellip;</p></template>
+                                <template if:true={linksReady}>
+                                    <template if:true={noLinks}><p class="cq-note">No other investigations were found on this part.</p></template>
+                                    <template if:true={hasSug}>
+                                        <div class="cq-tblwrap">
+                                            <table class="cq-tbl">
+                                                <thead><tr><th class="center">Link</th><th>Investigation</th><th>From NC</th><th>Status</th><th>Match</th><th>Recommendation</th></tr></thead>
+                                                <tbody>
+                                                    <template for:each={sugPg.shown} for:item="v">
+                                                        <tr key={v.id}>
+                                                            <td class="center"><input type="checkbox" class="cb" data-id={v.id} checked={v.on} disabled={v.linked} onchange={handleLink} aria-label={v.name}></td>
+                                                            <td class="wide"><div class="cq-strong">{v.name}</div><template if:true={v.summary}><div class="isum">{v.summary}</div></template></td>
+                                                            <td class="cq-nowrap">{v.ncName}</td>
+                                                            <td class="cq-nowrap">{v.status}</td>
+                                                            <td class="cq-nowrap"><template if:true={v.linked}>Already linked</template><template if:false={v.linked}>{v.why}</template></td>
+                                                            <td class="cq-nowrap"><template if:true={v.suggested}><c-cq-ai-why variant="pill" lead="Why does CQ.AI suggest linking " subject={v.name}></c-cq-ai-why></template></td>
+                                                        </tr>
+                                                    </template>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        <template if:true={sugPg.has}>
+                                            <div class="cq-pager">
+                                                <nav class="cq-pages" aria-label="Investigation pages">
+                                                    <button class="pg" data-w="sug" data-p="prev" onclick={handleLinkPage} disabled={sugPg.prevOff} aria-label="Previous page">&laquo;</button>
+                                                    <template for:each={sugPg.items} for:item="p">
+                                                        <button key={p.key} class={p.cls} data-w="sug" data-p={p.p} onclick={handleLinkPage} disabled={p.off} aria-current={p.current} aria-label={p.label}>{p.text}</button>
+                                                    </template>
+                                                    <button class="pg" data-w="sug" data-p="next" onclick={handleLinkPage} disabled={sugPg.nextOff} aria-label="Next page">&raquo;</button>
+                                                </nav>
+                                            </div>
+                                        </template>
+                                    </template>
+                                    <template if:true={hasOther}>
+                                        <details class="cq-know">
+                                            <summary>{otherLabel}</summary>
+                                            <div class="cq-tblwrap">
+                                                <table class="cq-tbl">
+                                                    <thead><tr><th class="center">Link</th><th>Investigation</th><th>From NC</th><th>Status</th><th>Match</th><th>Recommendation</th></tr></thead>
+                                                    <tbody>
+                                                        <template for:each={otherPg.shown} for:item="v">
+                                                            <tr key={v.id}>
+                                                                <td class="center"><input type="checkbox" class="cb" data-id={v.id} checked={v.on} disabled={v.linked} onchange={handleLink} aria-label={v.name}></td>
+                                                                <td class="wide"><div class="cq-strong">{v.name}</div><template if:true={v.summary}><div class="isum">{v.summary}</div></template></td>
+                                                                <td class="cq-nowrap">{v.ncName}</td>
+                                                                <td class="cq-nowrap">{v.status}</td>
+                                                                <td class="cq-nowrap"><template if:true={v.linked}>Already linked</template><template if:false={v.linked}>{v.why}</template></td>
+                                                                <td class="cq-nowrap"><template if:true={v.suggested}><c-cq-ai-why variant="pill" lead="Why does CQ.AI suggest linking " subject={v.name}></c-cq-ai-why></template></td>
+                                                            </tr>
+                                                        </template>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                            <template if:true={otherPg.has}>
+                                                <div class="cq-pager">
+                                                    <nav class="cq-pages" aria-label="Investigation pages">
+                                                        <button class="pg" data-w="other" data-p="prev" onclick={handleLinkPage} disabled={otherPg.prevOff} aria-label="Previous page">&laquo;</button>
+                                                        <template for:each={otherPg.items} for:item="p">
+                                                            <button key={p.key} class={p.cls} data-w="other" data-p={p.p} onclick={handleLinkPage} disabled={p.off} aria-current={p.current} aria-label={p.label}>{p.text}</button>
+                                                        </template>
+                                                        <button class="pg" data-w="other" data-p="next" onclick={handleLinkPage} disabled={otherPg.nextOff} aria-label="Next page">&raquo;</button>
+                                                    </nav>
+                                                </div>
+                                            </template>
+                                        </details>
+                                    </template>
+                                    <div class="addinv">
+                                        <lightning-record-picker label="Add Another Investigation" placeholder="Search by investigation number"
+                                            object-api-name="compliancequest__SQX_Investigation__c" onchange={handlePick}></lightning-record-picker>
+                                    </div>
+                                    <template if:true={linkError}><div class="cq-msg crit errbox">{linkError}</div></template>
+                                </template>
+                            </section>
+                        </template>
+                        </template>
+                    </template>
+
+                    <template if:true={showSummary}>
+                        <div class="cq-donehead"><span class="cq-okdot">&#10003;</span><h3 class="cq-step-title nom">Triage Complete</h3></div>
+                        <div class="cq-tblwrap cq-sum"><table class="cq-tbl">
+                            <thead><tr><th>Item</th><th>Recorded</th></tr></thead>
+                            <tbody><template for:each={summary} for:item="r"><tr key={r.key}><td class="k">{r.k}</td><td class="v">{r.v}</td></tr></template></tbody>
+                        </table></div>
+                        <template if:true={warning}><div class="cq-msg warn">{warning}</div></template>
+                        <template if:true={popup}><div class="cq-opts"><button class="cq-btn-primary" onclick={handleClose}>Back to the Nonconformance</button></div></template>
+                        <template if:true={inline}><div class="cq-opts"><button class="cq-btn-primary" onclick={handleFinish}>Done</button></div></template>
+                    </template>
+            </c-cq-ws-shell>
+        </div>
+    </div>
+</template>

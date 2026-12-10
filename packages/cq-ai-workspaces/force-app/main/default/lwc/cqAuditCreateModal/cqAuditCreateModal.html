@@ -1,0 +1,127 @@
+<template>
+    <lightning-modal-header label="Create an Audit">
+        <span class="sub">The audit and its checklists, one auditor per checklist</span>
+    </lightning-modal-header>
+    <lightning-modal-body><div class="body">
+        <template if:true={loading}>
+            <div class="cq-spinwrap"><div class="cq-spin"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div><span class="cq-sub">Loading&hellip;</span></div>
+        </template>
+        <template if:false={loading}>
+            <div class="cq-field">
+                <label for="prog">Audit Program</label>
+                <select id="prog" onchange={handleProgram}>
+                    <template for:each={programOptions} for:item="p"><option key={p.value} value={p.value} selected={p.sel}>{p.label}</option></template>
+                </select>
+                <span class="cq-hint">{programHint}</span>
+            </div>
+
+            <div class="cq-field">
+                <span class="cq-label" id="typelbl">What kind of audit?<span class="cq-req">*</span></span>
+                <div class="picks" role="group" aria-labelledby="typelbl">
+                    <button class="pick" aria-pressed={internalPressed} data-type="Internal" onclick={handleType}><span class="t">Internal</span><span class="d">An area, process or system of ours</span></button>
+                    <button class="pick" aria-pressed={supplierPressed} data-type="Supplier" onclick={handleType}><span class="t">Supplier</span><span class="d">A supplier and one of its sites</span></button>
+                </div>
+            </div>
+
+            <div class="grid2">
+                <div class="cq-field span2">
+                    <label for="title">What is audited<span class="cq-req">*</span></label>
+                    <input id="title" value={title} oninput={handleTitle} placeholder={titleHint} maxlength="255" />
+                </div>
+                <template if:true={isInternal}>
+                    <div class="cq-field">
+                        <label for="div">Division<span class="cq-req">*</span></label>
+                        <select id="div" data-name="division" onchange={handleSelect}>
+                            <template for:each={divisionOptions} for:item="d"><option key={d.value} value={d.value} selected={d.sel}>{d.label}</option></template>
+                        </select>
+                    </div>
+                    <div class="cq-field">
+                        <label for="loc">Location</label>
+                        <select id="loc" data-name="locationId" onchange={handleSelect}>
+                            <template for:each={locationOptions} for:item="d"><option key={d.value} value={d.value} selected={d.sel}>{d.label}</option></template>
+                        </select>
+                    </div>
+                </template>
+                <template if:true={isSupplier}>
+                    <div class="cq-field">
+                        <label for="sup">Supplier<span class="cq-req">*</span></label>
+                        <select id="sup" data-name="supplierId" onchange={handleSelect}>
+                            <template for:each={supplierOptions} for:item="d"><option key={d.value} value={d.value} selected={d.sel}>{d.label}</option></template>
+                        </select>
+                    </div>
+                    <div class="cq-field">
+                        <label for="supl">Supplier Location</label>
+                        <input id="supl" data-name="supplierLocation" value={supplierLocation} oninput={handleInput} maxlength="80" />
+                    </div>
+                </template>
+                <div class="cq-field">
+                    <label for="cat">Audit Category<span class="cq-req">*</span></label>
+                    <select id="cat" data-name="category" onchange={handleSelect}>
+                        <template for:each={categoryOptions} for:item="d"><option key={d.value} value={d.value} selected={d.sel}>{d.label}</option></template>
+                    </select>
+                </div>
+                <div class="cq-field">
+                    <label for="fmt">Audit Format</label>
+                    <select id="fmt" data-name="format" onchange={handleSelect}>
+                        <template for:each={formatOptions} for:item="d"><option key={d.value} value={d.value} selected={d.sel}>{d.label}</option></template>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid2">
+                <div class="cq-field">
+                    <label for="sd">Start Date</label>
+                    <input id="sd" type="date" data-name="startDate" value={startDate} onchange={handleInput} />
+                </div>
+                <div class="cq-field">
+                    <label for="ed">End Date</label>
+                    <input id="ed" type="date" data-name="endDate" value={endDate} onchange={handleInput} />
+                </div>
+                <div class="cq-field">
+                    <label for="lead">Lead Auditor<span class="cq-req">*</span></label>
+                    <select id="lead" data-name="leadAuditorId" onchange={handleSelect}>
+                        <template for:each={leadOptions} for:item="d"><option key={d.value} value={d.value} selected={d.sel}>{d.label}</option></template>
+                    </select>
+                </div>
+                <div class="cq-field">
+                    <label for="aud">Auditee Contact<span class="cq-req">*</span></label>
+                    <select id="aud" data-name="auditeeContactId" onchange={handleSelect}>
+                        <template for:each={auditeeOptions} for:item="d"><option key={d.value} value={d.value} selected={d.sel}>{d.label}</option></template>
+                    </select>
+                    <span class="cq-hint">The person at the audited area or supplier who hosts the audit.</span>
+                </div>
+            </div>
+
+            <div class="cq-field">
+                <span class="cq-label">Checklists<span class="cq-req">*</span></span>
+                <span class="cq-hint">{checkHint}</span>
+                <template if:true={hasChecklists}>
+                    <div class="lists">
+                        <template for:each={checklistRows} for:item="c">
+                            <div key={c.id} class="cl">
+                                <label><input type="checkbox" checked={c.on} data-id={c.id} onchange={handleTick} />{c.label}</label>
+                                <template if:true={c.on}>
+                                    <div class="cq-field">
+                                        <select aria-label={c.auditorLabel} data-id={c.id} onchange={handleAuditor}>
+                                            <template for:each={c.people} for:item="p"><option key={p.value} value={p.value} selected={p.sel}>{p.label}</option></template>
+                                        </select>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                    <span class="match">{matchLine}</span>
+                    <span class="cq-hint">Every checklist gets its own auditor, who answers that whole checklist. The same person can be picked for more than one.</span>
+                </template>
+                <template if:false={hasChecklists}><div class="cq-infobox">{noChecklistText}</div></template>
+            </div>
+
+            <div class="note">{note}</div>
+            <template if:true={error}><div class="cq-msg crit" role="alert">{error}</div></template>
+        </template>
+    </div></lightning-modal-body>
+    <lightning-modal-footer><div class="foot">
+        <button class="cq-btn-outline" onclick={handleClose} disabled={saving}>Cancel</button>
+        <button class="cq-btn-primary" onclick={handleCreate} disabled={cantCreate}>{createLabel}</button>
+    </div></lightning-modal-footer>
+</template>

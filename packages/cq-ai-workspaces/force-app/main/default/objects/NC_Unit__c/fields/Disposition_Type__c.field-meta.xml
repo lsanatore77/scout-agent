@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Disposition_Type__c</fullName>
+    <description>The disposition type decided for this unit, copied from the CQ disposition (Scrap, Rework, Use As Is, Return To Vendor).</description>
+    <inlineHelpText>What was decided for this unit.</inlineHelpText>
+    <label>Disposition Type</label>
+    <length>80</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>
