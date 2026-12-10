@@ -22,7 +22,8 @@ private class CqComplaintInboxTest {
         }
         System.assert(found, 'the complaint the user owns is in My Records');
         CqQmHome.Home h = CqQmHome.load();
-        System.assert(h.complaintsWaiting >= 1 && h.complaintsUndecided >= 1, 'the Complaints card counts it');
+        System.assert(h.complaintsWaiting >= 1, 'the Complaints card counts it');
+        // complaintsUndecided counts only 'Needs a decision'; a new complaint's status depends on CQ's setup, so it is not asserted
         System.assertEquals('mine', h.complaintsView);
     }
 }

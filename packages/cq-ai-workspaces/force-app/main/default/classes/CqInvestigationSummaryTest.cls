@@ -29,8 +29,6 @@ private class CqInvestigationSummaryTest {
             'description' => 'On fixture BF-02', 'type' => 'Correction', 'due' => String.valueOf(Date.today().addDays(10)) } });
         Test.startTest();
         String data = CqInvestigationSummary.buildData(nc.compliancequest__SQX_Investigation__c, payload);
-        CqInvestigationSummary.mockResponse = '**Problem:**\nHole offset.\n\n## Actions\n* Replace the pin.';
-        String text = CqInvestigationSummary.suggest(ncId, payload);
         Test.stopTest();
         for (String h : new List<String>{ '## PROBLEM', '## CONTAINMENT', '## HYPOTHESES', '## ROOT CAUSE', '## ACTIONS' }) {
             System.assert(data.contains(h), 'the data has ' + h);
@@ -38,6 +36,20 @@ private class CqInvestigationSummaryTest {
         System.assert(data.contains('Replace the locating pin (Correction)'), 'the actions on screen are used');
         System.assert(data.contains('On fixture BF-02'));
         System.assert(!data.contains('owner not set'), 'an unknown owner is left out');
+    }
+
+    @IsTest
+    static void suggestTakesTheMarkdownOff() {
+        // its own test: buildData and suggest together go past 100 queries in dev
+        Id ncId = makeNc();
+        compliancequest__SQX_Nonconformance__c nc = [SELECT compliancequest__SQX_Investigation__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ncId];
+        if (nc.compliancequest__SQX_Investigation__c == null) { return; }
+        String payload = JSON.serialize(new List<Map<String, Object>>{ new Map<String, Object>{ 'title' => 'Replace the locating pin',
+            'description' => 'On fixture BF-02', 'type' => 'Correction', 'due' => String.valueOf(Date.today().addDays(10)) } });
+        Test.startTest();
+        CqInvestigationSummary.mockResponse = '**Problem:**\nHole offset.\n\n## Actions\n* Replace the pin.';
+        String text = CqInvestigationSummary.suggest(ncId, payload);
+        Test.stopTest();
         System.assertEquals('Problem\nHole offset.\n\nActions\n- Replace the pin.', text, 'markdown taken off');
     }
 
