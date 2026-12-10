@@ -41,7 +41,7 @@
                     <type>decorator</type>
                     <value>340</value>
                 </componentInstanceProperties>
-                <componentName>c:cqNcReport</componentName>
+                <componentName>enablement:cqNcReport</componentName>
                 <identifier>cqNcReport</identifier>
             </componentInstance>
         </itemInstances>

@@ -3,7 +3,7 @@
     <flexiPageRegions>
         <itemInstances>
             <componentInstance>
-                <componentName>c:cqEventReviewPanel</componentName>
+                <componentName>enablement:cqEventReviewPanel</componentName>
                 <identifier>cqEventReviewPanelMain</identifier>
             </componentInstance>
         </itemInstances>

@@ -27,6 +27,13 @@ POST_INSTALL = [
     'standardValueSets',        # Case Origin "Mobile Intake": standard value sets are not packageable
 ]
 
+NAMESPACE = 'enablement'
+# Lightning pages name our components c:x in the main project. In the package build every page that did this failed with
+# "We couldn't retrieve the design time component information for component c:x" (10 Dec 2026), so the package copy
+# names them with the namespace instead.
+def fix_page(text):
+    return text.replace('<componentName>c:', '<componentName>' + NAMESPACE + ':')
+
 
 def is_post(rel):
     return any(rel == p or rel.startswith(p + os.sep) for p in POST_INSTALL)
@@ -44,7 +51,13 @@ def build(out, post):
             rel = os.path.relpath(os.path.join(dp, f), SRC)
             dest = os.path.join(post if is_post(rel) else out, rel)
             os.makedirs(os.path.dirname(dest), exist_ok=True)
-            shutil.copy2(os.path.join(dp, f), dest)
+            if f.endswith('.flexipage-meta.xml') and not is_post(rel):
+                with open(os.path.join(dp, f)) as fh:
+                    text = fix_page(fh.read())
+                with open(dest, 'w') as fh:
+                    fh.write(text)
+            else:
+                shutil.copy2(os.path.join(dp, f), dest)
             if is_post(rel):
                 n_post += 1
             else:

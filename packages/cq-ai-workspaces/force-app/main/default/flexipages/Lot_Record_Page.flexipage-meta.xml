@@ -4,7 +4,7 @@
     <flexiPageRegions>
         <itemInstances>
             <componentInstance>
-                <componentName>c:cqLotRecord</componentName>
+                <componentName>enablement:cqLotRecord</componentName>
                 <identifier>cqLotRecordMain</identifier>
             </componentInstance>
         </itemInstances>
