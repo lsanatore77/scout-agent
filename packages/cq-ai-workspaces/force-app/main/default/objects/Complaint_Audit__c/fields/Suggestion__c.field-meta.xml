@@ -4,7 +4,7 @@
     <deleteConstraint>SetNull</deleteConstraint>
     <description>For an Accepted or Changed decision: the CQ.AI Suggestion entry it answers.</description>
     <label>CQ.AI Suggestion</label>
-    <referenceTo>NC_Audit__c</referenceTo>
+    <referenceTo>Complaint_Audit__c</referenceTo>
     <relationshipLabel>Decisions</relationshipLabel>
     <relationshipName>Decisions</relationshipName>
     <required>false</required>

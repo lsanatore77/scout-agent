@@ -116,6 +116,8 @@ private class CqFieldActionNumbersTest {
 
     @IsTest
     static void theJobIsScheduledNightly() {
+        // An org where the job is already scheduled (dev) would refuse a second one; aborting here is undone after the test.
+        for (CronTrigger old : [SELECT Id FROM CronTrigger WHERE CronJobDetail.Name = :CqFieldActionNumbersJob.NAME]) { System.abortJob(old.Id); }
         Id jobId = CqFieldActionNumbersJob.schedule();
         CronTrigger ct = [SELECT CronExpression, CronJobDetail.Name FROM CronTrigger WHERE Id = :jobId];
         System.assertEquals('0 17 2 * * ?', ct.CronExpression);

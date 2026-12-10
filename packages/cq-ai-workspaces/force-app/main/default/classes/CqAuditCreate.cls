@@ -155,7 +155,8 @@ public with sharing class CqAuditCreate {
             compliancequest__Start_Date__c = startD,
             compliancequest__End_Date__c = endD,
             compliancequest__Copy_Checklist__c = true);
-        if (rt != null) { a.RecordTypeId = rt.getRecordTypeId(); }
+        // put by name: CQ's Audit has no record types in a fresh CQ 16 org, so the field is not there to compile against
+        if (rt != null) { a.put('RecordTypeId', rt.getRecordTypeId()); }
         if (String.isNotBlank(str(p.get('format')))) { a.compliancequest__Audit_Format__c = str(p.get('format')); }
         if (type == 'Internal') {
             a.compliancequest__Org_Division__c = str(p.get('division'));

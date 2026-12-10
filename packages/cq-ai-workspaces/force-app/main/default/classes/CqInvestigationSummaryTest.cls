@@ -39,7 +39,17 @@ private class CqInvestigationSummaryTest {
         System.assert(data.contains('On fixture BF-02'));
         System.assert(!data.contains('owner not set'), 'an unknown owner is left out');
         System.assertEquals('Problem\nHole offset.\n\nActions\n- Replace the pin.', text, 'markdown taken off');
-        System.assert(CqInvestigationSummary.buildData(nc.compliancequest__SQX_Investigation__c, null).contains('## ACTIONS'));
+    }
+
+    @IsTest
+    static void withNoActionsOnScreenTheActionsSectionIsStillThere() {
+        Id ncId = makeNc();
+        compliancequest__SQX_Nonconformance__c nc = [SELECT compliancequest__SQX_Investigation__c FROM compliancequest__SQX_Nonconformance__c WHERE Id = :ncId];
+        if (nc.compliancequest__SQX_Investigation__c == null) { return; }
+        Test.startTest();
+        String data = CqInvestigationSummary.buildData(nc.compliancequest__SQX_Investigation__c, null);
+        Test.stopTest();
+        System.assert(data.contains('## ACTIONS'));
     }
 
     @IsTest

@@ -10,7 +10,6 @@
     <label>Field Actions</label>
     <navType>Standard</navType>
     <setupExperience>all</setupExperience>
-    <tabs>Intake</tabs>
     <tabs>Field_Action_Review__c</tabs>
     <tabs>Field_Action__c</tabs>
     <uiType>Lightning</uiType>

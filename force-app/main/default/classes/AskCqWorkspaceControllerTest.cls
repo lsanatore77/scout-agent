@@ -37,7 +37,7 @@ private class AskCqWorkspaceControllerTest {
 
     static List<compliancequest__SQX_Product_History_Answer__c> answers() {
         return [SELECT Id, compliancequest__Question__c, compliancequest__Answer__c, compliancequest__Notes__c
-                FROM compliancequest__SQX_Product_History_Answer__c ORDER BY compliancequest__Question__c];
+                FROM compliancequest__SQX_Product_History_Answer__c ORDER BY Name];   // inserted in this order; Question is long text and cannot be sorted
     }
 
     @IsTest

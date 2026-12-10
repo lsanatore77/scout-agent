@@ -13,7 +13,14 @@ private class DigitalThreadBatchServiceTest {
             compliancequest__Part_Number__c = 'DT-PART-1', compliancequest__Part_Family__c = fam.Id,
             compliancequest__Part_Type__c = 'Finished Product', compliancequest__Active__c = true, cqext__Part_Definition__c = 'Individual');
         insert part;
-        cqext__CQEBR_Batch__c b = new cqext__CQEBR_Batch__c(cqext__CQEBR_Part__c = part.Id, cqext__Quantity__c = 10, cqext__Part_Revision__c = 'A');
+        // CQ's batch record rules: a batch needs a title, a process and its master batch record
+        compliancequest__SQX_Standard_Service__c process = new compliancequest__SQX_Standard_Service__c(Name = 'DT Process');
+        insert process;
+        cqext__CQEBR_Master_Batch__c master = new cqext__CQEBR_Master_Batch__c(cqext__Master_Batch_Title__c = 'DT Master',
+            cqext__CQEBR_Part__c = part.Id, cqext__CQEBR_Process__c = process.Id);
+        insert master;
+        cqext__CQEBR_Batch__c b = new cqext__CQEBR_Batch__c(cqext__Batch_Title__c = 'DT Batch', cqext__CQEBR_Part__c = part.Id, cqext__Quantity__c = 10,
+            cqext__Part_Revision__c = 'A', cqext__CQEBR_Master_Batch__c = master.Id, cqext__CQEBR_Process__c = process.Id);
         insert b;
         return b;
     }

@@ -9,12 +9,24 @@
       "versionDescription": "CQ.AI quality workspaces on ComplianceQuest 16: Quality Home, Inbox, complaint, nonconformance, PHR, investigation, controlled documents, field action, audits, report a problem. Managed, enablement namespace. Agents are not packageable: recreate them from their scripts after install.",
       "definitionFile": "config/cq16-ai-snapshot-def.json",
       "dependencies": [
-        { "package": "ComplianceQuest@16.0.0" },
-        { "package": "ComplianceQuest User Interface@16.0.0" },
-        { "package": "CQ Approval Extension@16.0.0" },
-        { "package": "CQ.AI Extension@16.0.0" },
-        { "package": "CQ Product Lifecycle Management Extension@16.0.0" },
-        { "package": "CQ Electronic Batch Record Extension@16.0.0" }
+        {
+          "package": "ComplianceQuest@16.0.0"
+        },
+        {
+          "package": "ComplianceQuest User Interface@16.0.0"
+        },
+        {
+          "package": "CQ Approval Extension@16.0.0"
+        },
+        {
+          "package": "CQ.AI Extension@16.0.0"
+        },
+        {
+          "package": "CQ Product Lifecycle Management Extension@16.0.0"
+        },
+        {
+          "package": "CQ Electronic Batch Record Extension@16.0.0"
+        }
       ]
     },
     {
@@ -28,7 +40,8 @@
     "CQ Approval Extension@16.0.0": "04tRn000000qzyfIAA",
     "CQ.AI Extension@16.0.0": "04tRn000000r0MsIAI",
     "CQ Product Lifecycle Management Extension@16.0.0": "04tRn000000r0GPIAY",
-    "CQ Electronic Batch Record Extension@16.0.0": "04tRn000000r0RhIAI"
+    "CQ Electronic Batch Record Extension@16.0.0": "04tRn000000r0RhIAI",
+    "CQ.AI Workspaces": "0Hofn0000001amDCAQ"
   },
   "name": "cq-ai-workspaces",
   "namespace": "enablement",
