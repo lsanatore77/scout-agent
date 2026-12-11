@@ -1,6 +1,6 @@
 @IsTest
 private class CqComplaintReportTest {
-    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+    @TestSetup static void access() { CqTestAccess.grant(); }   /* fresh orgs: see CqTestAccess */
 
     static String country() {
         List<CqComplaintReport.Option> cs = CqComplaintReport.options().countries;

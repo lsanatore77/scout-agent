@@ -1,7 +1,7 @@
 /** The Strategy step of the Field Action workspace: CQ.AI's suggestions by recall class, the draft saves, the holds and Confirm Strategy. */
 @IsTest
 private class CqFieldActionStrategyTest {
-    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+    @TestSetup static void access() { CqTestAccess.grant(); }   /* fresh orgs: see CqTestAccess */
 
 
     static Field_Action__c makeFa(String recallClass, Decimal shipped) {

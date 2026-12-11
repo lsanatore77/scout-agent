@@ -7,7 +7,7 @@ private class AskCqWorkspaceControllerTest {
 
     @TestSetup
     static void setup() {
-        CqTestAccess.grant();   // fresh orgs: see CqTestAccess
+        CqTestAccess.grant();   /* fresh orgs: see CqTestAccess */
         compliancequest__SQX_Part_Family__c fam = new compliancequest__SQX_Part_Family__c(Name = 'Workspace Family');
         insert fam;
         compliancequest__SQX_Part__c part = new compliancequest__SQX_Part__c(

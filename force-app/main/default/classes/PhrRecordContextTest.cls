@@ -3,7 +3,7 @@ private class PhrRecordContextTest {
 
     @TestSetup
     static void setup() {
-        CqTestAccess.grant();   // fresh orgs: see CqTestAccess
+        CqTestAccess.grant();   /* fresh orgs: see CqTestAccess */
         compliancequest__SQX_Complaint__c c = new compliancequest__SQX_Complaint__c(
             compliancequest__Description__c = 'Hub separated from shaft during preparation',
             compliancequest__Description_As_Reported__c = 'Hub separated from shaft during preparation',

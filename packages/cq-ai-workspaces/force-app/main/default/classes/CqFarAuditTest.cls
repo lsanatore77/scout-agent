@@ -1,6 +1,6 @@
 @IsTest
 private class CqFarAuditTest {
-    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+    @TestSetup static void access() { CqTestAccess.grant(); }   /* fresh orgs: see CqTestAccess */
 
     private static List<Field_Action_Review_Audit__c> trail(Id reviewId) {
         return [SELECT Action__c, Field_Name__c, Field_Label__c, Old_Value__c, New_Value__c, Changed_By__c, Record_Id__c, Record_Name__c,

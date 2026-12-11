@@ -1,6 +1,6 @@
 @IsTest
 private class CqTriageRepeatTest {
-    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+    @TestSetup static void access() { CqTestAccess.grant(); }   /* fresh orgs: see CqTestAccess */
 
     private class FakeEsig implements CqEsigGateway {
         Boolean required = false; Integer signed = 0;

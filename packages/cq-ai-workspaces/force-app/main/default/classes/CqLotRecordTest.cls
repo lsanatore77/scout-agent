@@ -1,7 +1,7 @@
 /** The Lot record screen's data (CqLotRecord): a purchased lot's fields and supply, blank fields left out, stock, and the CQ.AI phrase match. */
 @IsTest
 private class CqLotRecordTest {
-    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+    @TestSetup static void access() { CqTestAccess.grant(); }   /* fresh orgs: see CqTestAccess */
 
 
     @IsTest

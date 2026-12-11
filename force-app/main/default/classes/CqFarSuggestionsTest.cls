@@ -1,6 +1,6 @@
 @IsTest
 private class CqFarSuggestionsTest {
-    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+    @TestSetup static void access() { CqTestAccess.grant(); }   /* fresh orgs: see CqTestAccess */
 
     private static List<Field_Action_Review_Audit__c> entries(Id reviewId, String action) {
         return [SELECT Action__c, Suggestion_Key__c, Suggestion__c, Old_Value__c, New_Value__c, Facts__c, Sources__c, Reason__c, Changed_By__c

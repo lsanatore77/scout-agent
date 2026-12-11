@@ -1,7 +1,7 @@
 /** The small helpers behind the Triage workspace: the saved draft, Add Containment, the photo, and rich text to plain text. */
 @IsTest
 private class CqTriageHelpersTest {
-    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+    @TestSetup static void access() { CqTestAccess.grant(); }   /* fresh orgs: see CqTestAccess */
 
 
     static Id makeNc() {

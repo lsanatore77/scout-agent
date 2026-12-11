@@ -1,6 +1,6 @@
 @IsTest
 private class CqInvestigationWorkspaceTest {
-    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+    @TestSetup static void access() { CqTestAccess.grant(); }   /* fresh orgs: see CqTestAccess */
 
     /** Stands in for CQ's electronic signature: answers as told, and counts signatures. */
     private class FakeEsig implements CqEsigGateway {

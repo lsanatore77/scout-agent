@@ -3,7 +3,7 @@ private class CqEventExtractTest {
 
     @TestSetup
     static void setup() {
-        CqTestAccess.grant();   // fresh orgs: see CqTestAccess
+        CqTestAccess.grant();   /* fresh orgs: see CqTestAccess */
         System.runAs(CqIntakeTestData.runner()) {
             compliancequest__SQX_Part_Family__c fam = new compliancequest__SQX_Part_Family__c(Name = 'Extract Family');
             insert fam;

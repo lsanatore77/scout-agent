@@ -1,6 +1,6 @@
 @IsTest
 private class CqTriageInboxTest {
-    @TestSetup static void access() { CqTestAccess.grant(); CqTestAccess.joinNcQueue(); }   // fresh orgs: see CqTestAccess
+    @TestSetup static void access() { CqTestAccess.grant(); CqTestAccess.joinNcQueue(); }   /* fresh orgs: see CqTestAccess */
 
     static Id queue() {
         Id q = CqNcAutoTriage.defaultQueue();

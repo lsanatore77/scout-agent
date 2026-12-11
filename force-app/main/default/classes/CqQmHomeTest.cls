@@ -1,6 +1,6 @@
 @IsTest
 private class CqQmHomeTest {
-    @TestSetup static void access() { CqTestAccess.grant(); CqTestAccess.joinNcQueue(); }   // fresh orgs: see CqTestAccess
+    @TestSetup static void access() { CqTestAccess.grant(); CqTestAccess.joinNcQueue(); }   /* fresh orgs: see CqTestAccess */
 
     @IsTest
     static void aTriagerSeesTheTriageLineAndTheLongestWaits() {

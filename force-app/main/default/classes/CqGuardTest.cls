@@ -1,6 +1,6 @@
 @IsTest
 private class CqGuardTest {
-    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+    @TestSetup static void access() { CqTestAccess.grant(); }   /* fresh orgs: see CqTestAccess */
 
     @IsTest
     static void namedDispositionerOnly() {

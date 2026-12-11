@@ -1,7 +1,7 @@
 /** The Scope step of the Field Action workspace: the lots of the part, the Partial draft and its confirm, and a Full scope that fills itself. */
 @IsTest
 private class CqFieldActionScopeTest {
-    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+    @TestSetup static void access() { CqTestAccess.grant(); }   /* fresh orgs: see CqTestAccess */
 
 
     static compliancequest__SQX_Part__c makePart() {

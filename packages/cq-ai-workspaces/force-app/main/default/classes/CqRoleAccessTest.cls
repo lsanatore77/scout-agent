@@ -5,7 +5,7 @@
  */
 @IsTest
 private class CqRoleAccessTest {
-    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+    @TestSetup static void access() { CqTestAccess.grant(); }   /* fresh orgs: see CqTestAccess */
 
     /** An NC in Disposition / Investigate, owned by the running admin, with an investigation and a draft disposition for the given user. */
     static Id makeNc(Id dispositioner) {

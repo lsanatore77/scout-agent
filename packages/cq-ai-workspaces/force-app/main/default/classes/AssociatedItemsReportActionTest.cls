@@ -3,7 +3,7 @@ private class AssociatedItemsReportActionTest {
 
     @TestSetup
     static void setup() {
-        CqTestAccess.grant();   // fresh orgs: see CqTestAccess
+        CqTestAccess.grant();   /* fresh orgs: see CqTestAccess */
         compliancequest__SQX_Part_Family__c fam = new compliancequest__SQX_Part_Family__c(Name = 'Test Family');
         insert fam;
 

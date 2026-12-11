@@ -1,7 +1,7 @@
 /** Closing a Field Action, signed by its recall coordinator through CqEsign, and the signature in its audit trail. */
 @IsTest
 private class CqFieldActionCloseTest {
-    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+    @TestSetup static void access() { CqTestAccess.grant(); }   /* fresh orgs: see CqTestAccess */
 
     /** Stands in for CQ's electronic signature: answers as told, records the signature as CQ would, and counts. */
     private class FakeEsig implements CqEsigGateway {

@@ -1,6 +1,6 @@
 @IsTest
 private class CqComplaintTriageTest {
-    @TestSetup static void access() { CqTestAccess.grant(); }   // fresh orgs: see CqTestAccess
+    @TestSetup static void access() { CqTestAccess.grant(); }   /* fresh orgs: see CqTestAccess */
 
     static compliancequest__SQX_Complaint__c draft() {
         String country;
