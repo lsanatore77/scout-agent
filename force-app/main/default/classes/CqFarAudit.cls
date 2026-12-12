@@ -33,7 +33,8 @@ public without sharing class CqFarAudit {
                 fields = new Map<String, Schema.DescribeFieldResult>();
                 for (Schema.SObjectField f : Schema.SObjectType.Field_Action_Review__c.fields.getMap().values()) {
                     Schema.DescribeFieldResult d = f.getDescribe();
-                    if (SKIP.contains(d.getName().toLowerCase()) || d.isCalculated()) { continue; }
+                    // local name: in the package the field is enablement__Review_Draft__c, and the list holds names without the namespace
+                    if (SKIP.contains(d.getLocalName().toLowerCase()) || d.isCalculated()) { continue; }
                     fields.put(d.getName(), d);
                 }
             }
@@ -75,7 +76,7 @@ public without sharing class CqFarAudit {
                 Object a = old.get(d.getName()), b = r.get(d.getName());
                 if (a == b || (a != null && a.equals(b))) { continue; }
                 Field_Action_Review_Audit__c e = entry(r, EDITED);
-                e.Field_Name__c = d.getName(); e.Field_Label__c = d.getLabel().left(255);
+                e.Field_Name__c = d.getLocalName(); e.Field_Label__c = d.getLabel().left(255);
                 e.Old_Value__c = text(a); e.New_Value__c = text(b);
                 out.add(e);
             }

@@ -404,7 +404,11 @@ public with sharing class CqAuditTrail {
      * see keeps showing its id. The entry itself still holds the id, which never changes, so the record stays traceable.
      */
     private static Map<String, String> names(List<Field_Action_Review_Audit__c> rows) {
-        Map<String, Schema.SObjectField> fieldMap = Schema.SObjectType.Field_Action_Review__c.fields.getMap();
+        // by local name (no namespace), the way CqFarAudit stores Field_Name__c
+        Map<String, Schema.SObjectField> fieldMap = new Map<String, Schema.SObjectField>();
+        for (Schema.SObjectField sf : Schema.SObjectType.Field_Action_Review__c.fields.getMap().values()) {
+            fieldMap.put(sf.getDescribe().getLocalName().toLowerCase(), sf);
+        }
         Map<Schema.SObjectType, Set<Id>> byType = new Map<Schema.SObjectType, Set<Id>>();
         for (Field_Action_Review_Audit__c e : rows) {
             if (e.Action__c != CqFarAudit.EDITED || String.isBlank(e.Field_Name__c)) { continue; }

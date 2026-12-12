@@ -44,15 +44,27 @@ public class CqRoleUsers {
             List<String> names = new List<String>(EVERYONE);
             names.addAll(GROUPS.get(role));
             List<SObject> psa = new List<SObject>();
-            List<PermissionSetGroup> groups = [SELECT Id, DeveloperName, Status FROM PermissionSetGroup WHERE DeveloperName IN :names];
-            // In a fresh org (the package build) the groups are still being calculated, and a group must be "Updated" to be assigned.
-            List<Id> notReady = new List<Id>();
-            for (PermissionSetGroup g : groups) { if (g.Status != 'Updated') { notReady.add(g.Id); } }
-            if (!notReady.isEmpty()) { Test.calculatePermissionSetGroup(notReady); }
-            for (PermissionSetGroup g : groups) {
-                SObject a = Schema.getGlobalDescribe().get('PermissionSetAssignment').newSObject();
-                a.put('AssigneeId', u.get('Id')); a.put('PermissionSetGroupId', g.Id);
-                psa.add(a);
+            // A group must be "Updated" to be assigned. In the package build org the groups are still being calculated
+            // (and calculating them there raised an internal Salesforce error), so a group that is not ready is replaced by
+            // the permission sets in it.
+            Set<Id> notReady = new Set<Id>();
+            for (PermissionSetGroup g : [SELECT Id, Status FROM PermissionSetGroup WHERE DeveloperName IN :names]) {
+                if (g.Status == 'Updated') {
+                    SObject a = Schema.getGlobalDescribe().get('PermissionSetAssignment').newSObject();
+                    a.put('AssigneeId', u.get('Id')); a.put('PermissionSetGroupId', g.Id);
+                    psa.add(a);
+                } else { notReady.add(g.Id); }
+            }
+            if (!notReady.isEmpty()) {
+                Set<Id> sets = new Set<Id>();
+                for (PermissionSetGroupComponent c : [SELECT PermissionSetId, PermissionSet.Type FROM PermissionSetGroupComponent
+                                                      WHERE PermissionSetGroupId IN :notReady]) {
+                    if (c.PermissionSet.Type == 'Regular' && sets.add(c.PermissionSetId)) {
+                        SObject a = Schema.getGlobalDescribe().get('PermissionSetAssignment').newSObject();
+                        a.put('AssigneeId', u.get('Id')); a.put('PermissionSetId', c.PermissionSetId);
+                        psa.add(a);
+                    }
+                }
             }
             Database.insert(psa);
         }
