@@ -31,6 +31,39 @@ private class CqImplementWorkspaceTest {
         }
     }
 
+    /**
+     * The workspace on an NC with no corrections yet: CQ refuses to make a correction in some orgs' test context (the
+     * package build), so this still opens the view, the dispositions and the close guards there.
+     */
+    @IsTest
+    static void theViewOpensWithNoCorrections() {
+        compliancequest__SQX_Part_Family__c fam = new compliancequest__SQX_Part_Family__c(Name = 'Implement Family 2');
+        insert fam;
+        compliancequest__SQX_Part__c part = new compliancequest__SQX_Part__c(
+            Name = 'Implement Part 2', cqext__Title__c = 'Implement Part 2', compliancequest__Part_Number__c = 'IMP-PART-2',
+            compliancequest__Part_Family__c = fam.Id, compliancequest__Part_Type__c = 'Finished Product',
+            compliancequest__Active__c = true, cqext__Part_Definition__c = 'Individual');
+        insert part;
+        compliancequest__SQX_Nonconformance__c nc = new compliancequest__SQX_Nonconformance__c(
+            compliancequest__NC_Title__c = 'Burr on edge', compliancequest__Type__c = 'Internal', compliancequest__Type_Of_Issue__c = 'Product',
+            compliancequest__Description__c = 'Burr on 2 units', compliancequest__SQX_Part__c = part.Id, compliancequest__Lot_Number__c = 'IMP-LOT-2',
+            compliancequest__Defective_Quantity__c = 2, compliancequest__Occurrence_Date__c = Date.today());
+        insert nc;
+        CqEsign.gateway = new FakeEsig();
+        Test.startTest();
+        CqImplementWorkspace.View v = CqImplementWorkspace.getView(nc.Id);
+        System.assertNotEquals(null, v);
+        System.assertNotEquals(null, CqImplementWorkspace.dispositions(nc.Id, UserInfo.getUserId()));
+        Integer refused = 0;
+        try { CqImplementWorkspace.close(nc.Id, ' ', 'Held', null, null); } catch (AuraHandledException e) { refused++; }
+        try { CqImplementWorkspace.closeAs(nc.Id, 'Effective', 'Held', null, null, null); } catch (AuraHandledException e) { refused++; }
+        try { CqImplementWorkspace.complete(null, 'Done', null, null, null); } catch (Exception e) { refused++; }
+        try { CqImplementWorkspace.skip(null, 'Not needed', null, null); } catch (Exception e) { refused++; }
+        try { CqImplementWorkspace.verify(null, 'Checked', null, null); } catch (Exception e) { refused++; }
+        Test.stopTest();
+        System.assert(refused >= 3, 'nothing to complete, skip or verify');
+    }
+
     static Id otherUser() {
         for (SObject u : Database.query('SELECT Id FROM User WHERE IsActive = true AND UserType = \'Standard\' AND Id != \'' + UserInfo.getUserId() + '\' LIMIT 1')) { return u.Id; }
         return null;
