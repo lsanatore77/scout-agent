@@ -3,7 +3,7 @@ private class CqIntakeChatClipTest {
 
     @TestSetup
     static void makeRunner() {
-        CqTestAccess.grant();   /* fresh orgs: see CqTestAccess */ CqIntakeTestData.runner(); }
+        CqIntakeTestData.runner(); }
 
     static Event_Question__c question() {
         Event_Question__c q = new Event_Question__c(Active__c = true, Required__c = true, Order__c = 1,

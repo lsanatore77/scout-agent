@@ -3,7 +3,7 @@ private class CqIntakeSetupTest {
 
     @TestSetup
     static void makeRunner() {
-        CqTestAccess.grant();   /* fresh orgs: see CqTestAccess */ CqIntakeTestData.runner(); }
+        CqIntakeTestData.runner(); }
 
     @IsTest
     static void loadsTheDefaultsOnceAndSkipsThemAfter() {

@@ -3,7 +3,7 @@ private class CqEventPartsTest {
 
     @TestSetup
     static void makeRunner() {
-        CqTestAccess.grant();   /* fresh orgs: see CqTestAccess */ CqIntakeTestData.runner(); }
+        CqIntakeTestData.runner(); }
     @IsTest
     static void suggestsAndSearches() {
         System.runAs(CqIntakeTestData.runner()) {

@@ -3,8 +3,7 @@ private class CqEventIntakeTest {
 
     @TestSetup
     static void setup() {
-        CqTestAccess.grant();   /* fresh orgs: see CqTestAccess */
-        System.runAs(CqIntakeTestData.runner()) {
+                System.runAs(CqIntakeTestData.runner()) {
             compliancequest__SQX_Part_Family__c fam = new compliancequest__SQX_Part_Family__c(Name = 'Intake Family');
             insert fam;
             insert CqIntakeTestData.part(new compliancequest__SQX_Part__c(Name = 'Intake Part', compliancequest__Part_Number__c = 'INT-PART-1',
