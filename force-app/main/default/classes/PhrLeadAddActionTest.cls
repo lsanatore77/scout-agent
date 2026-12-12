@@ -63,7 +63,13 @@ private class PhrLeadAddActionTest {
         return new compliancequest__SQX_Part__c(
             Name = name, cqext__Title__c = name, compliancequest__Part_Number__c = partNo,
             compliancequest__Part_Family__c = familyId, compliancequest__Part_Type__c = 'Finished Product',
-            compliancequest__Active__c = true, cqext__Part_Definition__c = 'Individual');
+            compliancequest__Active__c = true, cqext__Part_Definition__c = 'Individual', RecordTypeId = standardPart());
+    }
+    // CQ PLM refuses revisions of a part without a PLM record type; a fresh org gives the admin no default one
+    static Id standardPart() {
+        List<RecordType> rts = [SELECT Id FROM RecordType WHERE SobjectType = 'compliancequest__SQX_Part__c'
+            AND NamespacePrefix = 'cqext' AND DeveloperName = 'CQPLM_Standard_Part' LIMIT 1];
+        return rts.isEmpty() ? null : rts[0].Id;
     }
 
     static compliancequest__SQX_Nonconformance__c newNc(String title, Id partId, String lot) {
