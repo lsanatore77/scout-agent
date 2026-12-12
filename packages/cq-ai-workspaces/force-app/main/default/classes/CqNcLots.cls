@@ -23,7 +23,8 @@ public without sharing class CqNcLots {
     /** Other classes' tests insert NCs with lots and add their own lots; only this class's tests turn it on. */
     @TestVisible static Boolean runInTests = false;
     static Boolean active() { return !Test.isRunningTest() || runInTests; }
-    static Boolean migrating() { return FeatureManagement.checkPermission('compliancequest__SQXDataMigrationCustomPermission'); }
+    // a fresh build org gives the installing admin CQ's data-migration permission: tests that opt in ignore it
+    static Boolean migrating() { return !(Test.isRunningTest() && runInTests) && FeatureManagement.checkPermission('compliancequest__SQXDataMigrationCustomPermission'); }
 
     /** Before update: the lot is fixed from Implement on. */
     public static void beforeUpdate(List<compliancequest__SQX_Nonconformance__c> rows, Map<Id, compliancequest__SQX_Nonconformance__c> old) {

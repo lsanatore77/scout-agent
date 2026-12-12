@@ -29,7 +29,8 @@ public without sharing class CqNcAutoTriage {
     /** After insert: sends the new Draft NCs to Triage, unless a caller has deferred it. */
     public static void afterInsert(List<compliancequest__SQX_Nonconformance__c> rows) {
         if (Test.isRunningTest() && !runInTests) { return; }
-        if (deferred || FeatureManagement.checkPermission('compliancequest__SQXDataMigrationCustomPermission')) { return; }
+        // a fresh build org gives the installing admin CQ's data-migration permission: tests that opt in ignore it
+        if (deferred || (!Test.isRunningTest() && FeatureManagement.checkPermission('compliancequest__SQXDataMigrationCustomPermission'))) { return; }
         Set<Id> ids = new Set<Id>();
         for (compliancequest__SQX_Nonconformance__c n : rows) {
             if (eligible(n)) { ids.add(n.Id); }

@@ -50,4 +50,8 @@
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
     <pageAccesses><apexPage>PhrLeadReportPDF</apexPage><enabled>true</enabled></pageAccesses>
+    <recordTypeVisibilities><recordType>compliancequest__SQX_Part__c.cqext__CQPLM_Standard_Part</recordType><visible>true</visible></recordTypeVisibilities>
+    <recordTypeVisibilities><recordType>compliancequest__SQX_Part__c.cqext__CQPLM_Concept_Part</recordType><visible>true</visible></recordTypeVisibilities>
+    <recordTypeVisibilities><recordType>cqext__CQPLM_Part_Change__c.cqext__CQPLM_Part_Revision</recordType><visible>true</visible></recordTypeVisibilities>
+    <recordTypeVisibilities><recordType>cqext__CQPLM_Part_Change__c.cqext__CQPLM_Part_Alternate</recordType><visible>true</visible></recordTypeVisibilities>
 </PermissionSet>
