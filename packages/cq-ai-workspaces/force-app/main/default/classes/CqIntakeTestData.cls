@@ -16,9 +16,10 @@ public class CqIntakeTestData {
     public static User runner() {
         List<User> existing = [SELECT Id FROM User WHERE Username LIKE :(RUNNER_PREFIX + '%') AND IsActive = true LIMIT 1];
         if (!existing.isEmpty()) { return existing[0]; }
-        // our object and field permission sets (the Mobile Intake ones were folded into CQ.AI Workspaces); in the package
-        // build org they are the package's, and a separate runner keeps the tests from running as the build's own user
-        List<PermissionSet> sets = [SELECT Id FROM PermissionSet WHERE Name IN :CqTestAccess.SETS AND NamespacePrefix != null];
+        // The old Mobile Intake permission sets: not in CQ.AI Workspaces, so the tests run as the running user, which the
+        // package build gives our permission sets (apexTestAccess). A separate System Administrator runner was tried on
+        // 11 Dec and failed there: CQ's PLM record types are not available to a new admin user in the build org.
+        List<PermissionSet> sets = [SELECT Id FROM PermissionSet WHERE Name IN ('CQ_Mobile_Intake_User', 'CQ_Mobile_Intake_Admin')];
         User me = new User(Id = UserInfo.getUserId());
         if (sets.isEmpty()) { return me; }
         Profile admin = [SELECT Id FROM Profile WHERE PermissionsModifyAllData = true AND UserType = 'Standard' ORDER BY CreatedDate LIMIT 1];
