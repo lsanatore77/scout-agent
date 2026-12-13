@@ -61,8 +61,12 @@ record types. What fixed it:
 - `unpackagedMetadata` (`packages/cq-ai-workspaces/unpackaged`, build org only, never in the package):
   - an `Admin` profile with CQ's PLM Part, PLM Part Change and Investigation record types visible;
   - stand-ins for the CQ16AISnap snapshot's 16 broken sample tests (only matters for snapshot builds).
-- A profile in `unpackaged` did NOT make CQ's PLM record types available (Part Revision inserts still failed with
-  `CQPLM_RecordType_Unavailable`). The record types are now in PHR_Lead_Access, which `apexTestAccess` assigns.
+- In a fresh org the admin can use almost none of CQ's ~150 record types (CQ's own setup grants them in dev and the
+  snapshot). CQ PLM's Part Revision trigger then fails with `CQPLM_RecordType_Unavailable` (it creates other CQ
+  records behind the scenes). Fix: permission set CQAI_CQ_Record_Types (every CQ record type, no record access),
+  assigned to the test user through `apexTestAccess`. Giving the part itself a record type was not enough.
+- To see what fails without a 2-hour build, run `scripts/release-check-and-build.ps1`: a fresh scratch org that
+  reproduces the build org exactly (same 29 failures), then the build itself when the tests are clean.
 - In a plain build org the admin has CQ's data-migration permission (`SQXDataMigrationCustomPermission`), which
   switches off CqNcLots and CqNcAutoTriage. Both ignore it in tests that set `runInTests`.
 - Role test users (CqRoleUsers): a permission set group that is not "Updated" is replaced by its permission sets.

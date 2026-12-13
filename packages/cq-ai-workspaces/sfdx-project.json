@@ -46,7 +46,8 @@
           "Field_Actions_User",
           "PHR_Lead_Access",
           "CqDocComment_Access",
-          "Serial_Numbers"
+          "Serial_Numbers",
+          "CQAI_CQ_Record_Types"
         ]
       },
       "unpackagedMetadata": {
