@@ -94,3 +94,12 @@ This found the CqRoleAccessTest errors and measured coverage (75.1%) in 20 minut
 The first passing build measured exactly 75.00%. Biggest remaining gaps (December 2026): CqImplementWorkspace,
 DigitalThreadBatchService, CqDocNew, CqDecisionTree, CqCloseFlow, the document screens. Add tests before the next
 version so a small change does not drop it under 75%.
+
+## After the first install (13 December 2026)
+
+- Invocable actions must be `global` (class, inner Request/Result classes, `@InvocableVariable` fields and the method)
+  or agents in a subscriber org cannot see them. Four were `public` in 0.1.0.3; fixed for the next version.
+- Subscriber orgs that had our code deployed unmanaged before keep both copies; agents keep pointing at the old ones
+  until each action is re-pointed or the agent script is re-pasted with `apex://enablement__...` targets.
+- Credentials created in the subscriber org need "Allowed Namespaces for Callouts: enablement" on the Named Credential.
+- The full post-install steps are in `docs/POST_INSTALL_SETUP.md`.

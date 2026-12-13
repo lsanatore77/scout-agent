@@ -17,53 +17,53 @@
  * the report resolves related records itself. Start Date and End Date are
  * new, optional inputs.
  */
-public without sharing class GenerateAssociatedItemsReportAction {
+global without sharing class GenerateAssociatedItemsReportAction {
 
     public class ReportException extends Exception {}
 
-    public class Request {
+    global class Request {
         @InvocableVariable(label='Target Record Id' description='The Complaint to report on. The PDF is attached to this record.' required=true)
-        public Id targetRecordId;
+        global Id targetRecordId;
 
         @InvocableVariable(label='Report Title' required=false)
-        public String reportTitle;
+        global String reportTitle;
 
         @InvocableVariable(label='Start Date' description='Optional. Only include related records created on or after this date.' required=false)
-        public Date startDate;
+        global Date startDate;
 
         @InvocableVariable(label='End Date' description='Optional. Only include related records created on or before this date.' required=false)
-        public Date endDate;
+        global Date endDate;
 
         // ---- Retained so existing Flows keep working; no longer used. ----
         @InvocableVariable(label='Nonconformance Ids' description='No longer used. Related records are resolved from the Complaint.' required=false)
-        public List<Id> nonconformanceIds;
+        global List<Id> nonconformanceIds;
 
         @InvocableVariable(label='CAPA Ids' description='No longer used. Related records are resolved from the Complaint.' required=false)
-        public List<Id> capaIds;
+        global List<Id> capaIds;
 
         @InvocableVariable(label='Change Order Ids' description='No longer used. Related records are resolved from the Complaint.' required=false)
-        public List<Id> changeOrderIds;
+        global List<Id> changeOrderIds;
 
         @InvocableVariable(label='Inspection Ids' description='No longer used. Related records are resolved from the Complaint.' required=false)
-        public List<Id> inspectionIds;
+        global List<Id> inspectionIds;
 
         @InvocableVariable(label='Primary Part Id' description='No longer used. The Primary Part is resolved from the Complaint.' required=false)
-        public Id primaryPartId;
+        global Id primaryPartId;
     }
 
-    public class Response {
+    global class Response {
         @InvocableVariable(label='Success')
-        public Boolean success;
+        global Boolean success;
 
         @InvocableVariable(label='ContentDocument Id')
-        public Id contentDocumentId;
+        global Id contentDocumentId;
 
         @InvocableVariable(label='Error Message')
-        public String errorMessage;
+        global String errorMessage;
     }
 
     @InvocableMethod(label='Generate Associated Items Report PDF' description='Builds the Complaint Investigation Report PDF (saved Draft Investigation Summary plus associated items) and attaches it to the Complaint')
-    public static List<Response> generateReport(List<Request> requests) {
+    global static List<Response> generateReport(List<Request> requests) {
         List<Response> results = new List<Response>();
 
         for (Request req : requests) {

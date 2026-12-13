@@ -2,31 +2,31 @@
  * Agent action: looks up a ComplianceQuest Complaint by its complaint number so
  * the agent can work from a number the user types instead of a record Id.
  */
-public with sharing class FindComplaintForSummary {
+global with sharing class FindComplaintForSummary {
 
     static final String COMPLAINT_OBJ = 'compliancequest__SQX_Complaint__c';
 
-    public class Request {
+    global class Request {
         @InvocableVariable(required=true label='Complaint Number'
             description='The complaint number shown on the record, for example COMP-0001.')
-        public String complaintNumber;
+        global String complaintNumber;
     }
 
-    public class Result {
+    global class Result {
         @InvocableVariable(label='Complaint Record Id')
-        public Id complaintId;
+        global Id complaintId;
 
         @InvocableVariable(label='Complaint Number')
-        public String complaintNumber;
+        global String complaintNumber;
 
         @InvocableVariable(label='Found')
-        public Boolean found;
+        global Boolean found;
     }
 
     @InvocableMethod(
         label='Find Complaint by Number'
         description='Finds a Complaint record by its complaint number and returns its record Id.')
-    public static List<Result> find(List<Request> requests) {
+    global static List<Result> find(List<Request> requests) {
         Set<String> numbers = new Set<String>();
         for (Request req : requests) {
             if (String.isNotBlank(req.complaintNumber)) {

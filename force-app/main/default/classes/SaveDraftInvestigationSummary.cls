@@ -15,33 +15,33 @@
  *
  * The class keeps its original API name so existing agent scripts keep working.
  */
-public with sharing class SaveDraftInvestigationSummary {
+global with sharing class SaveDraftInvestigationSummary {
 
     static final String COMPLAINT_OBJ = 'compliancequest__SQX_Complaint__c';
     static final String SUMMARY_FIELD = 'Draft_Investigation_Summaries__c';
 
-    public class Request {
+    global class Request {
         @InvocableVariable(required=true label='Record Id'
             description='Record Id of the Complaint or its Product History Review. A CQ Task or Investigation Id also works: its complaint is used.')
-        public Id complaintId;
+        global Id complaintId;
 
         @InvocableVariable(required=true label='Summary'
             description='Full text of the PHR Summary to save. Markdown (bold, bullets, numbered lists, headings) or simple HTML is kept as formatting.')
-        public String summary;
+        global String summary;
     }
 
-    public class Result {
+    global class Result {
         @InvocableVariable(label='Success')
-        public Boolean success;
+        global Boolean success;
 
         @InvocableVariable(label='Message')
-        public String message;
+        global String message;
     }
 
     @InvocableMethod(
         label='Save PHR Summary'
         description='Saves the PHR Summary to the Complaint, to the Summary field of its Product History Review, and copies it to the primary investigation as a starting point. Keeps bold text, bullet points and other formatting.')
-    public static List<Result> save(List<Request> requests) {
+    global static List<Result> save(List<Request> requests) {
         List<Result> results = new List<Result>();
         List<SObject> updates = new List<SObject>();
         List<Integer> updateIndex = new List<Integer>();

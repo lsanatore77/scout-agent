@@ -7,36 +7,36 @@
  * The prompt wording lives in Prompt Builder, so it can be edited there without
  * changing this class.
  */
-public with sharing class GenerateDraftInvestigationSummary {
+global with sharing class GenerateDraftInvestigationSummary {
 
     @TestVisible static final String TEMPLATE_NAME = 'Complaint_Draft_Investigation_Summary';
     @TestVisible static String mockResponse;
 
-    public class Request {
+    global class Request {
         @InvocableVariable(required=true label='Complaint Record Id'
             description='Record Id of the Complaint to summarize. A Product History Review, CQ Task or Investigation Id also works: its complaint is used.')
-        public Id complaintId;
+        global Id complaintId;
 
         @InvocableVariable(label='Save to Complaint'
             description='When true, the summary is also saved to the PHR Summary on the Complaint and the Summary on its Product History Review.')
-        public Boolean saveToRecord;
+        global Boolean saveToRecord;
     }
 
-    public class Result {
+    global class Result {
         @InvocableVariable(label='PHR Summary')
-        public String summary;
+        global String summary;
 
         @InvocableVariable(label='Saved')
-        public Boolean saved;
+        global Boolean saved;
 
         @InvocableVariable(label='Message')
-        public String message;
+        global String message;
     }
 
     @InvocableMethod(
         label='Generate PHR Summary'
         description='Reads every field on a Complaint and its linked Product History Reviews and checklist items, and generates the PHR Summary. Works from the Complaint or its Product History Review. Can optionally save it.')
-    public static List<Result> generate(List<Request> requests) {
+    global static List<Result> generate(List<Request> requests) {
         List<Result> results = new List<Result>();
         List<SaveDraftInvestigationSummary.Request> toSave = new List<SaveDraftInvestigationSummary.Request>();
         Map<Integer, Integer> saveIndex = new Map<Integer, Integer>();
