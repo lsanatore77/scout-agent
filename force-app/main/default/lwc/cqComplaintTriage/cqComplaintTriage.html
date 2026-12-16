@@ -53,7 +53,7 @@
                     <div class="cq-sec-head"><h3 class="cq-step-title nom">Possible Duplicates</h3><template if:true={hasDups}><span class="cq-sec-count">{dups.length} found</span></template></div>
                     <template if:true={hasDups}>
                         <div class="cq-tblwrap"><table class="cq-tbl dups">
-                            <thead><tr><th scope="col">Complaint</th><th scope="col">What Happened</th><th scope="col">Customer</th><th scope="col">Part</th>
+                            <thead><tr><th scope="col">Complaint</th><th scope="col">Description</th><th scope="col">Customer</th><th scope="col">Part</th>
                                 <th scope="col">Lot</th><th scope="col">Aware</th><th scope="col">Status</th><th scope="col"><span class="slds-assistive-text">Action</span></th></tr></thead>
                             <tbody>
                                 <template for:each={dups} for:item="d">
