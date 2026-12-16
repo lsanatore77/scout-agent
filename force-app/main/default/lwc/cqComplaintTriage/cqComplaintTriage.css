@@ -21,7 +21,11 @@
 .factline strong { color: var(--cq-ink); }
 .answers { display: grid; grid-template-columns: minmax(0, 24rem) auto; gap: var(--cq-s1) var(--cq-s5); font-size: var(--cq-fs-meta); }
 .aa { font-weight: 700; }
-.duprow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cq-s3); padding: var(--cq-s3) 0; border-top: 1px solid var(--cq-line); font-size: var(--cq-fs-meta); }
+.dups td { vertical-align: middle; }
+.dups .nowrap { white-space: nowrap; }
+.dups .what { min-width: 16rem; }
+.dups .cust { min-width: 11rem; }
+.dups .same { display: block; color: var(--cq-muted); font-size: var(--cq-fs-sm); }
 .decide { display: flex; flex-direction: column; }
 .dsec { display: flex; flex-direction: column; gap: var(--cq-s3); padding: var(--cq-s5) 0; border-top: 1px solid var(--cq-line); }
 .cq-ai-card + .dsec { margin-top: var(--cq-s5); }

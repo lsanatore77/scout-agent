@@ -16,6 +16,9 @@ public with sharing class CqComplaintWorkspace {
         @AuraEnabled public Id id; @AuraEnabled public String name; @AuraEnabled public String line;
         @AuraEnabled public String status; @AuraEnabled public Boolean fromCq = false; @AuraEnabled public Boolean sameLot = false;
         @AuraEnabled public Boolean samePart = false; @AuraEnabled public Integer score = 0;
+        // the table's columns (Possible Duplicates); line stays for the pickers
+        @AuraEnabled public String title; @AuraEnabled public String customer; @AuraEnabled public String part;
+        @AuraEnabled public String lot; @AuraEnabled public Date aware; @AuraEnabled public String partName;
     }
     /** Field Action Review on the complaint, as on an NC: CQ.AI suggests, the person decides. Saved as soon as it is chosen. */
     public class FieldAction {
@@ -178,8 +181,8 @@ public with sharing class CqComplaintWorkspace {
         List<Dup> out = new List<Dup>();
         for (compliancequest__SQX_Complaint__c o : [
                 SELECT Id, Name, compliancequest__Complaint_Title__c, compliancequest__Status__c, compliancequest__Lot_Number__c,
-                    compliancequest__SQX_Part__c, compliancequest__SQX_Part__r.Name, compliancequest__SQX_Account__c,
-                    compliancequest__SQX_Account__r.Name, compliancequest__Aware_Date__c
+                    compliancequest__SQX_Part__c, compliancequest__SQX_Part__r.Name, compliancequest__SQX_Part__r.compliancequest__Part_Number__c,
+                    compliancequest__SQX_Account__c, compliancequest__SQX_Account__r.Name, compliancequest__Aware_Date__c
                 FROM compliancequest__SQX_Complaint__c
                 WHERE Id != :c.Id AND compliancequest__Status__c != 'Void'
                     AND (Id IN :cqIds OR (compliancequest__Lot_Number__c != null AND compliancequest__Lot_Number__c = :lot)
@@ -198,6 +201,13 @@ public with sharing class CqComplaintWorkspace {
             if (String.isNotBlank(o.compliancequest__Lot_Number__c)) { bits.add('Lot ' + o.compliancequest__Lot_Number__c); }
             if (o.compliancequest__Aware_Date__c != null) { bits.add(o.compliancequest__Aware_Date__c.format()); }
             d.line = String.join(bits, ' · ') + (String.isBlank(o.compliancequest__Complaint_Title__c) ? '' : ' — ' + o.compliancequest__Complaint_Title__c);
+            d.title = o.compliancequest__Complaint_Title__c;
+            d.customer = o.compliancequest__SQX_Account__r == null ? null : o.compliancequest__SQX_Account__r.Name;
+            // the part number keeps the column narrow, as in the header; the full name shows on hover
+            d.partName = o.compliancequest__SQX_Part__r == null ? null : o.compliancequest__SQX_Part__r.Name;
+            d.part = o.compliancequest__SQX_Part__r == null ? null
+                : (String.isNotBlank(o.compliancequest__SQX_Part__r.compliancequest__Part_Number__c) ? o.compliancequest__SQX_Part__r.compliancequest__Part_Number__c : d.partName);
+            d.lot = o.compliancequest__Lot_Number__c; d.aware = o.compliancequest__Aware_Date__c;
             if (d.score >= 3 || d.fromCq) { out.add(d); }
         }
         for (Integer a = 1; a < out.size(); a++) { Dup k = out[a]; Integer b = a - 1; while (b >= 0 && out[b].score < k.score) { out[b + 1] = out[b]; b--; } out[b + 1] = k; }

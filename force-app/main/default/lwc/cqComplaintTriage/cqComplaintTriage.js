@@ -159,7 +159,14 @@ export default class CqComplaintTriage extends NavigationMixin(LightningElement)
     }
     handleGapSaved() { this.notice = 'Saved.'; this.refresh(); }
     handleGapError(event) { this.error = (event.detail && event.detail.message) || 'CQ did not save it.'; }
-    get dups() { return (this.v.dups || []).map((d) => ({ ...d, href: '/lightning/r/' + d.id + '/view' })); }
+    /** Possible Duplicates as a table (Lou, 15 Dec 2026): one column per fact; the shared lot is bold and marked. */
+    get dups() {
+        return (this.v.dups || []).map((d) => ({
+            ...d, href: '/lightning/r/' + d.id + '/view',
+            titleText: d.title || '—', customerText: d.customer || '—', partText: d.part || '—', lotText: d.lot || '—',
+            lotCls: d.sameLot ? 'b' : ''
+        }));
+    }
     get hasDups() { return this.dups.length > 0; }
     handleLinkDup(event) {
         this.resolution = 'Duplicate';
