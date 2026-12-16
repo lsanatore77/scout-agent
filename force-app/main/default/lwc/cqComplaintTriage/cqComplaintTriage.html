@@ -24,10 +24,9 @@
                 <p class="cq-step-instr">Read what was reported. Fill in anything CQ still needs before you decide.</p>
                 <section class="cq-sec first">
                     <div class="story">
-                        <span class="eyebrow">What happened</span>
+                        <span class="cq-grouplabel">Description</span>
                         <h2 class="wtitle">{v.title}</h2>
                         <p class="wdesc">{v.description}</p>
-                        <template if:true={hasAsReported}><details class="cq-know"><summary>As reported (the person's own words)</summary><p class="cq-para">{t.asReported}</p></details></template>
                         <template if:true={hasAnswers}>
                             <div class="chips" aria-label="Reportability answers">
                                 <template for:each={answerChips} for:item="c"><span key={c.k} class={c.cls}>{c.label}</span></template>
