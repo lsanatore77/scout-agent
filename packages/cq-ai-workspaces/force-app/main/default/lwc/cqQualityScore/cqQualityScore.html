@@ -1,0 +1,58 @@
+<template>
+    <template if:true={error}><div class="cq-msg crit">{error}</div></template>
+    <template if:true={ready}>
+        <section class="wrap" aria-label="Record quality">
+            <div class={barCls}>
+                <span class={pillCls} title={s.band}>{s.score}</span>
+                <span class="qtext">
+                    {s.summary}
+                    <template if:true={hasFixes}>
+                        <span class="links">
+                            <template for:each={fixLinks} for:item="f">
+                                <span key={f.key}><template if:true={f.sep}><span class="sep" aria-hidden="true">·</span></template><button class="cq-link" data-key={f.key} onclick={openFix}>{f.label}</button></span>
+                            </template>
+                        </span>
+                    </template>
+                </span>
+                <button class="cq-link" onclick={toggle} aria-expanded={open}>{toggleLabel}</button>
+            </div>
+            <template if:true={open}>
+                <div class="cq-tblwrap"><table class="cq-tbl checks">
+                    <thead><tr><th scope="col">Check</th><th scope="col">Result</th><th scope="col" class="num">Points</th><th scope="col">Checked by</th></tr></thead>
+                    <tbody>
+                        <template for:each={rows} for:item="k">
+                            <tr key={k.key}>
+                                <td class="what">
+                                    <div class="cname">{k.label}</div>
+                                    <div class="obs">{k.observation}</div>
+                                    <template if:true={k.hasFix}>
+                                        <div class="fix"><strong>Fix:</strong> {k.fix}
+                                            <template if:true={k.canEdit}><template if:false={k.isEditing}> <button class="cq-link" data-key={k.key} onclick={startEdit}>Fix it here</button></template></template>
+                                            <template if:true={k.canDecide}> <button class="cq-link" onclick={decide}>Go to Decide</button></template>
+                                        </div>
+                                    </template>
+                                    <template if:true={k.isEditing}>
+                                        <lightning-record-edit-form record-id={recordId} object-api-name="compliancequest__SQX_Complaint__c" onsuccess={saved} onerror={saveError}>
+                                            <div class="cq-formgrid">
+                                                <template for:each={k.fields} for:item="f"><lightning-input-field key={f} field-name={f}></lightning-input-field></template>
+                                            </div>
+                                            <div class="formbtns">
+                                                <lightning-button variant="brand" type="submit" label="Save"></lightning-button>
+                                                <lightning-button label="Cancel" onclick={cancelEdit}></lightning-button>
+                                            </div>
+                                        </lightning-record-edit-form>
+                                    </template>
+                                </td>
+                                <td><span class={k.resultCls}>{k.result}</span></td>
+                                <td class="num">{k.points}</td>
+                                <td class="by">{k.by}</td>
+                            </tr>
+                        </template>
+                    </tbody>
+                    <tfoot><tr><td class="b">Score {s.score} · {s.band}</td><td></td><td class="num b">{pointsLine}</td><td></td></tr></tfoot>
+                </table></div>
+                <p class="note">Checks and weights are set in Setup under Quality Check. Each change to the score is saved for reporting.</p>
+            </template>
+        </section>
+    </template>
+</template>

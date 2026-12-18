@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>The checks behind the CQ.AI Record Quality score: one row per check, by record kind and stage. An admin can change a check's Weight or turn it off with Active; no code change needed. The check itself (what it looks at) is in code, matched by the row's API name.</description>
+    <label>Quality Check</label>
+    <pluralLabel>Quality Checks</pluralLabel>
+    <visibility>Public</visibility>
+</CustomObject>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Weight__c</fullName>
+    <description>Points the check is worth. The score is points earned out of the points of the checks that apply, as a percentage, so weights need not add up to 100.</description>
+    <fieldManageability>SubscriberControlled</fieldManageability>
+    <label>Weight</label>
+    <precision>3</precision>
+    <scale>0</scale>
+    <required>false</required>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>CQ.AI Record Quality: one row each time a record's score changes, with the stage, score, band and the checks that failed. Kept so scores can be rolled up by manufacturing site, manufactured date, owner or product over time.</description>
+    <enableActivities>false</enableActivities>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Quality Score</label>
+    <nameField>
+        <displayFormat>QS-{000000}</displayFormat>
+        <label>Quality Score Number</label>
+        <startingNumber>1</startingNumber>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Quality Scores</pluralLabel>
+    <sharingModel>ReadWrite</sharingModel>
+    <visibility>Public</visibility>
+</CustomObject>

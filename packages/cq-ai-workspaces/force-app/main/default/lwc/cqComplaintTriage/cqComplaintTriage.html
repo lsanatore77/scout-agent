@@ -48,7 +48,7 @@
                         </lightning-record-edit-form>
                     </section>
                 </template>
-                <template if:false={hasGaps}><div class="cq-msg pos">Nothing missing. Everything CQ needs to finish triage is filled in.</div></template>
+                <c-cq-quality-score record-id={recordId} onqualityaction={handleQualityAction} onqualitysaved={handleQualitySaved}></c-cq-quality-score>
                 <section class="cq-sec">
                     <div class="cq-sec-head"><h3 class="cq-step-title nom">Possible Duplicates</h3><template if:true={hasDups}><span class="cq-sec-count">{dups.length} found</span></template></div>
                     <template if:true={hasDups}>

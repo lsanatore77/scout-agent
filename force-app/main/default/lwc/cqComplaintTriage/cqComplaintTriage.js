@@ -157,7 +157,11 @@ export default class CqComplaintTriage extends NavigationMixin(LightningElement)
             { k: 'f', pre: 'From ', val: this.dash(t.country), post: '' }
         ];
     }
-    handleGapSaved() { this.notice = 'Saved.'; this.refresh(); }
+    handleGapSaved() { this.notice = 'Saved.'; this.refresh(); this.rescore(); }
+    /** Record Quality (Lou, 17 Dec 2026): its fix links save on the complaint, or open the Decide step. */
+    handleQualitySaved() { this.notice = 'Saved.'; this.refresh(); }
+    handleQualityAction(event) { if (event.detail && event.detail.action === 'decide') { this.go(1); } }
+    rescore() { const q = this.template.querySelector('c-cq-quality-score'); if (q) { q.refresh(); } }
     handleGapError(event) { this.error = (event.detail && event.detail.message) || 'CQ did not save it.'; }
     /** Possible Duplicates as a table (Lou, 15 Dec 2026): one column per fact; the shared lot is bold and marked. */
     get dups() {

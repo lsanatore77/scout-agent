@@ -1,0 +1,22 @@
+@import 'c/cqStyles';
+
+/* CQ.AI Record Quality (Lou, 17 Dec 2026): mockup B, the compact line, on cqStyles tokens and the shared table. */
+:host { display: block; }
+.wrap { display: flex; flex-direction: column; gap: var(--cq-s3); }
+.qbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cq-s3); padding: 0.625rem 0.875rem; border-radius: var(--cq-r-card); border: 1px solid var(--cq-line); font-size: var(--cq-fs-para); line-height: 1.45; color: var(--cq-ink); }
+.qbar.todo { background: var(--cq-warn-bg); border-color: var(--cq-warn-line); }
+.qbar.ok { background: var(--cq-pos-bg); border-color: var(--cq-pos-line); }
+.qtext { flex: 1 1 22rem; min-width: 0; }
+.links { margin-left: var(--cq-s1); }
+.sep { margin: 0 var(--cq-s2); color: var(--cq-muted); }
+.qbar .cq-link { font-size: var(--cq-fs-para); white-space: normal; }
+.checks td { vertical-align: top; }
+.checks .what { min-width: 18rem; }
+.cname { font-weight: 600; }
+.obs { margin-top: 2px; font-size: var(--cq-fs-meta); color: var(--cq-muted); }
+.fix { margin-top: 4px; font-size: var(--cq-fs-meta); color: var(--cq-ink); }
+.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.by { font-size: var(--cq-fs-meta); color: var(--cq-muted); white-space: nowrap; }
+.b { font-weight: 700; }
+.formbtns { display: flex; gap: var(--cq-s2); margin-top: var(--cq-s2); }
+.note { margin: 0; font-size: var(--cq-fs-sm); color: var(--cq-muted); }
