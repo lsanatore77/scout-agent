@@ -12,11 +12,20 @@
  *   otherwise Collecting (tracked, not scored). A Manual Target always wins over the calculated one.
  * - Each month is scored with the spreadsheet's formulas: Model - STDV (positive and negative) and Model - Bucketing.
  *   The tests check the spreadsheet's own example numbers.
+ * Sites are Site records (Quality_Site__c), reached by lookups only (Lou, 22 Dec 2026): each measure's Site Field is a
+ * path that ends at a Site lookup, e.g. a complaint's Manufacturing_Location__r.Quality_Site__c, or an NC's
+ * compliancequest__SQX_Location__r.Quality_Site__c. A record with no site is Unassigned. Inside the engine a site is the
+ * Site's Id as text, or Unassigned; targets and results store the Site lookup.
  * Runs without sharing: it counts every record so every manager sees the same scorecard.
  */
 public without sharing class CqMeasureEngine {
 
     public static final String UNASSIGNED = 'Unassigned';
+
+    /** A site as the engine keys it: the Site's Id, or Unassigned. */
+    public static String siteKeyOf(Id siteId) { return siteId == null ? UNASSIGNED : String.valueOf(siteId); }
+    /** The Site lookup for a key: null for Unassigned. */
+    public static Id siteIdOf(String key) { return String.isBlank(key) || key == UNASSIGNED ? null : Id.valueOf(key); }
     public static final String HIGHER_BETTER = 'Higher is better';
     public static final String MODEL_SD = 'Standard Deviation';
     public static final String SRC_CQ = 'CQ history', SRC_IMPORTED = 'Imported history', SRC_MANUAL = 'Manual';
@@ -131,7 +140,7 @@ public without sharing class CqMeasureEngine {
             Date d = asDate(valueAt(s, m.Date_Field__c));
             if (d == null) { continue; }
             Object siteVal = valueAt(s, m.Site_Field__c);
-            String site = siteVal == null || String.isBlank(String.valueOf(siteVal)) ? UNASSIGNED : String.valueOf(siteVal);
+            String site = siteVal instanceof Id ? siteKeyOf((Id) siteVal) : UNASSIGNED;   // a Site lookup, never a text value
             Agg a = bucket(out, site, d.toStartOfMonth());
             String kind = m.Kind__c;
             if (kind == 'Count') { a.n++; }
@@ -242,17 +251,17 @@ public without sharing class CqMeasureEngine {
         Map<String, Map<Date, Agg>> data = collect(m, lookStart, lastMonth.addMonths(1).addDays(-1));
 
         Map<String, Measure_Result__c> existing = new Map<String, Measure_Result__c>();
-        for (Measure_Result__c r : [SELECT Id, Unique_Key__c, Site__c, Period_Start__c, Value__c, Source__c FROM Measure_Result__c
+        for (Measure_Result__c r : [SELECT Id, Unique_Key__c, Quality_Site__c, Period_Start__c, Value__c, Source__c FROM Measure_Result__c
                                     WHERE Measure__c = :m.Id AND Period_Start__c >= :lookStart AND Period_Start__c <= :lastMonth]) {
             existing.put(r.Unique_Key__c, r);
         }
         Map<String, Measure_Target__c> targets = new Map<String, Measure_Target__c>();
-        for (Measure_Target__c t : [SELECT Id, Unique_Key__c, Site__c, Manual_Target__c, Target_Method__c FROM Measure_Target__c WHERE Measure__c = :m.Id AND Year__c = :year]) {
+        for (Measure_Target__c t : [SELECT Id, Unique_Key__c, Quality_Site__c, Manual_Target__c, Target_Method__c FROM Measure_Target__c WHERE Measure__c = :m.Id AND Year__c = :year]) {
             targets.put(t.Unique_Key__c, t);
         }
         Set<String> sites = new Set<String>(data.keySet());
-        for (Measure_Result__c r : existing.values()) { sites.add(r.Site__c); }
-        for (Measure_Target__c t : targets.values()) { sites.add(t.Site__c); }
+        for (Measure_Result__c r : existing.values()) { sites.add(siteKeyOf(r.Quality_Site__c)); }
+        for (Measure_Target__c t : targets.values()) { sites.add(siteKeyOf(t.Quality_Site__c)); }
 
         List<Measure_Target__c> targetRows = new List<Measure_Target__c>();
         Map<String, List<Measure_Result__c>> resultsBySite = new Map<String, List<Measure_Result__c>>();
@@ -280,11 +289,11 @@ public without sharing class CqMeasureEngine {
                     if (imported) { usedImported = true; continue; }   // imported history stays as it is
                 }
                 Agg a2 = months.get(mo);
-                rows.add(new Measure_Result__c(Unique_Key__c = key, Measure__c = m.Id, Site__c = site, Period_Start__c = mo, Value__c = v,
+                rows.add(new Measure_Result__c(Unique_Key__c = key, Measure__c = m.Id, Quality_Site__c = siteIdOf(site), Period_Start__c = mo, Value__c = v,
                     Items__c = a2 == null ? 0 : a2.n, Source__c = imported ? 'Imported' : 'Calculated', Weight__c = m.Weight__c));
             }
             String tKey = m.Measure_Key__c + '|' + site + '|' + year;
-            Measure_Target__c t = new Measure_Target__c(Unique_Key__c = tKey, Measure__c = m.Id, Site__c = site, Year__c = year,
+            Measure_Target__c t = new Measure_Target__c(Unique_Key__c = tKey, Measure__c = m.Id, Quality_Site__c = siteIdOf(site), Year__c = year,
                 Months_Used__c = history.size(), Set_On__c = Datetime.now());
             Measure_Target__c old = targets.get(tKey);
             Decimal manual = old == null ? null : old.Manual_Target__c;
@@ -336,7 +345,7 @@ public without sharing class CqMeasureEngine {
         }
         upsert targetRows Measure_Target__c.Unique_Key__c;
         Map<String, Id> targetIds = new Map<String, Id>();
-        for (Measure_Target__c t : targetRows) { targetIds.put(t.Site__c, t.Id); }
+        for (Measure_Target__c t : targetRows) { targetIds.put(siteKeyOf(t.Quality_Site__c), t.Id); }
         List<Measure_Result__c> all = new List<Measure_Result__c>();
         for (String site : resultsBySite.keySet()) {
             for (Measure_Result__c r : resultsBySite.get(site)) {
@@ -345,6 +354,14 @@ public without sharing class CqMeasureEngine {
             }
         }
         upsert all Measure_Result__c.Unique_Key__c;
+        // Months a site no longer has figures for (a record moved to another site, say): calculated rows only, never imported ones
+        Set<String> made = new Set<String>();
+        for (Measure_Result__c r : all) { made.add(r.Unique_Key__c); }
+        List<Measure_Result__c> stale = new List<Measure_Result__c>();
+        for (Measure_Result__c r : existing.values()) {
+            if (r.Source__c != 'Imported' && !made.contains(r.Unique_Key__c)) { stale.add(r); }
+        }
+        if (!stale.isEmpty()) { delete stale; }
     }
 
     /** The first month the site has any figures, so a count measure fills 0 only from then on. */
@@ -352,7 +369,7 @@ public without sharing class CqMeasureEngine {
         Date first;
         for (Date d : months.keySet()) { if (first == null || d < first) { first = d; } }
         for (Measure_Result__c r : existing.values()) {
-            if (r.Site__c == site && r.Source__c == 'Imported' && (first == null || r.Period_Start__c < first)) { first = r.Period_Start__c; }
+            if (siteKeyOf(r.Quality_Site__c) == site && r.Source__c == 'Imported' && (first == null || r.Period_Start__c < first)) { first = r.Period_Start__c; }
         }
         return first;
     }

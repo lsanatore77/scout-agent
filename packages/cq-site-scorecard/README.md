@@ -8,6 +8,16 @@ in `force-app`; the main project's force-app no longer has it.
 - Same `enablement` namespace as Workspaces. Component names must not repeat across the two packages, so the
   scorecard has its own style copy, `cqScorecardStyles`, and its own test helper, `CqScorecardTestAccess`.
 
+## Sites (lookups only, Lou, 22 Dec 2026)
+- **Site** (`Quality_Site__c`): the sites the scorecard scores, with GPS, parent site and the latest scores
+  (refreshed on every recalculation of the current year).
+- Records reach their Site by lookups, never by picklist or text values:
+  - complaint → **Manufacturing Location** (`Manufacturing_Location__c`, our lookup to CQ Location) → Site
+  - NC, audit, CAPA… → CQ's **Location** → Site
+  - CQ Location → **Scorecard Site** (`Quality_Site__c`, our lookup on CQ Location); several locations can share a site.
+- Each measure's Site Field is that path, e.g. `Manufacturing_Location__r.Quality_Site__c`. No site: Unassigned.
+- Measure Target and Measure Result store the Site lookup.
+
 ## Permission sets
 - **CQ.AI Scorecard Viewer**: see the scorecard (read only).
 - **CQ.AI Scorecard Manager**: set up measures, choose Automatic or Manual targets, recalculate.
@@ -24,5 +34,6 @@ The Dev Hub has no "CQ.AI Site Scorecard" package yet. Before the first version:
 - **CRM Analytics dashboard** for the scorecard. The data is already shaped for it: Measure Result has one row per
   measure, site and month (value, score, band, colour), and Measure Target has one row per measure, site and year
   (method, target, SD bands). Both can be dataset sources as they are.
+- **World map** in CRM Analytics: each Site at its GPS position, coloured by its score (the GPS field is on Site already).
 - **Target History**: a record for every target change (old and new value, who, when, why), for an audit trail.
 - **More measures** on the same calendar: nonconformances, audits (higher is better), and others.

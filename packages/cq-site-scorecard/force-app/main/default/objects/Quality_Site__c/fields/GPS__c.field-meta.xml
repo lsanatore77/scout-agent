@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>GPS__c</fullName>
+    <description>The site's position (latitude and longitude), for the map of sites.</description>
+    <displayLocationInDecimal>true</displayLocationInDecimal>
+    <label>GPS</label>
+    <required>false</required>
+    <scale>6</scale>
+    <type>Location</type>
+</CustomField>

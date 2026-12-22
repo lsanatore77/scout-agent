@@ -72,6 +72,18 @@ private class CqMeasureEngineTest {
 
     static final String SRC_FILTER = 'Measure__r.Measure_Key__c = \'T_SRC\'';
     static Id srcId;
+    static Map<String, String> sites = new Map<String, String>();
+
+    /** The test Site record called name, made once (sites are lookups, never text: Lou, 22 Dec 2026). Null for no site. */
+    static String sid(String name) {
+        if (name == null) { return null; }
+        if (!sites.containsKey(name)) {
+            Quality_Site__c s = new Quality_Site__c(Name = name);
+            insert s;
+            sites.put(name, String.valueOf(s.Id));
+        }
+        return sites.get(name);
+    }
 
     static Id src() {
         if (srcId == null) {
@@ -86,11 +98,11 @@ private class CqMeasureEngineTest {
     static Quality_Measure__c measure(String key, String kind) {
         return new Quality_Measure__c(Name = key, Measure_Key__c = key, Kind__c = kind, Active__c = true, Direction__c = 'Higher is worse',
             Model__c = 'Standard Deviation', Weight__c = 50, Lookback_Months__c = 12, Min_History_Months__c = 6, Min_SD__c = 0.5,
-            Source_Object__c = 'Measure_Result__c', Date_Field__c = 'Scored_On__c', Site_Field__c = 'Site__c', Filter__c = SRC_FILTER);
+            Source_Object__c = 'Measure_Result__c', Date_Field__c = 'Scored_On__c', Site_Field__c = 'Quality_Site__c', Filter__c = SRC_FILTER);
     }
 
     static Measure_Result__c qs(String site, Date d, Integer score, Integer i) {
-        return new Measure_Result__c(Measure__c = src(), Site__c = site, Scored_On__c = Datetime.newInstance(d, Time.newInstance(12, 0, 0, 0)),
+        return new Measure_Result__c(Measure__c = src(), Quality_Site__c = sid(site), Scored_On__c = Datetime.newInstance(d, Time.newInstance(12, 0, 0, 0)),
             Score__c = score, Unique_Key__c = 'SRC|' + site + i, Band__c = score >= 70 ? 'Good' : 'Needs work');
     }
 
@@ -107,6 +119,7 @@ private class CqMeasureEngineTest {
         rows.add(qs('Dallas', Date.newInstance(y, 1, 5), 50, i++));             // this year
         rows.add(qs('Dallas', Date.newInstance(y, 1, 9), 95, i++));
         rows.add(qs('Chicago', Date.newInstance(y, 1, 7), 80, i++));            // a new site: no history
+        rows.add(qs(null, Date.newInstance(y, 1, 8), 80, i++));                 // no site: Unassigned
         insert rows;
 
         Quality_Measure__c cnt = measure('T_COUNT', 'Count');
@@ -122,8 +135,8 @@ private class CqMeasureEngineTest {
         List<Measure_Result__c> imported = new List<Measure_Result__c>();
         for (Integer mo = 0; mo < 6; mo++) {
             Date d = lastYear.addMonths(6 + mo);
-            imported.add(new Measure_Result__c(Measure__c = cnt.Id, Site__c = 'Houston', Period_Start__c = d, Value__c = 4 + mo,
-                Source__c = 'Imported', Unique_Key__c = 'T_COUNT|Houston|' + String.valueOf(d).left(7)));
+            imported.add(new Measure_Result__c(Measure__c = cnt.Id, Quality_Site__c = sid('Houston'), Period_Start__c = d, Value__c = 4 + mo,
+                Source__c = 'Imported', Unique_Key__c = 'T_COUNT|' + sid('Houston') + '|' + String.valueOf(d).left(7)));
         }
         insert imported;
 
@@ -131,30 +144,32 @@ private class CqMeasureEngineTest {
         CqMeasureEngine.run(y, Date.newInstance(y, 1, 1));
         Test.stopTest();
 
-        Measure_Target__c dallas = [SELECT Target__c, SD__c, Status__c, Source__c, Months_Used__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_COUNT|Dallas|' + y)];
+        Measure_Target__c dallas = [SELECT Target__c, SD__c, Status__c, Source__c, Months_Used__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_COUNT|' + sid('Dallas') + '|' + y)];
         System.assertEquals('Active', dallas.Status__c);
         System.assertEquals('CQ history', dallas.Source__c);
         near(12, dallas.Months_Used__c, 'months used');
         near(2, dallas.Target__c, 'average of 1,2,3 repeated');
-        Measure_Result__c jan = [SELECT Value__c, Score__c, Band__c, Color__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_COUNT|Dallas|' + y + '-01')];
+        Measure_Result__c jan = [SELECT Value__c, Score__c, Band__c, Color__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_COUNT|' + sid('Dallas') + '|' + y + '-01')];
         near(2, jan.Value__c, 'January count');
         System.assertEquals('On target', jan.Band__c);
         near(50, jan.Score__c, 'full weight');
 
-        System.assertEquals('Collecting', [SELECT Status__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_COUNT|Chicago|' + y)].Status__c);
-        System.assertEquals(null, [SELECT Score__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_COUNT|Chicago|' + y + '-01')].Score__c);
+        System.assertEquals('Collecting', [SELECT Status__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_COUNT|' + sid('Chicago') + '|' + y)].Status__c);
+        System.assertEquals(null, [SELECT Quality_Site__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_COUNT|Unassigned|' + y)].Quality_Site__c, 'no site: Unassigned');
+        System.assertEquals(null, [SELECT Score__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_COUNT|' + sid('Chicago') + '|' + y + '-01')].Score__c);
 
-        Measure_Target__c houston = [SELECT Status__c, Source__c, Target__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_COUNT|Houston|' + y)];
+        Measure_Target__c houston = [SELECT Status__c, Source__c, Target__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_COUNT|' + sid('Houston') + '|' + y)];
         System.assertEquals('Imported history', houston.Source__c);
         System.assertEquals('Active', houston.Status__c);
         near(6.5, houston.Target__c, 'average of 4 to 9');
-        System.assertEquals(6, [SELECT COUNT() FROM Measure_Result__c WHERE Site__c = 'Houston' AND Source__c = 'Imported'], 'imported rows kept');
+        Id houId = sid('Houston');
+        System.assertEquals(6, [SELECT COUNT() FROM Measure_Result__c WHERE Quality_Site__c = :houId AND Source__c = 'Imported'], 'imported rows kept');
 
-        System.assertNotEquals(null, [SELECT Score__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_AVG|Dallas|' + y + '-01')].Score__c);
-        near(50, [SELECT Value__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_RATE|Dallas|' + y + '-01')].Value__c, '1 of 2 Good');
-        near(2, [SELECT Value__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_LATE|Dallas|' + y + '-01')].Value__c, 'both past due');
-        System.assertNotEquals(null, [SELECT Value__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_TIME|Dallas|' + y + '-01')].Value__c);
-        System.assertNotEquals(null, [SELECT Score__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_BUCKET|Dallas|' + y + '-01')].Score__c);
+        System.assertNotEquals(null, [SELECT Score__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_AVG|' + sid('Dallas') + '|' + y + '-01')].Score__c);
+        near(50, [SELECT Value__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_RATE|' + sid('Dallas') + '|' + y + '-01')].Value__c, '1 of 2 Good');
+        near(2, [SELECT Value__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_LATE|' + sid('Dallas') + '|' + y + '-01')].Value__c, 'both past due');
+        System.assertNotEquals(null, [SELECT Value__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_TIME|' + sid('Dallas') + '|' + y + '-01')].Value__c);
+        System.assertNotEquals(null, [SELECT Score__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_BUCKET|' + sid('Dallas') + '|' + y + '-01')].Score__c);
 
     }
 
@@ -166,19 +181,23 @@ private class CqMeasureEngineTest {
         insert measure('T_COUNT', 'Count');
 
         Test.startTest();
-        CqSiteScorecard.Card card = CqSiteScorecard.setManualTarget('T_COUNT', 'Chicago', y, 12);   // 12 a year = 1 a month
+        CqSiteScorecard.Card card = CqSiteScorecard.setManualTarget('T_COUNT', sid('Chicago'), y, 12);   // 12 a year = 1 a month
         Test.stopTest();
 
-        Measure_Target__c t = [SELECT Status__c, Source__c, Target__c, Target_Method__c, Ready_For_Automatic__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_COUNT|Chicago|' + y)];
+        Measure_Target__c t = [SELECT Status__c, Source__c, Target__c, Target_Method__c, Ready_For_Automatic__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_COUNT|' + sid('Chicago') + '|' + y)];
         System.assertEquals('Baseline', t.Status__c, 'not enough history yet');
         System.assertEquals('Manual', t.Source__c);
         System.assertEquals('Manual', t.Target_Method__c);
         near(1, t.Target__c, 'a count target is per year, spread over 12 months');
         System.assertEquals(false, t.Ready_For_Automatic__c);
-        Measure_Result__c jan = [SELECT Score__c, Band__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_COUNT|Chicago|' + y + '-01')];
+        Measure_Result__c jan = [SELECT Score__c, Band__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_COUNT|' + sid('Chicago') + '|' + y + '-01')];
         near(0, jan.Score__c, '2 against a target of 1 is 100% over');
         System.assertEquals(1, card.sites.size());
         System.assertEquals('Chicago', card.sites[0].name);
+        Quality_Site__c chi = [SELECT Score__c, Score_Year__c, Band__c, Last_Calculated__c FROM Quality_Site__c WHERE Name = 'Chicago'];
+        near(y, chi.Score_Year__c, 'the site record gets this year\'s score');
+        near(card.sites[0].score, chi.Score__c, 'the site score');
+        System.assertNotEquals(null, chi.Last_Calculated__c);
         Integer n = Date.today().month();                                     // January scores 0, the empty months after it are on target
         System.assertEquals(Integer.valueOf((Decimal.valueOf(50 * (n - 1)) / n / 50 * 100).round(System.RoundingMode.HALF_UP)), card.sites[0].score);
     }
@@ -200,19 +219,19 @@ private class CqMeasureEngineTest {
         insert new List<Quality_Measure__c>{ cnt, avg };
 
         Test.startTest();
-        CqSiteScorecard.setTargetMethod('T_COUNT', 'Dallas', y, 'Manual');
-        System.assertEquals('Collecting', [SELECT Status__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_COUNT|Dallas|' + y)].Status__c, 'Manual chosen, nothing typed yet');
-        CqSiteScorecard.setManualTarget('T_COUNT', 'Dallas', y, 36);
-        Measure_Target__c man = [SELECT Status__c, Target__c, Ready_For_Automatic__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_COUNT|Dallas|' + y)];
+        CqSiteScorecard.setTargetMethod('T_COUNT', sid('Dallas'), y, 'Manual');
+        System.assertEquals('Collecting', [SELECT Status__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_COUNT|' + sid('Dallas') + '|' + y)].Status__c, 'Manual chosen, nothing typed yet');
+        CqSiteScorecard.setManualTarget('T_COUNT', sid('Dallas'), y, 36);
+        Measure_Target__c man = [SELECT Status__c, Target__c, Ready_For_Automatic__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_COUNT|' + sid('Dallas') + '|' + y)];
         near(3, man.Target__c, '36 a year');
         System.assertEquals('Active', man.Status__c, 'a year of history behind it');
         System.assertEquals(true, man.Ready_For_Automatic__c, 'enough history for an automatic target');
-        CqSiteScorecard.setManualTarget('T_AVG', 'Dallas', y, 70);
-        near(70, [SELECT Target__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_AVG|Dallas|' + y)].Target__c, 'an average is not divided');
-        CqSiteScorecard.Card back = CqSiteScorecard.setTargetMethod('T_COUNT', 'Dallas', y, 'Automatic');
+        CqSiteScorecard.setManualTarget('T_AVG', sid('Dallas'), y, 70);
+        near(70, [SELECT Target__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_AVG|' + sid('Dallas') + '|' + y)].Target__c, 'an average is not divided');
+        CqSiteScorecard.Card back = CqSiteScorecard.setTargetMethod('T_COUNT', sid('Dallas'), y, 'Automatic');
         Test.stopTest();
 
-        Measure_Target__c auto = [SELECT Target__c, Manual_Target__c, Source__c, Target_Method__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_COUNT|Dallas|' + y)];
+        Measure_Target__c auto = [SELECT Target__c, Manual_Target__c, Source__c, Target_Method__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_COUNT|' + sid('Dallas') + '|' + y)];
         System.assertEquals('Automatic', auto.Target_Method__c);
         near(2, auto.Target__c, 'back to the calculated target');
         near(36, auto.Manual_Target__c, 'the manual figure is kept');
@@ -220,7 +239,39 @@ private class CqMeasureEngineTest {
         System.assertEquals('T_COUNT', back.measures[0].key);
         System.assert(back.measures[0].isCount);
         System.assert(!back.measures[1].isCount);
-        try { CqSiteScorecard.setTargetMethod('T_COUNT', 'Dallas', y, 'Guess'); System.assert(false, 'should refuse'); }
+        try { CqSiteScorecard.setTargetMethod('T_COUNT', sid('Dallas'), y, 'Guess'); System.assert(false, 'should refuse'); }
+        catch (AuraHandledException e) { System.assert(e != null); }
+    }
+
+    @IsTest
+    static void aRangeOfYearsShowsEachYearAndTheRange() {
+        Integer y = Date.today().year();
+        Date lastYear = Date.newInstance(y - 1, 1, 1);
+        List<Measure_Result__c> rows = new List<Measure_Result__c>();
+        Integer i = 0;
+        for (Integer mo = 0; mo < 12; mo++) { rows.add(qs('Dallas', lastYear.addMonths(mo).addDays(3), 70, i++)); }   // one a month last year
+        rows.add(qs('Dallas', Date.newInstance(y, 1, 5), 70, i++));
+        insert rows;
+        insert measure('T_COUNT', 'Count');
+
+        Test.startTest();
+        CqSiteScorecard.setManualTarget('T_COUNT', sid('Dallas'), y - 1, 24);   // two a month: every month on target
+        CqSiteScorecard.setManualTarget('T_COUNT', sid('Dallas'), y, 24);
+        CqSiteScorecard.Card card = CqSiteScorecard.getScorecardRange(y, y - 1);   // From and To the wrong way round
+        Test.stopTest();
+
+        System.assertEquals(y - 1, card.fromYear);
+        System.assertEquals(y, card.toYear);
+        System.assert(card.isRange);
+        System.assertEquals(2, card.calculatedYears.size(), 'both years have targets');
+        CqSiteScorecard.Site dallas = card.sites[0];
+        System.assertEquals(2, dallas.calendar.size(), 'a calendar row per year');
+        System.assertEquals(12, dallas.calendar[0].months.size());
+        System.assertEquals(y - 1, dallas.yearScores[0].year);
+        System.assertEquals(100, dallas.yearScores[0].score, 'last year was on target every month');
+        System.assertEquals(100, dallas.score, 'the range score');
+        System.assertEquals(12, dallas.trend.size(), 'the To year');
+        try { CqSiteScorecard.getScorecardRange(y - 20, y); System.assert(false, 'should refuse'); }
         catch (AuraHandledException e) { System.assert(e != null); }
     }
 

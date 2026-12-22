@@ -6,15 +6,32 @@
                 <p class="sub">Complaint Management. Each target is Automatic (from the site's own history, by standard deviation) or Manual (typed by a manager), per measure and site.</p>
             </div>
             <div class="tools">
-                <label class="yearpick">Year
-                    <select onchange={pickYear}>
-                        <template for:each={years} for:item="y"><option key={y.value} value={y.value} selected={y.selected}>{y.label}</option></template>
+                <label class="yearpick">From
+                    <select onchange={pickFrom} aria-label="From year">
+                        <template for:each={fromYears} for:item="y"><option key={y.value} value={y.value} selected={y.selected}>{y.label}</option></template>
                     </select>
                 </label>
-                <template if:true={canManage}><button class="cq-btn-outline" onclick={doRecalc} disabled={busy}>Recalculate</button></template>
+                <label class="yearpick">To
+                    <select onchange={pickTo} aria-label="To year">
+                        <template for:each={toYears} for:item="y"><option key={y.value} value={y.value} selected={y.selected}>{y.label}</option></template>
+                    </select>
+                </label>
+                <template if:true={canManage}>
+                    <button class="cq-btn-outline" onclick={doRecalcCurrent} disabled={busy}>{currentLabel}</button>
+                    <button class="cq-btn-outline" onclick={askPrevious} disabled={noPreviousYears}>Recalculate previous years</button>
+                </template>
             </div>
         </header>
 
+        <template if:true={confirmPrevious}>
+            <div class="cq-msg warn confirm" role="alertdialog" aria-label="Recalculate previous years">
+                <p>{previousWarning}</p>
+                <div class="confirmbtns">
+                    <button class="cq-btn-primary" onclick={doRecalcPrevious} disabled={busy}>Recalculate</button>
+                    <button class="cq-btn-outline" onclick={cancelPrevious} disabled={busy}>Cancel</button>
+                </div>
+            </div>
+        </template>
         <template if:true={busy}><lightning-spinner alternative-text="Working" size="small"></lightning-spinner></template>
         <template if:true={error}><div class="cq-msg crit">{error}</div></template>
         <template if:true={notice}><div class="cq-msg pos">{notice}</div></template>
@@ -27,7 +44,7 @@
         </template>
         <template if:true={emptyYear}>
             <div class="empty"><p>Nothing scored for this year yet.</p>
-                <template if:true={canManage}><button class="cq-btn-primary" onclick={doRecalc} disabled={busy}>Calculate now</button></template>
+                <template if:true={canManage}><button class="cq-btn-primary" onclick={doCalcRange} disabled={busy}>Calculate now</button></template>
             </div>
         </template>
 
@@ -42,9 +59,15 @@
                     <template for:each={rows} for:item="r">
                         <tr key={r.key} class="siterow">
                             <th scope="row" class="site">
-                                <button class="cq-link" data-site={r.name} onclick={toggle} aria-expanded={r.open} aria-label={r.toggleLabel}>{r.name}</button>
+                                <button class="cq-link" data-site={r.siteKey} onclick={toggle} aria-expanded={r.open} aria-label={r.toggleLabel}>{r.name}</button>
                             </th>
-                            <td><span class={r.scoreCls}>{r.score}</span><span class="band">{r.band}</span></td>
+                            <td><span class={r.scoreCls}>{r.score}</span><span class="band">{r.band}</span>
+                                <template if:true={r.hasYearScores}>
+                                    <span class="yscores">
+                                        <template for:each={r.yearScores} for:item="ys"><span key={ys.key} class="ys">{ys.label} <span class={ys.cls}>{ys.score}</span></span></template>
+                                    </span>
+                                </template>
+                            </td>
                             <template for:each={r.cells} for:item="c">
                                 <td key={c.key} class="cell">
                                     <span class={c.cls} title={c.title}>{c.latest}</span>
@@ -59,17 +82,23 @@
                         <template if:true={r.open}>
                             <tr key={r.detailKey} class="detail"><td colspan="20">
                                 <div class="dwrap">
-                                    <div class="trend">
-                                        <span class="lbl">Monthly score {year}</span>
-                                        <template for:each={r.trend} for:item="p">
-                                            <span key={p.key} class={p.monthCls} title={p.title}>
-                                                <span class={p.cls}>{p.score}</span>
-                                                <span class="mlabel">{p.label}</span>
-                                                <span class="mnote">{p.note}</span>
-                                            </span>
+                                    <div class="calendar">
+                                        <span class="lbl">Monthly score</span>
+                                        <template for:each={r.calendar} for:item="cy">
+                                            <div key={cy.key} class="trend">
+                                                <span class="cyear">{cy.year}</span>
+                                                <template for:each={cy.months} for:item="p">
+                                                    <span key={p.key} class={p.monthCls} title={p.title}>
+                                                        <span class={p.cls}>{p.score}</span>
+                                                        <span class="mlabel">{p.label}</span>
+                                                        <span class="mnote">{p.note}</span>
+                                                    </span>
+                                                </template>
+                                            </div>
                                         </template>
                                         <template if:false={r.hasTrend}><span class="muted">No months scored yet.</span></template>
                                     </div>
+                                    <template if:true={targetsCaption}><p class="tcaption">{targetsCaption}</p></template>
                                     <table class="cq-tbl targets">
                                         <thead><tr><th scope="col">Measure</th><th scope="col">Target method</th><th scope="col">Target (fixed)</th><th scope="col">Course correction</th><th scope="col">Status</th><th scope="col">Score so far</th><th scope="col">How it was set</th><template if:true={canManage}><th scope="col">Manual target</th></template></tr></thead>
                                         <tbody>
@@ -79,8 +108,8 @@
                                                     <td class="nowrap">
                                                         <template if:true={canManage}>
                                                             <span class="segs" role="group" aria-label="Target method">
-                                                                <button class={d.autoCls} aria-pressed={d.autoPressed} data-site={r.name} data-measure={d.measureKey} data-method="Automatic" onclick={chooseMethod} disabled={busy}>Automatic</button>
-                                                                <button class={d.manualCls} aria-pressed={d.manualPressed} data-site={r.name} data-measure={d.measureKey} data-method="Manual" onclick={chooseMethod} disabled={busy}>Manual</button>
+                                                                <button class={d.autoCls} aria-pressed={d.autoPressed} data-site={r.siteKey} data-measure={d.measureKey} data-method="Automatic" onclick={chooseMethod} disabled={busy}>Automatic</button>
+                                                                <button class={d.manualCls} aria-pressed={d.manualPressed} data-site={r.siteKey} data-measure={d.measureKey} data-method="Manual" onclick={chooseMethod} disabled={busy}>Manual</button>
                                                             </span>
                                                         </template>
                                                         <template if:false={canManage}>{d.status}</template>
@@ -100,10 +129,10 @@
                                                     <template if:true={canManage}>
                                                         <td class="nowrap">
                                                             <template if:true={d.isManual}>
-                                                                <input class="tin" type="number" step="any" aria-label={d.inputLabel} data-key={d.draftKey} data-site={r.name} data-measure={d.measureKey}
+                                                                <input class="tin" type="number" step="any" aria-label={d.inputLabel} data-key={d.draftKey} data-site={r.siteKey} data-measure={d.measureKey}
                                                                        oninput={draft} onkeydown={saveOnEnter} value={d.manualValue}/>
                                                                 <span class="per">{d.per}</span>
-                                                                <button class="cq-btn-primary savebtn" data-site={r.name} data-measure={d.measureKey} onclick={saveTarget} disabled={busy}>Save</button>
+                                                                <button class="cq-btn-primary savebtn" data-site={r.siteKey} data-measure={d.measureKey} onclick={saveTarget} disabled={busy}>Save</button>
                                                                 <template if:true={d.unsaved}><span class="unsaved">Not saved yet</span></template>
                                                             </template>
                                                             <template if:false={d.isManual}><span class="muted">Calculated</span></template>

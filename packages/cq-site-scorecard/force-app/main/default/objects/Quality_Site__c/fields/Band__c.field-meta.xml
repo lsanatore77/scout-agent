@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
-    <fullName>Site__c</fullName>
-    <description>The manufacturing site, or Unassigned.</description>
-    <label>Site</label>
-    <length>255</length>
+    <fullName>Band__c</fullName>
+    <description>Strong (85 and up), Good (70 to 84) or Needs work, for the Score.</description>
+    <label>Band</label>
+    <length>40</length>
     <required>false</required>
     <type>Text</type>
     <unique>false</unique>

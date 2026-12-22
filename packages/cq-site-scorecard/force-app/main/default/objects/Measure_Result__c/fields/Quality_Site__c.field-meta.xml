@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Quality_Site__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The site (empty: Unassigned).</description>
+    <label>Site</label>
+    <referenceTo>Quality_Site__c</referenceTo>
+    <relationshipLabel>Measure Results</relationshipLabel>
+    <relationshipName>Measure_Results</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

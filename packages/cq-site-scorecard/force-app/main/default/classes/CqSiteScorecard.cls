@@ -49,15 +49,27 @@ public with sharing class CqSiteScorecard {
         @AuraEnabled public String state;   // Scored, In progress (scored so far), Not scored, Future
     }
     public class Site {
+        @AuraEnabled public String key;          // the Site's Id, or Unassigned: what the buttons send back
+        @AuraEnabled public Id siteId;           // the Site record (empty for Unassigned)
         @AuraEnabled public String name;
         @AuraEnabled public Integer score;
         @AuraEnabled public String band;
         @AuraEnabled public String color;
         @AuraEnabled public List<Cell> cells = new List<Cell>();
-        @AuraEnabled public List<Point> trend = new List<Point>();
+        @AuraEnabled public List<Point> trend = new List<Point>();          // the To year's twelve months
+        @AuraEnabled public List<CalendarYear> calendar = new List<CalendarYear>();   // every year in the range, oldest first
+        @AuraEnabled public List<YearScore> yearScores = new List<YearScore>();
     }
+    /** One year of a site's score calendar. */
+    public class CalendarYear { @AuraEnabled public Integer year; @AuraEnabled public List<Point> months = new List<Point>(); }
+    /** A site's score for one year of the range. */
+    public class YearScore { @AuraEnabled public Integer year; @AuraEnabled public Integer score; @AuraEnabled public String band; @AuraEnabled public String color; }
     public class Card {
-        @AuraEnabled public Integer year;
+        @AuraEnabled public Integer year;              // the To year: targets, course correction and manual targets are for it
+        @AuraEnabled public Integer fromYear;
+        @AuraEnabled public Integer toYear;
+        @AuraEnabled public Boolean isRange = false;
+        @AuraEnabled public List<Integer> calculatedYears = new List<Integer>();   // years in the range with targets set
         @AuraEnabled public List<Measure> measures = new List<Measure>();
         @AuraEnabled public List<Site> sites = new List<Site>();
         @AuraEnabled public Boolean hasMeasures = false;
@@ -66,9 +78,22 @@ public with sharing class CqSiteScorecard {
     }
 
     @AuraEnabled
-    public static Card getScorecard(Integer year) {
+    public static Card getScorecard(Integer year) { return getScorecardRange(year, year); }
+
+    /**
+     * The scorecard for a range of years (Lou, 22 Dec 2026), e.g. 2024 to 2026, or one year when From and To are the same.
+     * The site score for the range averages every scored month, each against its own year's target, then weights the
+     * measures as for one year. Each year's own score is also given. Targets and course correction are for the To year.
+     */
+    @AuraEnabled
+    public static Card getScorecardRange(Integer fromYear, Integer toYear) {
         Card c = new Card();
-        c.year = year == null ? Date.today().year() : year;
+        Integer thisYear = todayD.year();
+        Integer y2 = toYear == null ? thisYear : toYear;
+        Integer y1 = fromYear == null ? y2 : fromYear;
+        if (y1 > y2) { Integer t = y1; y1 = y2; y2 = t; }
+        if (y2 - y1 > 9) { throw new AuraHandledException('Pick a range of ten years or fewer.'); }
+        c.fromYear = y1; c.toYear = y2; c.year = y2; c.isRange = y1 != y2;
         c.canManage = Schema.sObjectType.Quality_Measure__c.isCreateable();
         List<Quality_Measure__c> ms = CqMeasureEngine.activeMeasures();
         c.hasMeasures = !ms.isEmpty();
@@ -79,32 +104,55 @@ public with sharing class CqSiteScorecard {
             x.description = m.Description__c; x.isCount = m.Kind__c == 'Count' || m.Kind__c == 'Late Count';
             c.measures.add(x);
         }
-        Date yStart = Date.newInstance(c.year, 1, 1), yEnd = Date.newInstance(c.year, 12, 1);
+        Set<Integer> calc = new Set<Integer>();
         Map<String, Map<Id, Measure_Target__c>> targets = new Map<String, Map<Id, Measure_Target__c>>();
-        for (Measure_Target__c t : [SELECT Id, Measure__c, Site__c, Target__c, Status__c, Source__c, Notes__c, Set_On__c, Target_Method__c, Manual_Target__c, Ready_For_Automatic__c, Data_Months__c
-                                    FROM Measure_Target__c WHERE Year__c = :c.year AND Measure__c IN :byId.keySet()]) {
-            if (!targets.containsKey(t.Site__c)) { targets.put(t.Site__c, new Map<Id, Measure_Target__c>()); }
-            targets.get(t.Site__c).put(t.Measure__c, t);
+        Set<String> siteNames = new Set<String>();
+        for (Measure_Target__c t : [SELECT Id, Measure__c, Quality_Site__c, Target__c, Status__c, Source__c, Notes__c, Set_On__c, Target_Method__c, Manual_Target__c, Ready_For_Automatic__c, Data_Months__c, Year__c
+                                    FROM Measure_Target__c WHERE Year__c >= :y1 AND Year__c <= :y2 AND Measure__c IN :byId.keySet()]) {
+            calc.add(Integer.valueOf(t.Year__c));   // Year is a number field, which SOQL cannot group by
+            String sk = CqMeasureEngine.siteKeyOf(t.Quality_Site__c);
+            siteNames.add(sk);
+            if (t.Year__c != y2) { continue; }   // the cells show the To year's targets
+            if (!targets.containsKey(sk)) { targets.put(sk, new Map<Id, Measure_Target__c>()); }
+            targets.get(sk).put(t.Measure__c, t);
             if (c.lastRun == null || t.Set_On__c > c.lastRun) { c.lastRun = t.Set_On__c; }
         }
+        c.calculatedYears = new List<Integer>(calc);
+        c.calculatedYears.sort();
+        Date rStart = Date.newInstance(y1, 1, 1), rEnd = Date.newInstance(y2, 12, 1);
         Map<String, Map<Id, List<Measure_Result__c>>> results = new Map<String, Map<Id, List<Measure_Result__c>>>();
-        for (Measure_Result__c r : [SELECT Measure__c, Site__c, Period_Start__c, Value__c, Score__c, Weight__c, Color__c, Band__c
-                                    FROM Measure_Result__c WHERE Measure__c IN :byId.keySet() AND Period_Start__c >= :yStart AND Period_Start__c <= :yEnd
+        for (Measure_Result__c r : [SELECT Measure__c, Quality_Site__c, Period_Start__c, Value__c, Score__c, Weight__c, Color__c, Band__c
+                                    FROM Measure_Result__c WHERE Measure__c IN :byId.keySet() AND Period_Start__c >= :rStart AND Period_Start__c <= :rEnd
                                     ORDER BY Period_Start__c]) {
-            if (!results.containsKey(r.Site__c)) { results.put(r.Site__c, new Map<Id, List<Measure_Result__c>>()); }
-            if (!results.get(r.Site__c).containsKey(r.Measure__c)) { results.get(r.Site__c).put(r.Measure__c, new List<Measure_Result__c>()); }
-            results.get(r.Site__c).get(r.Measure__c).add(r);
+            String sk = CqMeasureEngine.siteKeyOf(r.Quality_Site__c);
+            if (!results.containsKey(sk)) { results.put(sk, new Map<Id, List<Measure_Result__c>>()); }
+            if (!results.get(sk).containsKey(r.Measure__c)) { results.get(sk).put(r.Measure__c, new List<Measure_Result__c>()); }
+            results.get(sk).get(r.Measure__c).add(r);
         }
-        Set<String> siteNames = new Set<String>(targets.keySet());
         siteNames.addAll(results.keySet());
-        List<String> sorted = new List<String>(siteNames);
-        sorted.sort();
-        if (siteNames.contains(CqMeasureEngine.UNASSIGNED)) { sorted.remove(sorted.indexOf(CqMeasureEngine.UNASSIGNED)); sorted.add(CqMeasureEngine.UNASSIGNED); }
+        // site keys are Site Ids (or Unassigned): show the Site names, in name order, Unassigned last
+        Set<Id> siteIds = new Set<Id>();
+        for (String sk : siteNames) { Id sid = CqMeasureEngine.siteIdOf(sk); if (sid != null) { siteIds.add(sid); } }
+        Map<Id, Quality_Site__c> siteRecs = new Map<Id, Quality_Site__c>([SELECT Id, Name FROM Quality_Site__c WHERE Id IN :siteIds]);
+        Map<String, String> nameOf = new Map<String, String>();
+        List<String> order = new List<String>();
+        for (String sk : siteNames) {
+            if (sk == CqMeasureEngine.UNASSIGNED) { continue; }
+            Quality_Site__c rec = siteRecs.get(CqMeasureEngine.siteIdOf(sk));
+            nameOf.put(sk, rec == null ? 'Site not found' : rec.Name);
+            order.add(nameOf.get(sk) + '\n' + sk);
+        }
+        order.sort();
+        List<String> sorted = new List<String>();
+        for (String o : order) { sorted.add(o.substringAfter('\n')); }
+        if (siteNames.contains(CqMeasureEngine.UNASSIGNED)) { sorted.add(CqMeasureEngine.UNASSIGNED); nameOf.put(CqMeasureEngine.UNASSIGNED, CqMeasureEngine.UNASSIGNED); }
 
+        Date thisMonth = todayD.toStartOfMonth();
         for (String sn : sorted) {
             Site s = new Site();
-            s.name = sn;
+            s.key = sn; s.siteId = CqMeasureEngine.siteIdOf(sn); s.name = nameOf.get(sn);
             Decimal earned = 0, possible = 0;
+            Map<Integer, Decimal[]> byYear = new Map<Integer, Decimal[]>();   // year -> earned, possible
             Map<Date, Decimal[]> byMonth = new Map<Date, Decimal[]>();
             for (Quality_Measure__c m : ms) {
                 Cell cell = new Cell();
@@ -118,23 +166,36 @@ public with sharing class CqSiteScorecard {
                     cell.target = t.Target__c == null ? '—' : show(t.Target__c, m.Unit__c) + (isCount ? ' / month' : '');
                 } else { cell.target = '—'; cell.method = CqMeasureEngine.METHOD_AUTO; cell.ready = false; }
                 List<Measure_Result__c> rs = results.containsKey(sn) && results.get(sn).containsKey(m.Id) ? results.get(sn).get(m.Id) : new List<Measure_Result__c>();
-                Decimal sum = 0; Integer n = 0;
+                List<Measure_Result__c> toYearRows = new List<Measure_Result__c>();
+                Decimal sum = 0; Integer n = 0;                   // the whole range
+                Decimal ySum = 0; Integer yN = 0;                 // the To year: Score so far
+                Map<Integer, Decimal[]> perYear = new Map<Integer, Decimal[]>();
                 for (Measure_Result__c r : rs) {
-                    cell.latest = show(r.Value__c, m.Unit__c);
-                    cell.latestMonth = Datetime.newInstance(r.Period_Start__c, Time.newInstance(12, 0, 0, 0)).format('MMM yyyy');
-                    cell.color = r.Color__c; cell.band = r.Band__c;
-                    if (r.Score__c != null) {
-                        sum += r.Score__c; n++;
-                        if (!byMonth.containsKey(r.Period_Start__c)) { byMonth.put(r.Period_Start__c, new Decimal[]{ 0, 0 }); }
-                        byMonth.get(r.Period_Start__c)[0] += r.Score__c;
-                        byMonth.get(r.Period_Start__c)[1] += (r.Weight__c == null ? 0 : r.Weight__c);
+                    Integer ry = r.Period_Start__c.year();
+                    if (ry == y2) {
+                        toYearRows.add(r);
+                        cell.latest = show(r.Value__c, m.Unit__c);
+                        cell.latestMonth = Datetime.newInstance(r.Period_Start__c, Time.newInstance(12, 0, 0, 0)).format('MMM yyyy');
+                        cell.color = r.Color__c; cell.band = r.Band__c;
                     }
+                    if (r.Score__c == null) { continue; }
+                    sum += r.Score__c; n++;
+                    if (ry == y2) { ySum += r.Score__c; yN++; }
+                    if (!perYear.containsKey(ry)) { perYear.put(ry, new Decimal[]{ 0, 0 }); }
+                    perYear.get(ry)[0] += r.Score__c; perYear.get(ry)[1] += 1;
+                    if (!byMonth.containsKey(r.Period_Start__c)) { byMonth.put(r.Period_Start__c, new Decimal[]{ 0, 0 }); }
+                    byMonth.get(r.Period_Start__c)[0] += r.Score__c;
+                    byMonth.get(r.Period_Start__c)[1] += (r.Weight__c == null ? 0 : r.Weight__c);
                 }
-                Course co = courseOf(m, cell.targetValue, rs);
+                Course co = courseOf(m, cell.targetValue, toYearRows);
                 if (co != null) { cell.courseStatus = co.status; cell.courseNeeded = co.needed; cell.courseYtd = co.ytd; cell.courseForecast = co.forecast; }
-                if (n > 0) {
-                    cell.score = (sum / n).setScale(1);
-                    earned += sum / n; possible += (m.Weight__c == null ? 0 : m.Weight__c);
+                if (yN > 0) { cell.score = (ySum / yN).setScale(1); }
+                Decimal w = m.Weight__c == null ? 0 : m.Weight__c;
+                if (n > 0) { earned += sum / n; possible += w; }
+                for (Integer ry : perYear.keySet()) {
+                    if (!byYear.containsKey(ry)) { byYear.put(ry, new Decimal[]{ 0, 0 }); }
+                    byYear.get(ry)[0] += perYear.get(ry)[0] / perYear.get(ry)[1];
+                    byYear.get(ry)[1] += w;
                 }
                 s.cells.add(cell);
             }
@@ -143,20 +204,33 @@ public with sharing class CqSiteScorecard {
                 s.band = bandOf(s.score);
                 s.color = colorOfScore(s.score);
             }
-            Date thisMonth = todayD.toStartOfMonth();
-            for (Integer mo = 1; mo <= 12; mo++) {           // the whole year, so empty months show too
-                Date d = Date.newInstance(c.year, mo, 1);
-                Point p = new Point();
-                p.label = monthName(mo);
-                Decimal[] v = byMonth.get(d);
-                if (v != null && v[1] != 0) {
-                    p.score = Integer.valueOf((v[0] / v[1] * 100).round(System.RoundingMode.HALF_UP));
-                    p.color = colorOfScore(p.score);
-                    p.state = d == thisMonth ? 'In progress' : 'Scored';
-                } else {
-                    p.state = d > thisMonth ? 'Future' : 'Not scored';
+            for (Integer yr = y1; yr <= y2; yr++) {
+                YearScore ys = new YearScore();
+                ys.year = yr;
+                Decimal[] v = byYear.get(yr);
+                if (v != null && v[1] > 0) {
+                    ys.score = Integer.valueOf((v[0] / v[1] * 100).round(System.RoundingMode.HALF_UP));
+                    ys.band = bandOf(ys.score); ys.color = colorOfScore(ys.score);
                 }
-                s.trend.add(p);
+                s.yearScores.add(ys);
+                CalendarYear cy = new CalendarYear();
+                cy.year = yr;
+                for (Integer mo = 1; mo <= 12; mo++) {           // the whole year, so empty months show too
+                    Date d = Date.newInstance(yr, mo, 1);
+                    Point p = new Point();
+                    p.label = monthName(mo);
+                    Decimal[] mv = byMonth.get(d);
+                    if (mv != null && mv[1] != 0) {
+                        p.score = Integer.valueOf((mv[0] / mv[1] * 100).round(System.RoundingMode.HALF_UP));
+                        p.color = colorOfScore(p.score);
+                        p.state = d == thisMonth ? 'In progress' : 'Scored';
+                    } else {
+                        p.state = d > thisMonth ? 'Future' : 'Not scored';
+                    }
+                    cy.months.add(p);
+                }
+                s.calendar.add(cy);
+                if (yr == y2) { s.trend = cy.months; }
             }
             c.sites.add(s);
         }
@@ -177,7 +251,25 @@ public with sharing class CqSiteScorecard {
         Integer y = year == null ? Date.today().year() : year;
         Date through = y == Date.today().year() ? Date.today() : Date.newInstance(y, 12, 1);
         CqMeasureEngine.run(y, through);
-        return getScorecard(y);
+        Card c = getScorecard(y);
+        if (y == todayD.year()) { refreshSites(c); }
+        return c;
+    }
+
+    /** Puts this year's scores on each Site record (score, band, colour, on track / at risk / off track, when). */
+    @TestVisible
+    static void refreshSites(Card c) {
+        List<Quality_Site__c> ups = new List<Quality_Site__c>();
+        for (Site s : c.sites) {
+            if (s.siteId == null) { continue; }
+            Integer onT = 0, risk = 0, off = 0;
+            for (Cell cell : s.cells) {
+                if (cell.courseStatus == ON_TRACK) { onT++; } else if (cell.courseStatus == AT_RISK) { risk++; } else if (cell.courseStatus == OFF_TRACK) { off++; }
+            }
+            ups.add(new Quality_Site__c(Id = s.siteId, Score__c = s.score, Band__c = s.band, Color__c = s.color, Score_Year__c = c.toYear,
+                On_Track__c = onT, At_Risk__c = risk, Off_Track__c = off, Last_Calculated__c = Datetime.now()));
+        }
+        if (!ups.isEmpty()) { update ups; }
     }
 
     /** A manager's target for one measure at one site, for a site with no history yet (or to override it). Blank clears it. */
@@ -186,7 +278,7 @@ public with sharing class CqSiteScorecard {
         requireManager();
         Quality_Measure__c m = [SELECT Id FROM Quality_Measure__c WHERE Measure_Key__c = :measureKey LIMIT 1];
         String key = measureKey + '|' + site + '|' + year;
-        Measure_Target__c t = new Measure_Target__c(Unique_Key__c = key, Measure__c = m.Id, Site__c = site, Year__c = year, Manual_Target__c = value,
+        Measure_Target__c t = new Measure_Target__c(Unique_Key__c = key, Measure__c = m.Id, Quality_Site__c = siteOf(site), Year__c = year, Manual_Target__c = value,
             Target_Method__c = CqMeasureEngine.METHOD_MANUAL);
         upsert t Measure_Target__c.Unique_Key__c;
         return recalculate(year);
@@ -198,10 +290,16 @@ public with sharing class CqSiteScorecard {
         requireManager();
         if (method != CqMeasureEngine.METHOD_AUTO && method != CqMeasureEngine.METHOD_MANUAL) { throw new AuraHandledException('Choose Automatic or Manual.'); }
         Quality_Measure__c m = [SELECT Id FROM Quality_Measure__c WHERE Measure_Key__c = :measureKey LIMIT 1];
-        Measure_Target__c t = new Measure_Target__c(Unique_Key__c = measureKey + '|' + site + '|' + year, Measure__c = m.Id, Site__c = site,
+        Measure_Target__c t = new Measure_Target__c(Unique_Key__c = measureKey + '|' + site + '|' + year, Measure__c = m.Id, Quality_Site__c = siteOf(site),
             Year__c = year, Target_Method__c = method);
         upsert t Measure_Target__c.Unique_Key__c;
         return recalculate(year);
+    }
+
+    /** The Site lookup for a site key sent by the screen (a Site Id, or Unassigned). */
+    static Id siteOf(String site) {
+        try { return CqMeasureEngine.siteIdOf(site); }
+        catch (Exception e) { throw new AuraHandledException('That site was not found.'); }
     }
 
     static void requireManager() {

@@ -1,5 +1,5 @@
 import { LightningElement } from 'lwc';
-import getScorecard from '@salesforce/apex/CqSiteScorecard.getScorecard';
+import getScorecardRange from '@salesforce/apex/CqSiteScorecard.getScorecardRange';
 import recalculate from '@salesforce/apex/CqSiteScorecard.recalculate';
 import setupMeasures from '@salesforce/apex/CqSiteScorecard.setupMeasures';
 import setManualTarget from '@salesforce/apex/CqSiteScorecard.setManualTarget';
@@ -19,7 +19,8 @@ export default class CqSiteScorecard extends LightningElement {
     error;
     notice;
     busy = false;
-    year = new Date().getFullYear();
+    fromYear = new Date().getFullYear();
+    toYear = new Date().getFullYear();
     openSite;
     drafts = {};
 
@@ -28,18 +29,38 @@ export default class CqSiteScorecard extends LightningElement {
     async load() {
         this.busy = true;
         try {
-            this.card = await getScorecard({ year: this.year });
+            this.card = await getScorecardRange({ fromYear: this.fromYear, toYear: this.toYear });
             this.error = undefined;
         } catch (e) { this.error = this.msg(e); }
         this.busy = false;
     }
     msg(e) { return (e && e.body && e.body.message) || 'Something went wrong.'; }
 
-    get years() {
+    /** The To year: targets, manual targets and course correction are for it. */
+    get year() { return this.toYear; }
+    get isRange() { return this.fromYear !== this.toYear; }
+    yearOptions(selected) {
         const y = new Date().getFullYear();
-        return [y, y - 1, y - 2].map((v) => ({ value: v, label: String(v), selected: v === this.year }));
+        const out = [];
+        for (let v = y; v >= y - 5; v--) { out.push({ value: v, label: String(v), selected: v === selected }); }
+        return out;
     }
-    pickYear(event) { this.year = Number(event.target.value); this.openSite = undefined; this.load(); }
+    get fromYears() { return this.yearOptions(this.fromYear); }
+    get toYears() { return this.yearOptions(this.toYear); }
+    pickFrom(event) {
+        this.fromYear = Number(event.target.value);
+        if (this.fromYear > this.toYear) { this.toYear = this.fromYear; }
+        this.openSite = undefined; this.notice = undefined; this.load();
+    }
+    pickTo(event) {
+        this.toYear = Number(event.target.value);
+        if (this.toYear < this.fromYear) { this.fromYear = this.toYear; }
+        this.openSite = undefined; this.notice = undefined; this.load();
+    }
+    get rangeLabel() { return this.isRange ? this.fromYear + ' to ' + this.toYear : String(this.toYear); }
+    get targetsCaption() { return this.isRange ? 'Targets and course correction for ' + this.toYear : ''; }
+    /** After a change for the To year: one year shows the card that came back; a range is loaded again. */
+    async show(card) { if (this.isRange) { await this.load(); this.busy = true; } else { this.card = card; } }
 
     get ready() { return !!this.card; }
     get noMeasures() { return this.card && !this.card.hasMeasures; }
@@ -53,18 +74,26 @@ export default class CqSiteScorecard extends LightningElement {
         if (!this.card) { return []; }
         const ms = this.card.measures;
         return this.card.sites.map((s) => {
-            const open = this.openSite === s.name;
+            const open = this.openSite === s.key;
             return {
-                key: s.name,
-                detailKey: 'detail-' + s.name,
+                key: s.key,
+                siteKey: s.key,
+                detailKey: 'detail-' + s.key,
                 name: s.name,
                 open,
                 toggleLabel: (open ? 'Hide ' : 'Show ') + s.name,
                 score: s.score === undefined || s.score === null ? '—' : s.score,
                 scoreCls: s.color ? PILL[s.color] : 'cq-pill soft neu',
                 band: s.band || 'Not scored yet',
+                yearScores: this.isRange ? (s.yearScores || []).map((ys) => ({
+                    key: s.key + ys.year,
+                    label: ys.year + ':',
+                    score: ys.score === undefined || ys.score === null ? '—' : ys.score,
+                    cls: ys.color ? PILL[ys.color] : 'cq-pill soft neu'
+                })) : [],
+                hasYearScores: this.isRange,
                 cells: s.cells.map((c, i) => ({
-                    key: s.name + c.key,
+                    key: s.key + c.key,
                     latest: c.latest || '—',
                     cls: c.color ? PILL[c.color] : 'cq-pill soft neu',
                     title: (ms[i] ? ms[i].name : '') + (c.latestMonth ? ', ' + c.latestMonth : '') + (c.band ? ': ' + c.band : ''),
@@ -78,8 +107,13 @@ export default class CqSiteScorecard extends LightningElement {
                     courseCls: COURSE[c.courseStatus] || 'cq-pill soft neu',
                     courseTitle: c.courseNeeded || ''
                 })),
+                calendar: (s.calendar || []).slice().reverse().map((cy) => ({
+                    key: s.key + 'cal' + cy.year,
+                    year: cy.year,
+                    months: cy.months.map((p) => this.monthCell(s.key + cy.year, p))
+                })),
                 trend: (s.trend || []).map((p) => ({
-                    key: s.name + p.label,
+                    key: s.key + p.label,
                     label: p.label,
                     score: p.score === undefined || p.score === null ? '—' : p.score,
                     cls: (p.color ? PILL[p.color] : 'cq-pill soft neu') + (p.state === 'Future' ? ' future' : ''),
@@ -89,19 +123,19 @@ export default class CqSiteScorecard extends LightningElement {
                         : p.state === 'Future' ? 'not here yet' : 'not scored'),
                     note: p.state === 'In progress' ? 'so far' : ''
                 })),
-                hasTrend: s.trend && s.trend.some((p) => p.score !== undefined && p.score !== null),
+                hasTrend: (s.calendar || []).some((cy) => cy.months.some((p) => p.score !== undefined && p.score !== null)),
                 details: s.cells.map((c, i) => ({
-                    key: 'd' + s.name + c.key,
+                    key: 'd' + s.key + c.key,
                     measureKey: c.key,
-                    draftKey: s.name + '|' + c.key,
+                    draftKey: s.key + '|' + c.key,
                     isManual: c.method === 'Manual',
                     autoCls: 'seg' + (c.method !== 'Manual' ? ' on' : ''),
                     manualCls: 'seg' + (c.method === 'Manual' ? ' on' : ''),
                     autoPressed: c.method !== 'Manual' ? 'true' : 'false',
                     manualPressed: c.method === 'Manual' ? 'true' : 'false',
-                    manualValue: this.drafts[s.name + '|' + c.key] !== undefined ? this.drafts[s.name + '|' + c.key]
+                    manualValue: this.drafts[s.key + '|' + c.key] !== undefined ? this.drafts[s.key + '|' + c.key]
                         : (c.manualValue === undefined || c.manualValue === null ? '' : c.manualValue),
-                    unsaved: this.drafts[s.name + '|' + c.key] !== undefined,
+                    unsaved: this.drafts[s.key + '|' + c.key] !== undefined,
                     per: ms[i] && ms[i].isCount ? 'per year' : (ms[i] && ms[i].unit === '%' ? '%' : 'per month'),
                     ready: c.ready,
                     readyText: 'Enough history for an automatic target (' + (c.dataMonths || 0) + ' months).',
@@ -125,22 +159,88 @@ export default class CqSiteScorecard extends LightningElement {
         });
     }
 
+    monthCell(prefix, p) {
+        return {
+            key: prefix + p.label,
+            label: p.label,
+            score: p.score === undefined || p.score === null ? '—' : p.score,
+            cls: (p.color ? PILL[p.color] : 'cq-pill soft neu') + (p.state === 'Future' ? ' future' : ''),
+            monthCls: 'month' + (p.state === 'Future' ? ' future' : ''),
+            title: p.label + ': ' + (p.state === 'Scored' ? 'score ' + p.score
+                : p.state === 'In progress' ? 'score so far ' + p.score + ' (month in progress)'
+                : p.state === 'Future' ? 'not here yet' : 'not scored'),
+            note: p.state === 'In progress' ? 'so far' : ''
+        };
+    }
+
     toggle(event) {
         const site = event.currentTarget.dataset.site;
         this.openSite = this.openSite === site ? undefined : site;
     }
 
-    async doRecalc() {
-        this.busy = true; this.notice = undefined;
-        try { this.card = await recalculate({ year: this.year }); this.notice = 'Targets and scores recalculated.'; }
-        catch (e) { this.error = this.msg(e); }
+    get thisYear() { return new Date().getFullYear(); }
+    /** Past years in the From–To range, oldest first. */
+    get previousYears() {
+        const out = [];
+        for (let y = this.fromYear; y <= this.toYear; y++) { if (y < this.thisYear) { out.push(y); } }
+        return out;
+    }
+    get noPreviousYears() { return this.busy || this.previousYears.length === 0; }
+    get currentLabel() { return 'Recalculate current year (' + this.thisYear + ')'; }
+    get previousWarning() {
+        const ys = this.previousYears;
+        const list = ys.length === 1 ? String(ys[0]) : ys.slice(0, -1).join(', ') + ' and ' + ys[ys.length - 1];
+        return 'This will redo ' + list + ' from today\'s data, then ' + this.thisYear + ' so its automatic targets use the updated history. '
+            + 'Scores and targets people have already used may change, and the old values are not kept. Manual targets and imported history are kept.';
+    }
+    confirmPrevious = false;
+
+    /** Each year is its own server call, to stay inside Salesforce's limits; oldest first, so later automatic targets use it. */
+    async recalcYears(years) {
+        for (const y of years) {
+            // eslint-disable-next-line no-await-in-loop
+            await recalculate({ year: y });
+        }
+        await this.load();
+    }
+
+    /** The everyday button: this year only (Lou, 22 Dec 2026). */
+    async doRecalcCurrent() {
+        this.busy = true; this.notice = undefined; this.error = undefined; this.confirmPrevious = false;
+        try {
+            await this.recalcYears([this.thisYear]);
+            this.notice = 'Targets and scores recalculated for ' + this.thisYear + '.';
+        } catch (e) { this.error = this.msg(e); }
+        this.busy = false;
+    }
+    /** Previous years change scores people may have used, so the page asks first. */
+    askPrevious() { this.confirmPrevious = true; this.notice = undefined; }
+    cancelPrevious() { this.confirmPrevious = false; }
+    async doRecalcPrevious() {
+        const ys = this.previousYears;
+        this.busy = true; this.notice = undefined; this.error = undefined; this.confirmPrevious = false;
+        try {
+            await this.recalcYears([...ys, this.thisYear]);
+            this.notice = 'Recalculated ' + ys.join(', ') + ' and ' + this.thisYear + '.';
+        } catch (e) { this.error = this.msg(e); }
+        this.busy = false;
+    }
+    /** Nothing calculated yet for the range: work out every year in it. */
+    async doCalcRange() {
+        const ys = [];
+        for (let y = this.fromYear; y <= Math.min(this.toYear, this.thisYear); y++) { ys.push(y); }
+        this.busy = true; this.notice = undefined; this.error = undefined;
+        try {
+            await this.recalcYears(ys);
+            this.notice = 'Calculated ' + ys.join(', ') + '.';
+        } catch (e) { this.error = this.msg(e); }
         this.busy = false;
     }
     async doSetup() {
         this.busy = true;
         try {
             const n = await setupMeasures();
-            this.card = await recalculate({ year: this.year });
+            await this.show(await recalculate({ year: this.year }));
             this.notice = n + ' complaint measures added and scored.';
         } catch (e) { this.error = this.msg(e); }
         this.busy = false;
@@ -151,7 +251,7 @@ export default class CqSiteScorecard extends LightningElement {
         const { site, measure, method } = event.currentTarget.dataset;
         this.busy = true; this.notice = undefined;
         try {
-            this.card = await setTargetMethod({ measureKey: measure, site, year: this.year, method });
+            await this.show(await setTargetMethod({ measureKey: measure, site, year: this.year, method }));
             this.notice = method === 'Manual' ? 'Manual target chosen. Type the target and save.' : 'Automatic target chosen and scored.';
             this.error = undefined;
         } catch (e) { this.error = this.msg(e); }
@@ -161,7 +261,7 @@ export default class CqSiteScorecard extends LightningElement {
         const { site, measure } = event.currentTarget.dataset;
         let raw = this.drafts[site + '|' + measure];
         if (raw === undefined) {   // nothing typed: keep the target already there
-            const sr = this.card.sites.find((x) => x.name === site);
+            const sr = this.card.sites.find((x) => x.key === site);
             const cell = sr && sr.cells.find((x) => x.key === measure);
             raw = cell && cell.manualValue !== undefined && cell.manualValue !== null ? String(cell.manualValue) : '';
         }
@@ -169,7 +269,7 @@ export default class CqSiteScorecard extends LightningElement {
         if (value !== null && Number.isNaN(value)) { this.error = 'Type a number for the target.'; return; }
         this.busy = true; this.notice = undefined;
         try {
-            this.card = await setManualTarget({ measureKey: measure, site, year: this.year, value });
+            await this.show(await setManualTarget({ measureKey: measure, site, year: this.year, value }));
             const rest = { ...this.drafts };
             delete rest[site + '|' + measure];
             this.drafts = rest;

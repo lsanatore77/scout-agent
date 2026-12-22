@@ -6,7 +6,7 @@
 .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--cq-s3); }
 .title { margin: 0; font-size: var(--cq-fs-h3); font-weight: 700; color: var(--cq-ink); }
 .sub { margin: 2px 0 0; font-size: var(--cq-fs-meta); color: var(--cq-muted); max-width: 48rem; }
-.tools { display: flex; align-items: center; gap: var(--cq-s3); }
+.tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--cq-s3); }
 .yearpick { display: flex; align-items: center; gap: var(--cq-s2); font-size: var(--cq-fs-meta); color: var(--cq-muted); }
 .yearpick select { font: inherit; font-size: var(--cq-fs-para); padding: 4px 8px; border: 1px solid var(--cq-line-field); border-radius: 6px; background: var(--cq-bg); color: var(--cq-ink); }
 .empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--cq-s2); padding: var(--cq-s4); border: 1px dashed var(--cq-line); border-radius: var(--cq-r-card); font-size: var(--cq-fs-para); }
@@ -51,3 +51,12 @@
 .trend .month { min-width: 2.75rem; }
 .trend .month.future { opacity: 0.45; }
 .mnote { font-size: var(--cq-fs-micro); color: var(--cq-muted); min-height: 1em; }
+
+/* date range (22 Dec 2026) */
+.calendar { display: flex; flex-direction: column; gap: var(--cq-s2); }
+.cyear { min-width: 2.75rem; font-size: var(--cq-fs-meta); font-weight: 600; color: var(--cq-ink); padding-top: 2px; }
+.yscores { display: flex; flex-wrap: wrap; gap: var(--cq-s1) var(--cq-s2); margin-top: var(--cq-s1); font-size: var(--cq-fs-sm); color: var(--cq-muted); }
+.ys { white-space: nowrap; }
+.tcaption { margin: var(--cq-s2) 0 0; font-size: var(--cq-fs-meta); font-weight: 600; color: var(--cq-ink); }
+.confirm p { margin: 0 0 var(--cq-s2); }
+.confirmbtns { display: flex; gap: var(--cq-s2); }

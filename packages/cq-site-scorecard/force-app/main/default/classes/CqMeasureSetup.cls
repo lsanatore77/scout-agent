@@ -8,7 +8,8 @@
 public with sharing class CqMeasureSetup {
 
     static final String COMPLAINT = 'compliancequest__SQX_Complaint__c';
-    static final String MFG_SITE = 'compliancequest__Org_Manufacturing_Site__c';
+    // Lookups only (Lou, 22 Dec 2026): complaint -> Manufacturing Location (CQ Location) -> Site
+    static final String MFG_SITE = 'Manufacturing_Location__r.Quality_Site__c';
     static final String VIA_COMPLAINT = 'compliancequest__SQX_Complaint__r.' + MFG_SITE;
 
     public static List<Quality_Measure__c> defaults() {

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Site_Field__c</fullName>
-    <description>Groups records by site, for example compliancequest__Org_Manufacturing_Site__c. Blank values count as Unassigned.</description>
+    <description>The path to the record's Site lookup, for example Manufacturing_Location__r.Quality_Site__c (a complaint) or compliancequest__SQX_Location__r.Quality_Site__c (an NC). Lookups only; a record with no site counts as Unassigned.</description>
     <label>Site Field</label>
     <length>120</length>
     <required>false</required>
