@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Bucket4_Share__c</fullName>
+    <defaultValue>80</defaultValue>
+    <description>Percent Bucket model: share of the weight to deduct when the result is 76-100% over (or under) the target.</description>
+    <label>Bucket 76-100% Share %</label>
+    <precision>5</precision>
+    <required>false</required>
+    <scale>1</scale>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

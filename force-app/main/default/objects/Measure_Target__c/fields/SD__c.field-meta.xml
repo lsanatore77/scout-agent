@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SD__c</fullName>
+    <description>Standard deviation of the lookback months (n - 1), never below the measure's Minimum SD.</description>
+    <label>SD</label>
+    <precision>16</precision>
+    <required>false</required>
+    <scale>4</scale>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

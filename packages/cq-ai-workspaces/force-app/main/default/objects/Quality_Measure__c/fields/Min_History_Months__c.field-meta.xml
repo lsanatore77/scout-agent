@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Min_History_Months__c</fullName>
+    <defaultValue>6</defaultValue>
+    <description>Fewer months of history than this: no SD target; the site is in its baseline (a manual target, or not scored yet).</description>
+    <label>Minimum History Months</label>
+    <precision>3</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

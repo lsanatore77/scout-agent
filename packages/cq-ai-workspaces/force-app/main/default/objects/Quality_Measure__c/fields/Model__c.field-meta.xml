@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Model__c</fullName>
+    <description>Standard Deviation: the target is the average of the lookback months and the bands are 1, 2 and 3 SD from it (Lou's model). Percent Bucket: points by how far over (or under) the target the result is. A site without enough history is scored with Percent Bucket against a manual target.</description>
+    <label>Model</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Standard Deviation</fullName>
+                <default>true</default>
+                <label>Standard Deviation</label>
+            </value>
+            <value>
+                <fullName>Percent Bucket</fullName>
+                <default>false</default>
+                <label>Percent Bucket</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

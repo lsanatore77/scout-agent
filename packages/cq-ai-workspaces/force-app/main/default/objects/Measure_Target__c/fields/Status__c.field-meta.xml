@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Status__c</fullName>
+    <description>Active: scored by the measure's model. Baseline: not enough history yet; scored against the Manual Target with Percent Bucket. Collecting: not enough history and no manual target; tracked, not scored.</description>
+    <label>Status</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Active</fullName>
+                <default>false</default>
+                <label>Active</label>
+            </value>
+            <value>
+                <fullName>Baseline</fullName>
+                <default>false</default>
+                <label>Baseline</label>
+            </value>
+            <value>
+                <fullName>Collecting</fullName>
+                <default>false</default>
+                <label>Collecting</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

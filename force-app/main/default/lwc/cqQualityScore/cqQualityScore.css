@@ -20,3 +20,4 @@
 .b { font-weight: 700; }
 .formbtns { display: flex; gap: var(--cq-s2); margin-top: var(--cq-s2); }
 .note { margin: 0; font-size: var(--cq-fs-sm); color: var(--cq-muted); }
+.fix .cq-link { margin-left: var(--cq-s2); }

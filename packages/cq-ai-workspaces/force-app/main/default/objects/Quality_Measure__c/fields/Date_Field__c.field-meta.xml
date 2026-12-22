@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Date_Field__c</fullName>
+    <description>Puts a record in a month, for example compliancequest__Aware_Date__c. Can follow a lookup.</description>
+    <label>Date Field</label>
+    <length>120</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

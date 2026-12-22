@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Direction__c</fullName>
+    <description>Higher is worse: complaints, cycle time (bands go up from the target). Higher is better: audit scores (bands go down; only results below target lose points).</description>
+    <label>Direction</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Higher is worse</fullName>
+                <default>true</default>
+                <label>Higher is worse</label>
+            </value>
+            <value>
+                <fullName>Higher is better</fullName>
+                <default>false</default>
+                <label>Higher is better</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

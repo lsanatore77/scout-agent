@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Measure_Key__c</fullName>
+    <caseSensitive>false</caseSensitive>
+    <description>Unique key, for example Complaint_Count. Used to match results and targets.</description>
+    <externalId>true</externalId>
+    <label>Measure Key</label>
+    <length>60</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>true</unique>
+</CustomField>

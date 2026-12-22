@@ -44,3 +44,31 @@ Same-lot complaints reviewed 10 (rule).
   {"description":{"level":"Meets|Partly|Missing","observation":"...","fix":"..."},"patient":{...}}.
   Asked only when the wording changes. Without the template: keywords, shown as "Keywords (CQ.AI not set up)".
 - Same-lot check: other complaints with the same part and lot; passes once the Decide step is saved.
+
+## Change of direction (Lou, Dec 21): score against targets with his Measures model
+Source: Lou's "Measures Spreadsheet - Updated.xlsx" (attached in chat 9b09f23a): Measures tab, Model - STDV,
+Model - Bucketing, Model Needs. The per-complaint checklist above is not the main score.
+- Measures per CQ solution, each with target, weight, model (Percent Bucket or Standard Deviation), Include.
+  Complaint Management: # of Complaints, # of Reportable (MDRs / complaints), Cycle Time, Late MDRs; weight 50 each.
+- Target set ANNUALLY for now (quarterly later = a period on the target), by STANDARD DEVIATION:
+  target = average of the monthly values in the lookback (e.g. previous 12 months), SD with n-1;
+  bands target +1/+2/+3 SD, fixed for the year. Per manufacturing site.
+- Each month is scored against the bands with Lou's SD formula: band share x how far into the band; score = weight - deduction.
+  Year score built from the monthly scores (trend + year to date).
+- Build per Model Needs: settings per measure; a Measure Score record per site, measure and month with count,
+  rate, target, lookback average and SD, band, possible and calculated deduction, score; scheduled job to create and score.
+- Open: SD shares 5/20/60/100% (updated tab) or 33/66/99% (older tab); what to do with the per-complaint score in dev.
+- Needs months of history per site: test data with manufacturing sites and dates.
+- Decided (Lou, Dec 21): KEEP the per-complaint score in triage as it is. The target-based site scoring
+  (Measure Score records + Site Scorecard on Quality Home, managers only) is a SEPARATE piece of work.
+
+## Site Scorecard design (Lou, Dec 21)
+- Complaints only first; engine generic (kind: count / rate / average time / on-time % / average of a value;
+  direction: higher is worse or better; model: SD or Bucket) so NC, CAPA, audits are setup rows later.
+- Objects: Quality Measure (setup), Measure Target (measure + site + year: target, average, SD, bands, source
+  CQ history / imported / manual, months used, status Baseline or Active), Measure Result (measure + site + month:
+  value, band, deduction, score; imported history rows hold only the value).
+- New company: manual target + Bucket model during a baseline period (e.g. under 6 months); no target = tracked, not scored.
+  Established company: SD from CQ history or imported monthly totals.
+- Higher-is-better measures (audit scores): bands go down (target - 1/2/3 SD), deduct only below target; empty periods skipped.
+- SD band shares are CONFIGURABLE, and the bands read like red / yellow / green (Lou). Defaults from the updated tab: 5/20/60/100%.

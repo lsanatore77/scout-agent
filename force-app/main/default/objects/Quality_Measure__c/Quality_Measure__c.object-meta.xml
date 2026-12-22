@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>Site Scorecard (Lou's Measures model): one row per measure, for example # of Complaints. Says what is counted or averaged, which way is better, the scoring model (Standard Deviation or Percent Bucket), the weight and the band shares and colours. The engine (CqMeasureEngine) reads these; adding a measure is a new row.</description>
+    <enableActivities>false</enableActivities>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Quality Measure</label>
+    <nameField>
+        <label>Measure Name</label>
+        <type>Text</type>
+    </nameField>
+    <pluralLabel>Quality Measures</pluralLabel>
+    <sharingModel>ReadWrite</sharingModel>
+    <visibility>Public</visibility>
+</CustomObject>

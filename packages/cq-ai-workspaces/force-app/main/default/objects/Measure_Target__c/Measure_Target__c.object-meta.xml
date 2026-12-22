@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>Site Scorecard: the target for one measure, at one site, for one year. Set on January 1 from history by Standard Deviation (average and SD of the lookback months), or typed by a manager as a Manual Target. Keeps how it was set.</description>
+    <enableActivities>false</enableActivities>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Measure Target</label>
+    <nameField>
+        <displayFormat>MT-{000000}</displayFormat>
+        <label>Measure Target Number</label>
+        <startingNumber>1</startingNumber>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Measure Targets</pluralLabel>
+    <sharingModel>ReadWrite</sharingModel>
+    <visibility>Public</visibility>
+</CustomObject>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>One_Per_Keep__c</fullName>
+    <description>With One Per: keep the first or the latest record by Date Field.</description>
+    <label>Keep</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>First</fullName>
+                <default>true</default>
+                <label>First</label>
+            </value>
+            <value>
+                <fullName>Latest</fullName>
+                <default>false</default>
+                <label>Latest</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>
