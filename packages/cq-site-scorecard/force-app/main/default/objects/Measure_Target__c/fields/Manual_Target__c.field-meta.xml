@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Manual_Target__c</fullName>
+    <description>The manager's target, used when Target Method is Manual. For count measures (# of Complaints, Late MDRs) it is per YEAR and divided by 12 for each month; for averages and rates it is the monthly figure.</description>
+    <label>Manual Target</label>
+    <precision>16</precision>
+    <required>false</required>
+    <scale>4</scale>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

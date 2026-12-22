@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<CustomTab xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>CQ.AI Site Scorecard: each manufacturing site's score against targets set from history by standard deviation.</description>
-    <label>Site Scorecard</label>
-    <lwcComponent>cqSiteScorecard</lwcComponent>
-    <motif>Custom55: Ribbon</motif>
-</CustomTab>

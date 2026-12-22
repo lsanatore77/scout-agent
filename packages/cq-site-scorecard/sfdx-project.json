@@ -1,0 +1,25 @@
+{
+  "packageDirectories": [
+    {
+      "path": "force-app",
+      "default": true,
+      "package": "CQ.AI Site Scorecard",
+      "versionName": "Site Scorecard 1.0",
+      "versionNumber": "1.0.0.NEXT",
+      "versionDescription": "Managed, enablement namespace. Site Scorecard: measures with yearly targets per manufacturing site (automatic from history by standard deviation, or typed by a manager), scored each month. Needs only ComplianceQuest 16; the Average Record Quality measure is added when CQ.AI Workspaces is installed.",
+      "definitionFile": "config/cq16-snapshot-def.json",
+      "dependencies": [
+        {
+          "package": "ComplianceQuest@16.0.0"
+        }
+      ]
+    }
+  ],
+  "packageAliases": {
+    "ComplianceQuest@16.0.0": "04tRn000000qxC5IAI"
+  },
+  "name": "cq-site-scorecard",
+  "namespace": "enablement",
+  "sfdcLoginUrl": "https://login.salesforce.com",
+  "sourceApiVersion": "67.0"
+}

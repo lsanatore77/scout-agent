@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Ready_For_Automatic__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>On a Manual target: the site now has enough months of real data for an automatic target. The manager decides whether to switch; it never switches by itself.</description>
+    <label>Ready for Automatic</label>
+    <type>Checkbox</type>
+</CustomField>

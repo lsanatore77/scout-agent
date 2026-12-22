@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
-    <fullName>Filter__c</fullName>
-    <description>Optional SOQL condition every record must meet, for example compliancequest__Status__c != 'Void'.</description>
-    <label>Filter</label>
-    <length>1000</length>
-    <type>LongTextArea</type>
-    <visibleLines>3</visibleLines>
-</CustomField>
