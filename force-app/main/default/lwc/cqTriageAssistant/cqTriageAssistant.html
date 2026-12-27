@@ -346,6 +346,8 @@
                     <template if:true={isNext}>
                         <h3 class="cq-step-title">Next Steps</h3>
                         <p class="cq-step-instr">CQ.AI suggests; you decide. Complete Triage moves the NC to Disposition / Investigate.</p>
+                        <!-- CQ.AI Record Quality for NCs (Lou, 27 Dec 2026): the same score as complaints, before the decisions -->
+                        <c-cq-quality-score record-id={recordId} kind="Nonconformance"></c-cq-quality-score>
                         <!-- Board 24 (Lou, 29 Nov): the decisions in a grey card with a tag; the research links in their own card -->
                         <section class="cq-sec first">
                         <div class="cq-sec-head"><h3 class="cq-step-title nom">Decisions</h3><template if:true={nextReady}><span class={decTag.cls}>{decTag.text}</span><span class="cq-sec-count">{decTag.count}</span></template></div>

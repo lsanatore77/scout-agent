@@ -29,7 +29,8 @@ in `force-app`; the main project's force-app no longer has it.
   vs completed), % Repeat NCs (CQ's Reoccurring flag).
 - The screen shows one area at a time, each with its own site scores. The Site record's summary is across every area.
 - Orgs that already have the complaint measures get an "Add N new default measures" button for the new ones.
-- Not yet: NC Record Quality. CQ.AI Workspaces scores complaint triage only; NC triage checks come first.
+- **Average NC Record Quality** (Lou, 27 Dec 2026): added only where CQ.AI Workspaces scores NC triage (its Quality
+  Score has the Nonconformance lookup). The site comes through the score's NC, with the same Location-then-batch paths.
 
 ## Permission sets
 - **CQ.AI Scorecard Viewer**: see the scorecard (read only).

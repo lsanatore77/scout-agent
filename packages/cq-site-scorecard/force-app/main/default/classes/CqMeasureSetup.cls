@@ -1,5 +1,5 @@
 /**
- * CqMeasureSetup: the default measures: six for Complaints and four for Nonconformances (Lou, 26 Dec 2026). The Complaint measures for the Site Scorecard (Lou, 21 Dec 2026). loadDefaults() adds the ones
+ * CqMeasureSetup: the default measures: six for Complaints and four for Nonconformances (Lou, 26 Dec 2026), five with NC Record Quality (27 Dec). The Complaint measures for the Site Scorecard (Lou, 21 Dec 2026). loadDefaults() adds the ones
  * that are missing and never changes a measure that is already there, so an admin's changes stay.
  * The first four are from Lou's Measures spreadsheet (Complaint Management); five and six were added for CQ.AI.
  * The scorecard is its own package (Lou, 22 Dec 2026). Measure six reads the Record Quality scores from CQ.AI Workspaces,
@@ -98,8 +98,36 @@ public with sharing class CqMeasureSetup {
             NC, 'compliancequest__Occurrence_Date__c', site, notVoid);
         repeat.Numerator_Filter__c = 'compliancequest__Reoccurring__c = true';
         ms.add(repeat);
+        if (hasNcRecordQuality()) {   // CQ.AI Workspaces scores NC triage too (Lou, 27 Dec 2026)
+            Quality_Measure__c quality = base('NC_Record_Quality', 'Average NC Record Quality', 15, 'Average Value', 'points',
+                'Average CQ.AI Record Quality score at NC triage (the latest score of each NC). Higher is better.',
+                'Quality_Score__c', 'Scored_On__c', ncScoreSite(), 'Stage__c = \'Triage\' AND Record_Kind__c = \'Nonconformance\'');
+            quality.Value_Field__c = 'Score__c'; quality.Direction__c = 'Higher is better'; quality.Min_SD__c = 2;
+            quality.One_Per_Field__c = 'Record_Id__c'; quality.One_Per_Keep__c = 'Latest';
+            ms.add(quality);
+        }
         for (Quality_Measure__c m : ms) { m.Solution__c = SOLUTION_NC; }
         return ms;
+    }
+
+    /** The NC's site, seen from its Quality Score: each NC path, through the score's Nonconformance lookup. */
+    @TestVisible
+    static String ncScoreSite() {
+        List<String> paths = new List<String>();
+        for (String p : CqMeasureEngine.sitePaths(ncSite())) { paths.add('Nonconformance__r.' + p); }
+        return String.join(paths, ', ');
+    }
+
+    /** True when CQ.AI Workspaces' Quality Score has the Nonconformance lookup (NC Record Quality). Read by name. */
+    @TestVisible
+    static Boolean hasNcRecordQuality() {
+        if (!hasRecordQuality()) { return false; }
+        Map<String, Schema.SObjectType> all = Schema.getGlobalDescribe();
+        List<String> parts = String.valueOf(CqMeasureSetup.class).split('\\.');
+        String ns = parts.size() > 1 ? parts[0].toLowerCase() + '__' : '';
+        Schema.SObjectType t = all.containsKey(ns + 'quality_score__c') ? all.get(ns + 'quality_score__c') : all.get('quality_score__c');
+        Map<String, Schema.SObjectField> f = t.getDescribe().fields.getMap();
+        return f.containsKey(ns + 'nonconformance__c') || f.containsKey('nonconformance__c');
     }
 
     static Quality_Measure__c recordQuality() {

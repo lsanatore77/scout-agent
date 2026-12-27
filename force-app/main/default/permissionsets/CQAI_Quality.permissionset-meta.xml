@@ -537,6 +537,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
+        <field>Quality_Score__c.Nonconformance__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>Quality_Score__c.Points_Earned__c</field>
         <readable>true</readable>
     </fieldPermissions>

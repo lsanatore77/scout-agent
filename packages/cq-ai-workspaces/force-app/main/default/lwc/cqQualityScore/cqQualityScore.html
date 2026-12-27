@@ -32,7 +32,7 @@
                                         </div>
                                     </template>
                                     <template if:true={k.isEditing}>
-                                        <lightning-record-edit-form record-id={recordId} object-api-name="compliancequest__SQX_Complaint__c" onsuccess={saved} onerror={saveError}>
+                                        <lightning-record-edit-form record-id={recordId} object-api-name={objectApiName} onsuccess={saved} onerror={saveError}>
                                             <div class="cq-formgrid">
                                                 <template for:each={k.fields} for:item="f"><lightning-input-field key={f} field-name={f}></lightning-input-field></template>
                                             </div>

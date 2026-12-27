@@ -349,7 +349,8 @@ private class CqMeasureEngineTest {
 
         Test.startTest();
         Integer complaintMeasures = CqMeasureSetup.hasRecordQuality() ? 6 : 5;     // six only with CQ.AI Workspaces' Record Quality
-        Integer expected = complaintMeasures + 4;                                   // and four for Nonconformance (Lou, 26 Dec 2026)
+        Integer ncMeasures = CqMeasureSetup.hasNcRecordQuality() ? 5 : 4;          // five with Workspaces' NC Record Quality (27 Dec)
+        Integer expected = complaintMeasures + ncMeasures;                          // and the Nonconformance ones (Lou, 26 Dec 2026)
         // where it was made: through the lot's batch when that link exists, else the complaint's own field (Lou, 26 Dec 2026)
         System.assertEquals(CqMeasureSetup.lotHasBatch() ? 'compliancequest__SQX_Lot_Info__r.Batch__r.cqext__CQEBR_Location__r.Quality_Site__c'
             : 'Manufacturing_Location__r.Quality_Site__c', CqMeasureSetup.defaults()[0].Site_Field__c);
@@ -379,7 +380,7 @@ private class CqMeasureEngineTest {
         System.assertEquals(new List<String>{ 'Complaint Management', 'Nonconformance' }, card.areas);
         System.assertEquals(complaintMeasures, CqSiteScorecard.getScorecardArea(y, y, 'Complaint Management').measures.size());
         CqSiteScorecard.Card nc = CqSiteScorecard.getScorecardArea(y, y, 'Nonconformance');
-        System.assertEquals(4, nc.measures.size());
+        System.assertEquals(ncMeasures, nc.measures.size());
         System.assertEquals('Nonconformance', nc.area);
         System.assertEquals(0, nc.missingDefaults);
     }
@@ -427,5 +428,6 @@ private class CqMeasureEngineTest {
         System.assertEquals(CqMeasureSetup.ncHasBatch()
             ? 'compliancequest__SQX_Location__r.Quality_Site__c, cqext__CQEBR_Batch__r.cqext__CQEBR_Location__r.Quality_Site__c'
             : 'compliancequest__SQX_Location__r.Quality_Site__c', CqMeasureSetup.ncSite());
+        System.assert(CqMeasureSetup.ncScoreSite().startsWith('Nonconformance__r.compliancequest__SQX_Location__r.Quality_Site__c'));
     }
 }

@@ -14,16 +14,21 @@
  *
  * CQ.AI checks run the Prompt Builder template CQAI_Complaint_Quality_Check when it exists, and only when
  * the wording changed since the last score. Without it they are judged by keywords and say so.
+ *
+ * Nonconformances (Lou, 27 Dec 2026): the same score at NC triage, with their own checks (Record Kind Nonconformance)
+ * and their own template, CQAI_NC_Quality_Check (input NC_Text, same JSON answer; only "description" is read).
  */
 public with sharing class CqQualityScore {
 
-    public static final String KIND_COMPLAINT = 'Complaint';
+    public static final String KIND_COMPLAINT = 'Complaint', KIND_NC = 'Nonconformance';
     public static final String STAGE_TRIAGE = 'Triage';
     public static final String PASS = 'Pass', PARTLY = 'Partly', FIX = 'Fix', NA = 'N/A';
     public static final String BY_RULE = 'Rule', BY_AI = 'CQ.AI', BY_KEYWORDS = 'Keywords';
 
     @TestVisible static final String TEMPLATE_NAME = 'CQAI_Complaint_Quality_Check';
     @TestVisible static final String INPUT_NAME = 'Input:Complaint_Text';
+    @TestVisible static final String NC_TEMPLATE_NAME = 'CQAI_NC_Quality_Check';
+    @TestVisible static final String NC_INPUT_NAME = 'Input:NC_Text';
     @TestVisible static String mockAi;              // tests: the template's answer; null = no template
     static final Decimal PARTLY_SHARE = 0.7;
 
@@ -121,7 +126,7 @@ public with sharing class CqQualityScore {
                 Check prior = priorAi.get(part);
                 if (prior != null) { copyJudgement(prior, k); }
                 else {
-                    if (ai == null) { ai = askAi(text); }
+                    if (ai == null) { ai = askAi(TEMPLATE_NAME, INPUT_NAME, text); }
                     if (ai.containsKey(part)) { copyJudgement(ai.get(part), k); }
                     else if (part == 'description') { describeByKeywords(c, k); }
                     else { patientByKeywords(c, answers, k); }
@@ -234,7 +239,7 @@ public with sharing class CqQualityScore {
 
     /** CQ.AI's judgement of the two wording checks, keyed description and patient. Empty when CQ.AI is not available. */
     @TestVisible
-    static Map<String, Check> askAi(String text) {
+    static Map<String, Check> askAi(String template, String inputName, String text) {
         Map<String, Check> out = new Map<String, Check>();
         String answer;
         try {
@@ -244,11 +249,11 @@ public with sharing class CqQualityScore {
                 v.value = text;
                 ConnectApi.EinsteinPromptTemplateGenerationsInput input = new ConnectApi.EinsteinPromptTemplateGenerationsInput();
                 input.isPreview = false;
-                input.inputParams = new Map<String, ConnectApi.WrappedValue>{ INPUT_NAME => v };
+                input.inputParams = new Map<String, ConnectApi.WrappedValue>{ inputName => v };
                 input.additionalConfig = new ConnectApi.EinsteinLlmAdditionalConfigInput();
                 input.additionalConfig.applicationName = 'PromptBuilderPreview';
                 ConnectApi.EinsteinPromptTemplateGenerationsRepresentation r =
-                    ConnectApi.EinsteinLLM.generateMessagesForPromptTemplate(TEMPLATE_NAME, input);
+                    ConnectApi.EinsteinLLM.generateMessagesForPromptTemplate(template, input);
                 if (r.generations != null && !r.generations.isEmpty()) { answer = r.generations[0].text; }
             }
         } catch (Exception e) { answer = null; }   // no template, no Einstein, or an error: keywords instead
@@ -330,12 +335,17 @@ public with sharing class CqQualityScore {
 
     /** One row per change: a new score or a different set of fixes. A user who cannot save still sees the score. */
     static void save(compliancequest__SQX_Complaint__c c, Score s, Quality_Score__c last, String key) {
+        saveRow(c.Id, c.Name, s, last, key);
+    }
+
+    static void saveRow(Id recordId, String recordName, Score s, Quality_Score__c last, String key) {
         String failed = failedLines(s);
         if (last != null && last.Score__c == s.score && norm(last.Failed_Checks__c) == norm(failed) && last.Text_Key__c == key) { return; }
-        Quality_Score__c row = new Quality_Score__c(Complaint__c = c.Id, Record_Id__c = c.Id, Record_Name__c = c.Name,
+        Quality_Score__c row = new Quality_Score__c(Record_Id__c = recordId, Record_Name__c = recordName,
             Record_Kind__c = s.recordKind, Stage__c = s.stage, Score__c = s.score, Band__c = s.band, Points_Earned__c = s.earned,
             Points_Possible__c = s.possible, Fixes__c = s.fixes, Failed_Checks__c = failed, Checks__c = JSON.serialize(s.checks),
             Scored_On__c = s.scoredOn, Text_Key__c = key);
+        if (s.recordKind == KIND_NC) { row.Nonconformance__c = recordId; } else { row.Complaint__c = recordId; }
         Database.insert(row, false);
     }
 
@@ -355,6 +365,7 @@ public with sharing class CqQualityScore {
             out.add(new Def(q.DeveloperName, q.MasterLabel, q.Method__c, q.Weight__c));
         }
         if (out.isEmpty() && kind == KIND_COMPLAINT && stage == STAGE_TRIAGE) { out = defaults(); }
+        if (out.isEmpty() && kind == KIND_NC && stage == STAGE_TRIAGE) { out = ncDefaults(); }
         return out;
     }
 
@@ -372,6 +383,155 @@ public with sharing class CqQualityScore {
         };
     }
 
+    // ================================================================ Nonconformance (Lou, 27 Dec 2026)
+
+    @TestVisible
+    static List<Def> ncDefaults() {
+        return new List<Def>{
+            new Def('NC_Triage_Description', 'Says what is wrong and how it was found', BY_AI, 25),
+            new Def('NC_Triage_Traceable', 'Product and lot, or process', BY_RULE, 15),
+            new Def('NC_Triage_Where', 'Where it happened', BY_RULE, 15),
+            new Def('NC_Triage_Type', 'NC type and issue type', BY_RULE, 15),
+            new Def('NC_Triage_Quantity', 'Defective quantity', BY_RULE, 10),
+            new Def('NC_Triage_Dates', 'Dates in order', BY_RULE, 10),
+            new Def('NC_Triage_Containment', 'Containment due date', BY_RULE, 10)
+        };
+    }
+
+    /** The NC fields the checks read. The batch link (cqext) is read only where the org has it. */
+    static final String NC_BATCH = 'cqext__cqebr_batch__c';
+    @TestVisible static Boolean ncHasBatch() {
+        return Schema.SObjectType.compliancequest__SQX_Nonconformance__c.fields.getMap().containsKey(NC_BATCH);
+    }
+
+    /** The NC's triage score. Saves a Quality Score row when the score or its fixes changed. */
+    @AuraEnabled
+    public static Score nonconformance(Id recordId) {
+        List<String> fields = new List<String>{ 'Id', 'Name', 'compliancequest__NC_Title__c', 'compliancequest__Description__c',
+            'compliancequest__SQX_Part__c', 'compliancequest__SQX_Part__r.Name', 'compliancequest__SQX_Service__c', 'compliancequest__SQX_Service__r.Name',
+            'compliancequest__Lot_Number__c', 'compliancequest__Is_Part_Impacted__c', 'compliancequest__Defective_Quantity__c',
+            'compliancequest__Total_Impacted_Lot_Quantities__c', 'compliancequest__SQX_Location__c', 'compliancequest__SQX_Location__r.Name',
+            'compliancequest__Occurrence_Date__c', 'compliancequest__Report_Date__c', 'compliancequest__Containment_Required__c',
+            'compliancequest__Due_Date_Containment__c', 'compliancequest__Type__c', 'compliancequest__Type_Of_Issue__c' };
+        if (ncHasBatch()) { fields.add('cqext__CQEBR_Batch__r.cqext__CQEBR_Location__r.Name'); }
+        compliancequest__SQX_Nonconformance__c nc = Database.query('SELECT ' + String.join(fields, ', ')
+            + ' FROM compliancequest__SQX_Nonconformance__c WHERE Id = :recordId');
+        String batchLocation = null;
+        if (ncHasBatch()) {
+            SObject b = nc.getSObject('cqext__CQEBR_Batch__r');
+            SObject l = b == null ? null : b.getSObject('cqext__CQEBR_Location__r');
+            batchLocation = l == null ? null : (String) l.get('Name');
+        }
+        Quality_Score__c last = latest(recordId, STAGE_TRIAGE);
+        String text = ncText(nc);
+        String key = keyOf(text);
+        Map<String, Check> priorAi = (last != null && last.Text_Key__c == key) ? aiChecksOf(last.Checks__c) : new Map<String, Check>();
+        Score s = evaluateNc(nc, batchLocation, defs(KIND_NC, STAGE_TRIAGE), priorAi, text);
+        saveRow(nc.Id, nc.Name, s, last, key);
+        return s;
+    }
+
+    /** Works out every NC check and the score. Reads nothing from the database except through the CQ.AI template. */
+    @TestVisible
+    static Score evaluateNc(compliancequest__SQX_Nonconformance__c nc, String batchLocation, List<Def> defs, Map<String, Check> priorAi, String text) {
+        Score s = new Score();
+        s.recordKind = KIND_NC; s.stage = STAGE_TRIAGE; s.scoredOn = Datetime.now();
+        for (Def d : defs) {
+            Check k = new Check();
+            k.key = d.key; k.label = d.label; k.weight = d.weight == null ? 0 : d.weight; k.method = BY_RULE;
+            if (d.key.endsWith('_Traceable')) { ncTraceable(nc, k); }
+            else if (d.key.endsWith('_Where')) { ncWhere(nc, batchLocation, k); }
+            else if (d.key.endsWith('_Type')) { ncType(nc, k); }
+            else if (d.key.endsWith('_Quantity')) { ncQuantity(nc, k); }
+            else if (d.key.endsWith('_Dates')) { ncDates(nc, k); }
+            else if (d.key.endsWith('_Containment')) { ncContainment(nc, k); }
+            else if (d.key.endsWith('_Description')) {
+                Check prior = priorAi.get('description');
+                if (prior != null) { copyJudgement(prior, k); }
+                else {
+                    Map<String, Check> ai = askAi(NC_TEMPLATE_NAME, NC_INPUT_NAME, text);
+                    if (ai.containsKey('description')) { copyJudgement(ai.get('description'), k); }
+                    else { ncDescribeByKeywords(nc, k); }
+                }
+            } else { continue; }   // a row whose check is not in this version of the code
+            s.checks.add(k);
+        }
+        tally(s);
+        s.summary = s.fixes == 0 ? 'Nothing to fix.' : s.fixes + (s.fixes == 1 ? ' fix' : ' fixes') + ' would make it stronger.';
+        return s;
+    }
+
+    @TestVisible
+    static String ncText(compliancequest__SQX_Nonconformance__c nc) {
+        return 'Title: ' + (nc.compliancequest__NC_Title__c == null ? '' : nc.compliancequest__NC_Title__c)
+            + '\nDescription: ' + (nc.compliancequest__Description__c == null ? '' : nc.compliancequest__Description__c);
+    }
+
+    static void ncTraceable(compliancequest__SQX_Nonconformance__c nc, Check k) {
+        Boolean part = nc.compliancequest__SQX_Part__c != null, lot = String.isNotBlank(nc.compliancequest__Lot_Number__c);
+        if (part && lot) { pass(k, 'Product' + nameOr(nc.compliancequest__SQX_Part__r?.Name) + ' and lot ' + nc.compliancequest__Lot_Number__c + ' are on the NC.'); }
+        else if (part) { fail(k, 'The product is set but there is no lot.', 'Add the lot, so the affected units can be found.', 'edit'); }
+        else if (nc.compliancequest__SQX_Service__c != null) { pass(k, 'The process' + (nc.compliancequest__SQX_Service__r?.Name == null ? '' : ' ' + nc.compliancequest__SQX_Service__r.Name) + ' is on the NC.'); }
+        else { fail(k, 'No product or process on the NC.', 'Add the product and lot, or the process where it happened.', 'edit'); }
+    }
+
+    /** Where it happened: the NC's Location, else its batch's location. The Site Scorecard counts the NC there. */
+    static void ncWhere(compliancequest__SQX_Nonconformance__c nc, String batchLocation, Check k) {
+        if (nc.compliancequest__SQX_Location__c != null) { pass(k, nc.compliancequest__SQX_Location__r?.Name == null ? 'The location is on the NC.' : 'Happened at ' + nc.compliancequest__SQX_Location__r.Name + '.'); }
+        else if (String.isNotBlank(batchLocation)) { pass(k, 'No location on the NC; its batch was made at ' + batchLocation + '.'); }
+        else { fail(k, 'No location on the NC or its batch.', 'Add the location where it happened, so it counts for the right site.', 'edit'); }
+    }
+
+    static void ncType(compliancequest__SQX_Nonconformance__c nc, Check k) {
+        List<String> missing = new List<String>();
+        if (String.isBlank(nc.compliancequest__Type__c)) { missing.add('NC type'); }
+        if (String.isBlank(nc.compliancequest__Type_Of_Issue__c)) { missing.add('issue type'); }
+        if (missing.isEmpty()) { pass(k, nc.compliancequest__Type__c + ', ' + nc.compliancequest__Type_Of_Issue__c + '.'); }
+        else { fail(k, 'No ' + String.join(missing, ' or ') + '.', 'Set them, so the NC is counted with the right kind of problem.', 'edit'); }
+    }
+
+    static void ncQuantity(compliancequest__SQX_Nonconformance__c nc, Check k) {
+        Boolean impacted = nc.compliancequest__Is_Part_Impacted__c == 'Yes' || (nc.compliancequest__Is_Part_Impacted__c == null && nc.compliancequest__SQX_Part__c != null);
+        if (!impacted) { na(k, 'No product is impacted.'); return; }
+        Decimal q = nc.compliancequest__Defective_Quantity__c;
+        if (q == null || q <= 0) { q = nc.compliancequest__Total_Impacted_Lot_Quantities__c; }
+        if (q != null && q > 0) { pass(k, q.stripTrailingZeros().toPlainString() + ' defective.'); }
+        else { fail(k, 'No defective quantity.', 'Add how many units are defective.', 'edit'); }
+    }
+
+    static void ncDates(compliancequest__SQX_Nonconformance__c nc, Check k) {
+        Date occ = nc.compliancequest__Occurrence_Date__c, rep = nc.compliancequest__Report_Date__c;
+        if (occ == null) { fail(k, 'No occurrence date.', 'Add when it happened.', 'edit'); return; }
+        List<String> wrong = new List<String>();
+        if (rep != null && occ > rep) { wrong.add('it occurred after it was reported'); }
+        if (occ > Date.today() || (rep != null && rep > Date.today())) { wrong.add('a date is in the future'); }
+        if (wrong.isEmpty()) { pass(k, 'Occurred ' + fmt(occ) + (rep == null ? '' : ', reported ' + fmt(rep)) + '.'); }
+        else { fail(k, 'The dates do not line up: ' + String.join(wrong, '; ') + '.', 'Check the occurrence and report dates.', 'edit'); }
+    }
+
+    static void ncContainment(compliancequest__SQX_Nonconformance__c nc, Check k) {
+        if (nc.compliancequest__Containment_Required__c != true) { na(k, 'No containment required.'); return; }
+        if (nc.compliancequest__Due_Date_Containment__c != null) { pass(k, 'Containment due ' + fmt(nc.compliancequest__Due_Date_Containment__c) + '.'); }
+        else { fail(k, 'Containment is required but has no due date.', 'Set the containment due date.', 'edit'); }
+    }
+
+    static final List<String> NC_HOW_WORDS = new List<String>{ 'found', 'inspect', 'detect', 'noticed', 'observed', 'during', 'audit', 'test',
+        'receiving', 'incoming', 'in-process', 'in process', 'final', 'line', 'review', 'measure', 'check', 'customer', 'returned' };
+
+    static void ncDescribeByKeywords(compliancequest__SQX_Nonconformance__c nc, Check k) {
+        k.method = BY_KEYWORDS;
+        String d = ((nc.compliancequest__NC_Title__c == null ? '' : nc.compliancequest__NC_Title__c) + ' '
+                    + (nc.compliancequest__Description__c == null ? '' : nc.compliancequest__Description__c)).toLowerCase().trim();
+        Boolean what = hasAny(d, FAILURE_WORDS) || hasAny(d, new List<String>{ 'out of spec', 'nonconform', 'reject', 'scratch', 'dimension', 'label', 'burr', 'particle' });
+        Boolean how = hasAny(d, NC_HOW_WORDS);
+        if (String.isBlank(nc.compliancequest__Description__c)) { fail(k, 'There is no description.', 'Describe what is wrong and how it was found.', 'edit'); }
+        else if (what && how && d.length() >= 60) { pass(k, 'Says what is wrong and how it was found.'); }
+        else if (what || d.length() >= 60) {
+            partly(k, what ? 'Says what is wrong, but not how or where it was found.' : 'Does not clearly say what is wrong.',
+                   what ? 'Add how and where it was found (inspection, test, line, customer).' : 'Add what is wrong with the product or process.', 'edit');
+        } else { fail(k, 'Too short to tell what is wrong.', 'Describe what is wrong and how it was found.', 'edit'); }
+    }
+
     // ---------------------------------------------------------------- helpers
 
     static void pass(Check k, String obs) { k.result = PASS; k.observation = obs; k.fix = null; k.action = null; }
@@ -379,6 +539,7 @@ public with sharing class CqQualityScore {
     static void fail(Check k, String obs, String fixText, String action) { k.result = FIX; k.observation = obs; k.fix = fixText; k.action = action; }
     static void na(Check k, String obs) { k.result = NA; k.observation = obs; k.fix = null; k.action = null; }
 
+    static String nameOr(String name) { return name == null ? '' : ' ' + name; }
     static String norm(String s) { return s == null ? '' : s.replace('\r', '').trim(); }
     static Boolean hasAny(String s, List<String> words) { for (String w : words) { if (s.contains(w)) { return true; } } return false; }
     static String partName(compliancequest__SQX_Complaint__c c) { return c.compliancequest__SQX_Part__r?.Name == null ? '' : c.compliancequest__SQX_Part__r.Name; }

@@ -1,5 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import scoreComplaint from '@salesforce/apex/CqQualityScore.complaint';
+import scoreNc from '@salesforce/apex/CqQualityScore.nonconformance';
 
 /**
  * CQ.AI Record Quality (Lou, 17 Dec 2026): one line with the score and links to each fix; Show all checks opens the
@@ -17,14 +18,30 @@ const SHORT = {
     _Patient: 'say whether anyone was hurt', _Dates: 'check the dates', _Contact: 'add a contact', _Same_Lot: 'decide on the same-lot complaints',
     _Made: 'record where and when it was made on the lot'
 };
+// Nonconformance triage (Lou, 27 Dec 2026): the same score, its own checks and fields
+const NC_OBJECT = 'compliancequest__SQX_Nonconformance__c';
+const NC_FIELDS = {
+    _Description: ['compliancequest__NC_Title__c', 'compliancequest__Description__c'],
+    _Traceable: ['compliancequest__SQX_Part__c', 'compliancequest__Lot_Number__c', 'compliancequest__SQX_Service__c'],
+    _Where: ['compliancequest__SQX_Location__c'],
+    _Type: ['compliancequest__Type__c', 'compliancequest__Type_Of_Issue__c'],
+    _Quantity: ['compliancequest__Defective_Quantity__c'],
+    _Dates: ['compliancequest__Occurrence_Date__c', 'compliancequest__Report_Date__c'],
+    _Containment: ['compliancequest__Due_Date_Containment__c']
+};
+const NC_SHORT = {
+    _Description: 'improve the description', _Traceable: 'add the product and lot', _Where: 'add where it happened',
+    _Type: 'set the NC and issue type', _Quantity: 'add the defective quantity', _Dates: 'check the dates', _Containment: 'set the containment due date'
+};
 const RESULT_CLS = { Pass: 'cq-pill soft pos', Partly: 'cq-pill soft info', Fix: 'cq-pill soft warn', 'N/A': 'cq-pill soft neu' };
 
 function suffix(key) {
-    return Object.keys(SHORT).find((s) => key && key.endsWith(s));
+    return Object.keys({ ...SHORT, ...NC_SHORT }).find((s) => key && key.endsWith(s));
 }
 
 export default class CqQualityScore extends LightningElement {
     @api recordId;
+    @api kind = 'Complaint';   // Complaint or Nonconformance
     s;
     error;
     open = false;
@@ -37,7 +54,7 @@ export default class CqQualityScore extends LightningElement {
 
     async load() {
         try {
-            this.s = await scoreComplaint({ recordId: this.recordId });
+            this.s = this.isNc ? await scoreNc({ recordId: this.recordId }) : await scoreComplaint({ recordId: this.recordId });
             this.error = undefined;
         } catch (e) {
             this.error = (e && e.body && e.body.message) || 'The quality score could not be worked out.';
@@ -45,6 +62,10 @@ export default class CqQualityScore extends LightningElement {
     }
 
     get ready() { return !!this.s; }
+    get isNc() { return this.kind === 'Nonconformance'; }
+    get objectApiName() { return this.isNc ? NC_OBJECT : 'compliancequest__SQX_Complaint__c'; }
+    get fieldMap() { return this.isNc ? NC_FIELDS : FIELDS; }
+    get shortMap() { return this.isNc ? NC_SHORT : SHORT; }
     get pillCls() {
         const b = this.s && this.s.band;
         return 'cq-pill ' + (b === 'Strong' ? 'pos' : b === 'Good' ? 'warn' : 'crit');
@@ -53,7 +74,7 @@ export default class CqQualityScore extends LightningElement {
     get toggleLabel() { return this.open ? 'Hide checks' : 'Show all checks'; }
     get fixLinks() {
         return (this.s ? this.s.checks : []).filter((k) => k.result === 'Fix' || k.result === 'Partly')
-            .map((k, i) => ({ key: k.key, label: SHORT[suffix(k.key)] || k.label, sep: i > 0 }));
+            .map((k, i) => ({ key: k.key, label: this.shortMap[suffix(k.key)] || k.label, sep: i > 0 }));
     }
     get hasFixes() { return this.fixLinks.length > 0; }
     get rows() {
@@ -66,10 +87,10 @@ export default class CqQualityScore extends LightningElement {
                 resultCls: RESULT_CLS[k.result] || 'cq-pill soft neu',
                 points: k.result === 'N/A' ? '—' : this.num(k.earned) + ' / ' + this.num(k.weight),
                 hasFix: !!k.fix,
-                canEdit: k.action === 'edit' && !!FIELDS[sfx],
+                canEdit: k.action === 'edit' && !!this.fieldMap[sfx],
                 canDecide: k.action === 'decide',
                 isEditing: this.editing === k.key,
-                fields: FIELDS[sfx] || [],
+                fields: this.fieldMap[sfx] || [],
                 by: k.method === 'Keywords' ? 'Keywords (CQ.AI not set up)' : k.method
             };
         });
@@ -85,7 +106,7 @@ export default class CqQualityScore extends LightningElement {
         const k = this.s.checks.find((c) => c.key === key);
         if (k && k.action === 'decide') { this.dispatchEvent(new CustomEvent('qualityaction', { detail: { action: 'decide' } })); return; }
         this.open = true;
-        this.editing = k && k.action === 'edit' && FIELDS[suffix(key)] ? key : undefined;
+        this.editing = k && k.action === 'edit' && this.fieldMap[suffix(key)] ? key : undefined;
     }
     startEdit(event) { this.editing = event.currentTarget.dataset.key; }
     cancelEdit() { this.editing = undefined; }
