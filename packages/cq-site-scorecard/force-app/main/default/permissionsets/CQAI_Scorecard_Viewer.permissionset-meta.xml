@@ -7,6 +7,31 @@
     <description>CQ.AI Site Scorecard viewers: see the scorecard, its targets and monthly results (read only). Managers also need CQ.AI Scorecard Manager.</description>
     <fieldPermissions>
         <editable>false</editable>
+        <field>compliancequest__SQX_Audit_Checklist__c.Audit_Answered__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Audit_Checklist__c.Audit_Points__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Audit__c.Audit_Points_Earned__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Audit__c.Audit_Questions_Answered__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Audit__c.Audit_Score__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>Measure_Result__c.Band__c</field>
         <readable>true</readable>
     </fieldPermissions>

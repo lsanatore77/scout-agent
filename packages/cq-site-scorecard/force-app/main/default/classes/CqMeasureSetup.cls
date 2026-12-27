@@ -1,5 +1,6 @@
 /**
- * CqMeasureSetup: the default measures: six for Complaints and four for Nonconformances (Lou, 26 Dec 2026), five with NC Record Quality (27 Dec). The Complaint measures for the Site Scorecard (Lou, 21 Dec 2026). loadDefaults() adds the ones
+ * CqMeasureSetup: the default measures: six for Complaints and four for Nonconformances (Lou, 26 Dec 2026), five with NC Record Quality (27 Dec),
+ * and six for internal Audits (27 Dec). The Complaint measures for the Site Scorecard (Lou, 21 Dec 2026). loadDefaults() adds the ones
  * that are missing and never changes a measure that is already there, so an admin's changes stay.
  * The first four are from Lou's Measures spreadsheet (Complaint Management); five and six were added for CQ.AI.
  * The scorecard is its own package (Lou, 22 Dec 2026). Measure six reads the Record Quality scores from CQ.AI Workspaces,
@@ -56,6 +57,52 @@ public with sharing class CqMeasureSetup {
         ms.add(decide);
         if (hasRecordQuality()) { ms.add(recordQuality()); }   // the sixth needs the CQ.AI Workspaces Record Quality scores
         ms.addAll(ncDefaults());
+        ms.addAll(auditDefaults());
+        return ms;
+    }
+
+    // ---------------------------------------------------------------- Audits (Lou, 27 Dec 2026)
+
+    public static final String SOLUTION_AUDIT = 'Audits';
+    static final String AUDIT = 'compliancequest__SQX_Audit__c', FINDING = 'compliancequest__SQX_Finding__c';
+    static final String AUDIT_SITE = 'compliancequest__SQX_Location__r.Quality_Site__c';
+    // a finding counts at its audit's Location's Site, else at its own Location's
+    static final String FINDING_SITE = 'compliancequest__SQX_Audit__r.' + AUDIT_SITE + ', ' + AUDIT_SITE;
+    // internal audits only: a supplier or customer audit is about them, not one of our sites
+    static final String INTERNAL_AUDIT = 'compliancequest__Audit_Type__c = \'Internal\' AND compliancequest__Status__c != \'Void\'';
+    static final String INTERNAL_FINDING = 'compliancequest__SQX_Audit__r.compliancequest__Audit_Type__c = \'Internal\' AND compliancequest__Stage__c != \'Void\'';
+
+    static List<Quality_Measure__c> auditDefaults() {
+        List<Quality_Measure__c> ms = new List<Quality_Measure__c>();
+        ms.add(base('Audit_Finding_Count', '# of Audit Findings', 21, 'Count', 'findings',
+            'Internal audit findings per site per month, by the date the finding was created.',
+            FINDING, 'CreatedDate', FINDING_SITE, INTERNAL_FINDING));
+        Quality_Measure__c major = base('Audit_Major_Rate', '% Major Findings', 22, 'Rate', '%',
+            'Critical and Major findings as a percentage of all internal audit findings that month.',
+            FINDING, 'CreatedDate', FINDING_SITE, INTERNAL_FINDING);
+        major.Numerator_Filter__c = 'compliancequest__Finding_Type__c IN (\'Critical\', \'Major\')';
+        ms.add(major);
+        Quality_Measure__c late = base('Audit_Late', 'Late Audits', 23, 'Late Count', 'audits',
+            'Internal audits scheduled to end that month that were completed after the end date, or are past it and not completed.',
+            AUDIT, 'compliancequest__End_Date__c', AUDIT_SITE, INTERNAL_AUDIT);
+        late.Due_Field__c = 'compliancequest__End_Date__c'; late.Done_Field__c = 'compliancequest__Completion_Date__c';
+        ms.add(late);
+        Quality_Measure__c closure = base('Audit_Finding_Closure_Time', 'Finding Closure Time', 24, 'Average Time', 'days',
+            'Average days from a finding being created to its closure, for findings closed that month.',
+            FINDING, 'compliancequest__Closed_Date__c', FINDING_SITE, INTERNAL_FINDING);
+        closure.Start_Field__c = 'CreatedDate'; closure.End_Field__c = 'compliancequest__Closed_Date__c';
+        ms.add(closure);
+        Quality_Measure__c resp = base('Audit_Late_Response', 'Overdue Finding Responses', 25, 'Late Count', 'findings',
+            'Findings whose response was due that month and was completed after the due date, or is past due and not completed.',
+            FINDING, 'compliancequest__Due_Date_Response__c', FINDING_SITE, INTERNAL_FINDING + ' AND compliancequest__Response_Required__c = true');
+        resp.Due_Field__c = 'compliancequest__Due_Date_Response__c'; resp.Done_Field__c = 'compliancequest__Completion_Date_Response__c';
+        ms.add(resp);
+        Quality_Measure__c score = base('Audit_Score', 'Average Audit Score', 26, 'Average Value', 'points',
+            'Average Audit Score (percent of answered checklist questions passed) of internal audits completed that month. Higher is better.',
+            AUDIT, 'compliancequest__Completion_Date__c', AUDIT_SITE, INTERNAL_AUDIT + ' AND compliancequest__Status__c IN (\'Complete\', \'Closed\')');
+        score.Value_Field__c = 'Audit_Score__c'; score.Direction__c = 'Higher is better'; score.Min_SD__c = 2;
+        ms.add(score);
+        for (Quality_Measure__c m : ms) { m.Solution__c = SOLUTION_AUDIT; }
         return ms;
     }
 

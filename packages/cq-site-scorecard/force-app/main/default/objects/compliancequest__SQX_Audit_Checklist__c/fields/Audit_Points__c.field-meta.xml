@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Audit_Points__c</fullName>
+    <description>The question's points toward the Audit Score (Lou, 27 Dec 2026): 1 for a passing answer (Pass, Conforming, Met, Acceptable, Green, Go), 0 for a failing one (Fail, Non-Conforming, Unmet, Unacceptable, Red, No Go), 0.5 for a partial one (Yellow, Partially Acceptable). Blank when not answered or not applicable, so it does not count either way.</description>
+    <externalId>false</externalId>
+    <formula>CASE(compliancequest__Result__c,
+    "Pass", 1, "Conforming", 1, "Met", 1, "Acceptable", 1, "Green", 1, "Go", 1,
+    "Fail", 0, "Non-Conforming", 0, "Unmet", 0, "Unacceptable", 0, "Red", 0, "No Go", 0,
+    "Yellow", 0.5, "Partially Acceptable", 0.5,
+    NULL)</formula>
+    <formulaTreatBlanksAs>BlankAsBlank</formulaTreatBlanksAs>
+    <inlineHelpText>1 pass, 0 fail, 0.5 partial. Blank for Not Applicable, Skipped, Not Assessed or not answered yet.</inlineHelpText>
+    <label>Audit Points</label>
+    <precision>3</precision>
+    <required>false</required>
+    <scale>1</scale>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

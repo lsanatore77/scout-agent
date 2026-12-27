@@ -64,11 +64,16 @@
 
         <template if:true={hasSites}>
             <div class="cq-tblwrap"><table class="cq-tbl card">
-                <thead><tr>
-                    <th scope="col">Site</th>
-                    <th scope="col">Score</th>
-                    <template for:each={measures} for:item="m"><th key={m.key} scope="col" title={m.description}>{m.name}</th></template>
-                </tr></thead>
+                <thead>
+                    <tr class="grouphead">
+                        <th scope="col" rowspan="2">Site</th>
+                        <th scope="col" rowspan="2">Score</th>
+                        <th scope="colgroup" colspan={measureCount} class="mgroup">Measures</th>
+                    </tr>
+                    <tr>
+                        <template for:each={measures} for:item="m"><th key={m.key} scope="col" title={m.description} class="mhead">{m.name}</th></template>
+                    </tr>
+                </thead>
                 <tbody>
                     <template for:each={rows} for:item="r">
                         <tr key={r.key} class="siterow">
@@ -85,13 +90,14 @@
                             </td>
                             <template for:each={r.cells} for:item="c">
                                 <td key={c.key} class="cell">
-                                    <span class={c.cls} title={c.title}>{c.latest}</span>
-                                    <template if:true={c.yearTotal}><span class="tgt ytot">{c.yearTotal}</span></template>
-                                    <span class="tgt">{c.target}</span>
-                                    <template if:true={c.isManual}><span class="st">Manual</span></template>
-                                    <template if:true={c.hasStatus}><span class="st">{c.status}</span></template>
+                                    <!-- one verdict per measure, then plain facts (Lou, 27 Dec 2026: "on track or off track for each measure") -->
+                                    <span class={c.verdictCls} title={c.title}><span aria-hidden="true">{c.verdictIcon}</span>{c.verdict}</span>
+                                    <span class="basis">{c.basis}</span>
+                                    <template if:true={c.hasNote}><span class="fact note">{c.note}</span></template>
+                                    <template if:true={c.hasFacts}><span class="fact">{c.facts}</span></template>
+                                    <span class="fact">{c.target}</span>
+                                    <template if:true={c.isManual}><span class="st">Manual target</span></template>
                                     <template if:true={c.ready}><span class="st ready">Enough history for Automatic</span></template>
-                                    <template if:true={c.hasCourse}><span class="course"><span class={c.courseCls} title={c.courseTitle}>{c.course}</span></span></template>
                                 </td>
                             </template>
                         </tr>
@@ -189,7 +195,7 @@
                     </template>
                 </tbody>
             </table></div>
-            <p class="legend"><span class="cq-pill soft pos">Green</span> on target or within 1 SD <span class="cq-pill soft warn">Yellow</span> 1 to 2 SD <span class="cq-pill soft crit">Red</span> beyond 2 SD. The site score is out of 100: 85 and up Strong, 70 to 84 Good, under 70 Needs work. Months are always scored against the fixed target; the course correction shows what the rest of the year needs to reach the year-end target (On track, At risk within 10%, Off track).</p>
+            <p class="legend"><span class="cq-pill pos">&#10003; On track</span> <span class="cq-pill warn">! At risk</span> (within 10%) <span class="cq-pill crit">&#10005; Off track</span> each measure, for the year to date; a measure with no finished month yet is judged on its latest month and says so. <span class="cq-pill crit">&#10005; Target missed for the year</span> the year's allowance is used up and no month can bring it back. In the monthly score, late counts are never green: 0 late is full points, 1 late half, 2 or more none. The site score is out of 100: 85 and up Strong, 70 to 84 Good, under 70 Needs work.</p>
         </template>
     </section>
 </template>

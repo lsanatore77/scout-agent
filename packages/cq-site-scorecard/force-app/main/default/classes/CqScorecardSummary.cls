@@ -77,7 +77,13 @@ public with sharing class CqScorecardSummary implements Callable {
         'NC_Cycle_Time' => 'NCs taking too long to close',
         'NC_Late_Containment' => 'too many late containments',
         'NC_Repeat_Rate' => 'too many repeat NCs',
-        'NC_Record_Quality' => 'NC record quality too low' };
+        'NC_Record_Quality' => 'NC record quality too low',
+        'Audit_Finding_Count' => 'too many audit findings',
+        'Audit_Major_Rate' => 'too many major findings',
+        'Audit_Late' => 'too many late audits',
+        'Audit_Finding_Closure_Time' => 'findings taking too long to close',
+        'Audit_Late_Response' => 'too many overdue finding responses',
+        'Audit_Score' => 'audit scores too low' };
 
     /** The measure's plain phrase; a measure added later says which way it is wrong, with its name. */
     @TestVisible

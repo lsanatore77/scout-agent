@@ -66,6 +66,23 @@ public without sharing class CqMeasureEngine {
         return r;
     }
 
+    /**
+     * Late is never green (Lou, 27 Dec 2026): a Late Count month (late MDRs, late containments, late audits, overdue
+     * finding responses) scores 0 late as on target, 1 late as Yellow with half the points, 2 or more as Red with none,
+     * whatever the target. The year's course correction still uses the target.
+     */
+    public static Scored scoreLate(Decimal v, Decimal weight) {
+        Scored r = new Scored();
+        Decimal w = weight == null ? 0 : weight;
+        Decimal n = v == null ? 0 : v;
+        if (n <= 0) { r.band = 'On target'; r.color = 'Green'; r.score = w; return r; }
+        if (n < 2) { r.band = '1 late'; r.color = 'Yellow'; r.share = 50; }
+        else { r.band = '2 or more late'; r.color = 'Red'; r.share = 100; }
+        r.deduction = w * r.share / 100;
+        r.score = w - r.deduction;
+        return r;
+    }
+
     /** Model - Bucketing: how far over (or under, when higher is better) the target, then that bucket's share. */
     public static Scored scoreBucket(Decimal v, Decimal target, Boolean higherBetter, Decimal weight, Quality_Measure__c m) {
         Scored r = new Scored();
@@ -179,11 +196,26 @@ public without sharing class CqMeasureEngine {
         String base = 'SELECT ' + String.join(new List<String>(fields), ', ') + ' FROM ' + m.Source_Object__c + ' WHERE ';
         String asDates = m.Date_Field__c + ' >= ' + fmt(fromD) + ' AND ' + m.Date_Field__c + ' <= ' + fmt(toD);
         String asTimes = m.Date_Field__c + ' >= ' + fmt(fromD) + 'T00:00:00Z AND ' + m.Date_Field__c + ' < ' + fmt(toD.addDays(1)) + 'T00:00:00Z';
-        try {
+        Boolean timeField = isDateTime(m.Source_Object__c, m.Date_Field__c);
+        if (timeField == true) { return Database.query(base + asTimes + cond + ' LIMIT 50000'); }
+        if (timeField == false) { return Database.query(base + asDates + cond + ' LIMIT 50000'); }
+        try {   // a related field (a path) whose type is not looked up: try it as a date first
             return Database.query(base + asDates + cond + ' LIMIT 50000');
         } catch (QueryException e) {
             return Database.query(base + asTimes + cond + ' LIMIT 50000');
         }
+    }
+
+    /** True for a date/time field, false for a date, null when it cannot tell (a path, or an unknown field). No query. */
+    @TestVisible
+    static Boolean isDateTime(String objectName, String fieldName) {
+        if (String.isBlank(objectName) || String.isBlank(fieldName) || fieldName.contains('.')) { return null; }
+        Schema.SObjectType t = Schema.getGlobalDescribe().get(objectName.toLowerCase());
+        if (t == null) { return null; }
+        Schema.SObjectField f = t.getDescribe().fields.getMap().get(fieldName.toLowerCase());
+        if (f == null) { return null; }
+        Schema.DisplayType dt = f.getDescribe().getType();
+        return dt == Schema.DisplayType.DATETIME ? true : (dt == Schema.DisplayType.DATE ? false : null);
     }
 
     /** One Per: keep one record per value of a field, the first or the latest by Date Field. */
@@ -247,7 +279,25 @@ public without sharing class CqMeasureEngine {
     /** Sets the year's targets and scores its months up to throughMonth, for every active measure. Safe to run again. */
     public static void run(Integer year, Date throughMonth) {
         List<Quality_Measure__c> measures = activeMeasures();
-        for (Quality_Measure__c m : measures) { runMeasure(m, year, throughMonth); }
+        if (measures.isEmpty()) { return; }
+        // Every measure's stored months and targets in two queries, not two per measure, so 17 measures (Complaints, NCs
+        // and Audits) stay well inside the 100 queries a recalculation may use (Lou, 27 Dec 2026).
+        Integer maxBack = 0;
+        Map<Id, Quality_Measure__c> byId = new Map<Id, Quality_Measure__c>(measures);
+        for (Quality_Measure__c m : measures) { maxBack = Math.max(maxBack, m.Lookback_Months__c == null ? 12 : m.Lookback_Months__c.intValue()); }
+        Date earliest = Date.newInstance(year, 1, 1).addMonths(-maxBack), latest = Date.newInstance(year, 12, 1);
+        Map<Id, List<Measure_Result__c>> results = new Map<Id, List<Measure_Result__c>>();
+        Map<Id, List<Measure_Target__c>> targets = new Map<Id, List<Measure_Target__c>>();
+        for (Id mid : byId.keySet()) { results.put(mid, new List<Measure_Result__c>()); targets.put(mid, new List<Measure_Target__c>()); }
+        for (Measure_Result__c r : [SELECT Id, Measure__c, Unique_Key__c, Quality_Site__c, Period_Start__c, Value__c, Source__c FROM Measure_Result__c
+                                    WHERE Measure__c IN :byId.keySet() AND Period_Start__c >= :earliest AND Period_Start__c <= :latest]) {
+            results.get(r.Measure__c).add(r);
+        }
+        for (Measure_Target__c t : [SELECT Id, Measure__c, Unique_Key__c, Quality_Site__c, Manual_Target__c, Target_Method__c FROM Measure_Target__c
+                                    WHERE Measure__c IN :byId.keySet() AND Year__c = :year]) {
+            targets.get(t.Measure__c).add(t);
+        }
+        for (Quality_Measure__c m : measures) { runMeasure(m, year, throughMonth, results.get(m.Id), targets.get(m.Id)); }
     }
 
     public static List<Quality_Measure__c> activeMeasures() {
@@ -259,7 +309,7 @@ public without sharing class CqMeasureEngine {
                 FROM Quality_Measure__c WHERE Active__c = true ORDER BY Order__c, Name];
     }
 
-    static void runMeasure(Quality_Measure__c m, Integer year, Date throughMonth) {
+    static void runMeasure(Quality_Measure__c m, Integer year, Date throughMonth, List<Measure_Result__c> storedRows, List<Measure_Target__c> storedTargets) {
         Integer lookback = m.Lookback_Months__c == null ? 12 : m.Lookback_Months__c.intValue();
         Integer minHist = m.Min_History_Months__c == null ? 6 : m.Min_History_Months__c.intValue();
         Date yearStart = Date.newInstance(year, 1, 1);
@@ -270,16 +320,14 @@ public without sharing class CqMeasureEngine {
         Boolean higherBetter = m.Direction__c == HIGHER_BETTER;
 
         Map<String, Map<Date, Agg>> data = collect(m, lookStart, lastMonth.addMonths(1).addDays(-1));
+        Set<String> hadAudit = (isCount && m.Solution__c == CqMeasureSetup.SOLUTION_AUDIT) ? auditMonths(lookStart, lastMonth) : null;
 
         Map<String, Measure_Result__c> existing = new Map<String, Measure_Result__c>();
-        for (Measure_Result__c r : [SELECT Id, Unique_Key__c, Quality_Site__c, Period_Start__c, Value__c, Source__c FROM Measure_Result__c
-                                    WHERE Measure__c = :m.Id AND Period_Start__c >= :lookStart AND Period_Start__c <= :lastMonth]) {
-            existing.put(r.Unique_Key__c, r);
+        for (Measure_Result__c r : storedRows) {
+            if (r.Period_Start__c >= lookStart && r.Period_Start__c <= lastMonth) { existing.put(r.Unique_Key__c, r); }
         }
         Map<String, Measure_Target__c> targets = new Map<String, Measure_Target__c>();
-        for (Measure_Target__c t : [SELECT Id, Unique_Key__c, Quality_Site__c, Manual_Target__c, Target_Method__c FROM Measure_Target__c WHERE Measure__c = :m.Id AND Year__c = :year]) {
-            targets.put(t.Unique_Key__c, t);
-        }
+        for (Measure_Target__c t : storedTargets) { targets.put(t.Unique_Key__c, t); }
         Set<String> sites = new Set<String>(data.keySet());
         for (Measure_Result__c r : existing.values()) { sites.add(siteKeyOf(r.Quality_Site__c)); }
         for (Measure_Target__c t : targets.values()) { sites.add(siteKeyOf(t.Quality_Site__c)); }
@@ -301,7 +349,9 @@ public without sharing class CqMeasureEngine {
                 if (imported) { v = ex.Value__c; }
                 else {
                     Agg a = months.get(mo);
-                    v = a != null ? a.value(m.Kind__c) : ((isCount && first != null && mo >= first) ? 0 : null);
+                    // a count month with nothing is 0, except an audit measure in a month the site had no audit (Lou, 27 Dec 2026)
+                    Boolean fill = isCount && first != null && mo >= first && (hadAudit == null || hadAudit.contains(site + '|' + String.valueOf(mo)));
+                    v = a != null ? a.value(m.Kind__c) : (fill ? 0 : null);
                 }
                 if (v == null) { continue; }
                 if (imported || months.containsKey(mo)) { dataMonths++; }
@@ -356,7 +406,8 @@ public without sharing class CqMeasureEngine {
             for (Measure_Result__c r : rows) {
                 if (r.Period_Start__c < yearStart) { continue; }
                 if (t.Status__c == ST_COLLECTING || t.Target__c == null) { r.Score__c = null; r.Band__c = 'Not scored'; r.Color__c = null; continue; }
-                Scored sc = (t.Source__c == SRC_MANUAL || m.Model__c != MODEL_SD)
+                Scored sc = m.Kind__c == 'Late Count' ? scoreLate(r.Value__c, m.Weight__c)
+                    : (t.Source__c == SRC_MANUAL || m.Model__c != MODEL_SD)
                     ? scoreBucket(r.Value__c, t.Target__c, higherBetter, m.Weight__c, m)
                     : scoreSD(r.Value__c, t.Target__c, t.SD__c, higherBetter, m.Weight__c, m);
                 r.Band__c = sc.band; r.Color__c = sc.color; r.Share__c = sc.share;
@@ -383,6 +434,24 @@ public without sharing class CqMeasureEngine {
             if (r.Source__c != 'Imported' && !made.contains(r.Unique_Key__c)) { stale.add(r); }
         }
         if (!stale.isEmpty()) { delete stale; }
+    }
+
+    /** site key | month start for each month a site had an internal audit (by its end date), so an audit count measure
+     *  scores only months that had an audit: no audit is not a clean audit (Lou, 27 Dec 2026). One query per range. */
+    static Map<String, Set<String>> auditMonthCache = new Map<String, Set<String>>();
+    @TestVisible
+    static Set<String> auditMonths(Date fromD, Date toMonth) {
+        Date toD = toMonth.addMonths(1).addDays(-1);
+        String ck = String.valueOf(fromD) + '|' + String.valueOf(toD);
+        if (auditMonthCache.containsKey(ck)) { return auditMonthCache.get(ck); }
+        Set<String> out = new Set<String>();
+        for (compliancequest__SQX_Audit__c a : [SELECT compliancequest__End_Date__c, compliancequest__SQX_Location__r.Quality_Site__c FROM compliancequest__SQX_Audit__c
+                                               WHERE compliancequest__Audit_Type__c = 'Internal' AND compliancequest__Status__c != 'Void'
+                                                 AND compliancequest__End_Date__c >= :fromD AND compliancequest__End_Date__c <= :toD]) {
+            out.add(siteKeyOf(a.compliancequest__SQX_Location__r.Quality_Site__c) + '|' + String.valueOf(a.compliancequest__End_Date__c.toStartOfMonth()));
+        }
+        auditMonthCache.put(ck, out);
+        return out;
     }
 
     /** The first month the site has any figures, so a count measure fills 0 only from then on. */

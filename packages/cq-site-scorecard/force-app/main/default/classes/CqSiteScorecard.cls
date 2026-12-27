@@ -34,12 +34,15 @@ public with sharing class CqSiteScorecard {
         @AuraEnabled public String courseNeeded;  // what the rest of the year needs, e.g. 7.8 complaints / month or fewer
         @AuraEnabled public String courseYtd;     // year to date against the target so far
         @AuraEnabled public String courseForecast;// where the year ends at this pace
+        @AuraEnabled public Boolean courseReachable;  // false: the year's target can no longer be met
+        @AuraEnabled public String courseNote;        // the year's allowance: used up, or how much is left
     }
 
     /** Course correction for one measure at one site. */
     public class Course {
         @AuraEnabled public String status; @AuraEnabled public String needed; @AuraEnabled public String ytd; @AuraEnabled public String forecast;
         @AuraEnabled public Decimal neededValue; @AuraEnabled public Decimal forecastValue; @AuraEnabled public Boolean reachable = true;
+        @AuraEnabled public String note;   // "22 of 5 allowed this year", "1 NC left this year" (Lou, 27 Dec 2026)
     }
 
     public static final String ON_TRACK = 'On track', AT_RISK = 'At risk', OFF_TRACK = 'Off track';
@@ -230,13 +233,14 @@ public with sharing class CqSiteScorecard {
                     if (!perYear.containsKey(ry)) { perYear.put(ry, new Decimal[]{ 0, 0 }); }
                     perYear.get(ry)[0] += r.Score__c; perYear.get(ry)[1] += 1;
                 }
-                if (m.Kind__c == 'Count' || m.Kind__c == 'Late Count') {
+                if (m.Kind__c == 'Count') {   // a late count says its year total in the course note instead
                     Decimal tot = 0;
                     for (Measure_Result__c r : toYearRows) { tot += r.Value__c == null ? 0 : r.Value__c; }
                     if (!toYearRows.isEmpty()) { cell.yearTotal = tot; cell.yearTotalText = show(tot, m.Unit__c) + (y2 == todayD.year() ? ' this year' : ' in ' + y2); }
                 }
                 Course co = courseOf(m, cell.targetValue, toYearRows);
-                if (co != null) { cell.courseStatus = co.status; cell.courseNeeded = co.needed; cell.courseYtd = co.ytd; cell.courseForecast = co.forecast; }
+                if (co != null) { cell.courseStatus = co.status; cell.courseNeeded = co.needed; cell.courseYtd = co.ytd; cell.courseForecast = co.forecast;
+                                  cell.courseReachable = co.reachable; cell.courseNote = co.note; }
                 if (yN > 0) { cell.score = (ySum / yN).setScale(1); }
                 Decimal w = m.Weight__c == null ? 0 : m.Weight__c;
                 if (n > 0) { earned += sum / n; possible += w; }
@@ -478,6 +482,15 @@ public with sharing class CqSiteScorecard {
             if (left > 0) { c.neededValue = (kpi - total) / left; }
             else { c.reachable = better ? total >= kpi : total <= kpi; }
             if (!better && total > kpi) { c.reachable = false; }   // already over the year's KPI
+            // the year's allowance (Lou, 27 Dec 2026): used up, or what is left, in whole records
+            if (m.Kind__c == 'Late Count') {
+                // late is never an allowance (Lou, 27 Dec 2026): say how many were late, not how many are "left"
+                c.note = show(total, u) + ' late this year';
+            } else if (!better) {
+                Decimal allowed = kpi.round(System.RoundingMode.HALF_UP);   // the year target as shown, e.g. 0.4 a month is 5 a year
+                c.note = total > kpi ? show(total, u).substringBefore(' ') + ' of ' + show(allowed, u) + ' allowed this year'
+                    : (left > 0 ? show(allowed - total, u) + ' left this year' : null);
+            } else if (total >= kpi) { c.note = 'Year target already reached'; }
         } else {
             if (doneData > 0) { pace = doneSum / doneData; }
             c.ytd = pace == null ? 'No finished month yet' : 'Average so far ' + show(pace, u) + ', target ' + show(target, u);

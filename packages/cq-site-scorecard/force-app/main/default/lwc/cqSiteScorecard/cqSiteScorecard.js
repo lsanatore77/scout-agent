@@ -128,6 +128,7 @@ export default class CqSiteScorecard extends LightningElement {
     get emptyYear() { return this.card && this.card.hasMeasures && this.card.sites.length === 0; }
     get canManage() { return this.card && this.card.canManage; }
     get measures() { return this.card ? this.card.measures : []; }
+    get measureCount() { return this.measures.length || 1; }
     get lastRun() { return this.card && this.card.lastRun; }
     /** Best and worst month left out of the year score (Lou, 27 Dec 2026): a manager's option, for every site. */
     get dropBestWorst() { return !!(this.card && this.card.dropBestWorst); }
@@ -167,6 +168,7 @@ export default class CqSiteScorecard extends LightningElement {
                 })) : [],
                 hasYearScores: this.isRange,
                 cells: s.cells.map((c, i) => ({
+                    ...this.verdictOf(c),
                     key: s.key + c.key,
                     // the latest month's value, named, so "0 NCs" in December is not read as the year (Lou, 27 Dec 2026)
                     latest: c.latest ? (c.latestMonth ? c.latestMonth.split(' ')[0] + ': ' : '') + c.latest : '—',
@@ -180,6 +182,7 @@ export default class CqSiteScorecard extends LightningElement {
                     ready: c.ready,
                     hasCourse: !!c.courseStatus,
                     course: c.courseStatus,
+                    courseLabel: 'Year: ' + c.courseStatus,   // the year, beside the month's pill (Lou, 27 Dec 2026)
                     courseCls: COURSE[c.courseStatus] || 'cq-pill soft neu',
                     courseTitle: c.courseNeeded || ''
                 })),
@@ -234,6 +237,40 @@ export default class CqSiteScorecard extends LightningElement {
                 }))
             };
         });
+    }
+
+    /**
+     * One clear verdict per measure (Lou, 27 Dec 2026). The year's course correction when there is one; else this month's
+     * result (the month in progress, or the latest), said so; else not judged yet, with the reason. The rest is plain text.
+     */
+    verdictOf(c) {
+        const month = c.latestMonth ? c.latestMonth.split(' ')[0] : '';
+        const fromColor = { Green: 'On track', Yellow: 'At risk', Red: 'Off track' };
+        let verdict = c.courseStatus;
+        let basis = verdict ? 'Year to date' : '';
+        // the year's allowance is gone: no month can bring it back (Lou, 27 Dec 2026)
+        const missed = c.courseStatus === 'Off track' && c.courseReachable === false;
+        if (missed) { verdict = 'Target missed for the year'; basis = 'Year to date'; }
+        if (!verdict && c.color && fromColor[c.color]) { verdict = fromColor[c.color]; basis = (month || 'Latest month') + ' only'; }
+        let kind = verdict === 'On track' ? 'pos' : verdict === 'At risk' ? 'warn' : (verdict === 'Off track' || missed) ? 'crit' : 'neu';
+        if (!verdict) {
+            verdict = 'Not judged yet';
+            basis = c.status === 'Collecting' ? 'Collecting history' : !c.latest ? 'No data this year' : 'No target yet';
+        }
+        const icon = { pos: '\u2713 ', warn: '! ', crit: '\u2715 ', neu: '' }[kind];
+        const parts = [];
+        if (c.latest) { parts.push((month ? month + ': ' : '') + c.latest); }
+        if (c.yearTotalText) { parts.push(c.yearTotalText); }
+        const note = c.courseStatus ? c.courseNote : '';   // "22 of 5 NCs allowed this year" or "1 NC left this year"
+        // over pace but recoverable: what the rest of the year needs
+        const need = c.courseStatus === 'Off track' && !missed && c.courseNeeded ? c.courseNeeded : '';
+        return {
+            verdict, basis, verdictIcon: icon,
+            verdictCls: 'verdict ' + (kind === 'neu' ? 'cq-pill soft neu' : 'cq-pill ' + kind),
+            facts: parts.join(' \u00b7 '),   // nothing to add when there is no data: the basis line already says so
+            hasFacts: parts.length > 0,
+            note: note || need, hasNote: !!(note || need)
+        };
     }
 
     /** One month's breakdown: each measure's result and the points it earned (Lou, 27 Dec 2026). */

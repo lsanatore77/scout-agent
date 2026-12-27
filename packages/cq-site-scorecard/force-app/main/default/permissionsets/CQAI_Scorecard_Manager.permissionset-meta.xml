@@ -18,6 +18,31 @@
     </classAccesses>
     <description>CQ.AI Site Scorecard managers: set up the measures, type manual targets and recalculate (Lou, 21 Dec 2026). Includes everything in CQ.AI Scorecard Viewer.</description>
     <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Audit_Checklist__c.Audit_Answered__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Audit_Checklist__c.Audit_Points__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Audit__c.Audit_Points_Earned__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Audit__c.Audit_Questions_Answered__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Audit__c.Audit_Score__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
         <editable>true</editable>
         <field>Measure_Result__c.Band__c</field>
         <readable>true</readable>

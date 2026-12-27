@@ -171,6 +171,16 @@ private class CqMeasureEngineTest {
         System.assertNotEquals(null, [SELECT Value__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_TIME|' + sid('Dallas') + '|' + y + '-01')].Value__c);
         System.assertNotEquals(null, [SELECT Score__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_BUCKET|' + sid('Dallas') + '|' + y + '-01')].Score__c);
 
+        // late is never green (Lou, 27 Dec 2026): 0 green, 1 yellow with half the points, 2 or more red with none
+        Measure_Result__c lateJan = [SELECT Score__c, Color__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_LATE|' + sid('Dallas') + '|' + y + '-01')];
+        if (lateJan.Score__c != null) { System.assertEquals('Red', lateJan.Color__c, 'two late'); near(0, lateJan.Score__c, 'no points'); }
+        System.assertEquals('Green', CqMeasureEngine.scoreLate(0, 50).color);
+        near(50, CqMeasureEngine.scoreLate(0, 50).score, 'none late: full');
+        System.assertEquals('Yellow', CqMeasureEngine.scoreLate(1, 50).color);
+        near(25, CqMeasureEngine.scoreLate(1, 50).score, 'one late: half');
+        System.assertEquals('Red', CqMeasureEngine.scoreLate(3, 50).color);
+        near(0, CqMeasureEngine.scoreLate(3, 50).score, 'two or more: none');
+        System.assertEquals(0, CqMeasureEngine.auditMonths(lastYear, Date.newInstance(y, 1, 1)).size(), 'no audits in the test');
     }
 
     @IsTest
@@ -303,6 +313,11 @@ private class CqMeasureEngineTest {
         System.assertEquals(false, over.reachable);
         System.assertEquals('Off track', over.status);
         System.assertEquals('Year-end target can\'t be reached', over.needed);
+        System.assertEquals('101 of 100 complaints allowed this year', over.note, 'the allowance is used up (Lou, 27 Dec 2026)');
+        System.assertEquals('75 complaints left this year', c.note, '100 a year less the 25 so far');
+        Quality_Measure__c lateM = new Quality_Measure__c(Kind__c = 'Late Count', Direction__c = 'Higher is worse', Unit__c = 'reports');
+        System.assertEquals('3 reports late this year', CqSiteScorecard.courseOf(lateM, 0.5, new List<Measure_Result__c>{ mr(y, 1, 1), mr(y, 2, 2) }).note,
+            'a late count is never an allowance');
 
         // an average, higher is worse: cycle time 34 days in January and February against a target of 30
         Quality_Measure__c cycle = new Quality_Measure__c(Kind__c = 'Average Time', Direction__c = 'Higher is worse', Unit__c = 'days');
@@ -350,7 +365,8 @@ private class CqMeasureEngineTest {
         Test.startTest();
         Integer complaintMeasures = CqMeasureSetup.hasRecordQuality() ? 6 : 5;     // six only with CQ.AI Workspaces' Record Quality
         Integer ncMeasures = CqMeasureSetup.hasNcRecordQuality() ? 5 : 4;          // five with Workspaces' NC Record Quality (27 Dec)
-        Integer expected = complaintMeasures + ncMeasures;                          // and the Nonconformance ones (Lou, 26 Dec 2026)
+        Integer auditMeasures = 6;                                                  // internal Audits (Lou, 27 Dec 2026)
+        Integer expected = complaintMeasures + ncMeasures + auditMeasures;          // and the Nonconformance ones (Lou, 26 Dec 2026)
         // where it was made: through the lot's batch when that link exists, else the complaint's own field (Lou, 26 Dec 2026)
         System.assertEquals(CqMeasureSetup.lotHasBatch() ? 'compliancequest__SQX_Lot_Info__r.Batch__r.cqext__CQEBR_Location__r.Quality_Site__c'
             : 'Manufacturing_Location__r.Quality_Site__c', CqMeasureSetup.defaults()[0].Site_Field__c);
@@ -359,8 +375,11 @@ private class CqMeasureEngineTest {
         System.assertEquals(expected, CqSiteScorecard.setupMeasures());
         System.assertEquals(0, CqMeasureSetup.missingDefaults());
         System.assertEquals(0, CqMeasureSetup.loadDefaults(), 'already there');
+        Integer before = Limits.getQueries();
         CqSiteScorecard.Card card = CqSiteScorecard.recalculate(y);     // every default query runs against the CQ objects
+        Integer used = Limits.getQueries() - before;
         Test.stopTest();
+        System.assert(used < 60, 'all ' + expected + ' measures recalculate in ' + used + ' queries, well inside 100');
 
         System.assert(card.hasMeasures);
         System.assertEquals(expected, card.measures.size());
@@ -380,7 +399,13 @@ private class CqMeasureEngineTest {
         System.assertNotEquals(null, CqSiteScorecard.getScorecard(null));
 
         // one area at a time: Complaint Management and Nonconformance each have their own measures and site scores
-        System.assertEquals(new List<String>{ 'Complaint Management', 'Nonconformance' }, card.areas);
+        System.assertEquals(new List<String>{ 'Complaint Management', 'Nonconformance', 'Audits' }, card.areas);
+        CqSiteScorecard.Card audits = CqSiteScorecard.getScorecardArea(y, y, 'Audits');
+        System.assertEquals(auditMeasures, audits.measures.size());
+        System.assertEquals('audit scores too low', CqScorecardSummary.phrase(audits.measures[auditMeasures - 1]));
+        System.assertEquals(true, CqMeasureEngine.isDateTime('compliancequest__SQX_Finding__c', 'CreatedDate'));
+        System.assertEquals(false, CqMeasureEngine.isDateTime('compliancequest__SQX_Audit__c', 'compliancequest__End_Date__c'));
+        System.assertEquals(null, CqMeasureEngine.isDateTime('compliancequest__SQX_Finding__c', 'compliancequest__SQX_Audit__r.Name'));
         System.assertEquals(complaintMeasures, CqSiteScorecard.getScorecardArea(y, y, 'Complaint Management').measures.size());
         CqSiteScorecard.Card nc = CqSiteScorecard.getScorecardArea(y, y, 'Nonconformance');
         System.assertEquals(ncMeasures, nc.measures.size());
@@ -476,8 +501,8 @@ private class CqMeasureEngineTest {
         nc.key = 'NC_Count'; nc.name = '# of NCs'; nc.direction = 'Higher is worse';
         System.assertEquals('too many NCs this year', CqScorecardSummary.phrase(nc));
         CqSiteScorecard.Measure later = new CqSiteScorecard.Measure();
-        later.key = 'Audit_Score'; later.name = 'Audit Score'; later.direction = 'Higher is better';
-        System.assertEquals('too low: Audit Score', CqScorecardSummary.phrase(later));
+        later.key = 'Supplier_Rating'; later.name = 'Supplier Rating'; later.direction = 'Higher is better';
+        System.assertEquals('too low: Supplier Rating', CqScorecardSummary.phrase(later));
 
         // worst first: Off track before At risk before the lowest score
         List<Map<String, Object>> rows = new List<Map<String, Object>>{

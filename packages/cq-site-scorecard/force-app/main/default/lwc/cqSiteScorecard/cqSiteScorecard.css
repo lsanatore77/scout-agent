@@ -77,3 +77,14 @@
 .plain { font-style: italic; }
 .dropped { display: block; font-size: var(--cq-fs-sm); color: var(--cq-muted); font-style: italic; white-space: nowrap; }
 .ytot { color: var(--cq-ink); font-weight: 600; }
+/* one verdict per measure, then plain facts (Lou, 27 Dec 2026) */
+.grouphead th { vertical-align: bottom; }
+.mgroup { text-align: left; border-bottom: 2px solid var(--cq-line); letter-spacing: 0.04em; text-transform: uppercase; font-size: var(--cq-fs-micro); }
+.mhead { font-weight: 600; }
+.cell { vertical-align: top; }
+.verdict { min-width: 6.5rem; justify-content: flex-start; font-size: var(--cq-fs-sm); }
+.basis { display: block; margin-top: 4px; font-size: var(--cq-fs-micro); color: var(--cq-muted); text-transform: uppercase; letter-spacing: 0.03em; }
+.fact { display: block; margin-top: 2px; font-size: var(--cq-fs-sm); color: var(--cq-ink); }
+.fact + .fact { color: var(--cq-muted); }
+.fact.note { color: var(--cq-ink); font-weight: 600; }
+.verdict { white-space: nowrap; }
