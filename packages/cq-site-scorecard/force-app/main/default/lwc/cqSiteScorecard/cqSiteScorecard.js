@@ -132,6 +132,7 @@ export default class CqSiteScorecard extends LightningElement {
     /** Best and worst month left out of the year score (Lou, 27 Dec 2026): a manager's option, for every site. */
     get dropBestWorst() { return !!(this.card && this.card.dropBestWorst); }
     get dropMin() { return 6; }
+    get dropChange() { return this.card && this.card.dropChange; }
     async toggleDrop(event) {
         const value = event.target.checked;
         this.busy = true; this.notice = undefined; this.error = undefined;
@@ -167,7 +168,9 @@ export default class CqSiteScorecard extends LightningElement {
                 hasYearScores: this.isRange,
                 cells: s.cells.map((c, i) => ({
                     key: s.key + c.key,
-                    latest: c.latest || '—',
+                    // the latest month's value, named, so "0 NCs" in December is not read as the year (Lou, 27 Dec 2026)
+                    latest: c.latest ? (c.latestMonth ? c.latestMonth.split(' ')[0] + ': ' : '') + c.latest : '—',
+                    yearTotal: c.yearTotalText || '',
                     cls: c.color ? PILL[c.color] : 'cq-pill soft neu',
                     title: (ms[i] ? ms[i].name : '') + (c.latestMonth ? ', ' + c.latestMonth : '') + (c.band ? ': ' + c.band : ''),
                     target: 'Target ' + c.target,

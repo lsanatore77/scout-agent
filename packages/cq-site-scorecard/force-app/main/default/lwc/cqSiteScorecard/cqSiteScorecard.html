@@ -4,7 +4,7 @@
             <div class="titles">
                 <h1 class="title">Site Scorecard</h1>
                 <p class="sub">{areaLabel}. Each target is Automatic (from the site's own history, by standard deviation) or Manual (typed by a manager), per measure and site.</p>
-                <template if:true={dropBestWorst}><p class="sub dropnote">Year scores leave out each measure's best and worst month (once a year has {dropMin} finished months). Each month's own score is unchanged.</p></template>
+                <template if:true={dropBestWorst}><p class="sub dropnote">Year scores leave out each measure's best and worst month (once a year has {dropMin} finished months). Each month's own score is unchanged.<template if:true={dropChange}> {dropChange}.</template></p></template>
             </div>
             <div class="tools">
                 <template if:true={hasAreas}>
@@ -86,6 +86,7 @@
                             <template for:each={r.cells} for:item="c">
                                 <td key={c.key} class="cell">
                                     <span class={c.cls} title={c.title}>{c.latest}</span>
+                                    <template if:true={c.yearTotal}><span class="tgt ytot">{c.yearTotal}</span></template>
                                     <span class="tgt">{c.target}</span>
                                     <template if:true={c.isManual}><span class="st">Manual</span></template>
                                     <template if:true={c.hasStatus}><span class="st">{c.status}</span></template>

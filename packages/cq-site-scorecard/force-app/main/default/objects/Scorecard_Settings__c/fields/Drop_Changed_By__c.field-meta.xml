@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Drop_Changed_By__c</fullName>
+    <description>Who last turned Drop Best And Worst Month on or off: the person's name as it was then (custom settings cannot hold a User lookup).</description>
+    <externalId>false</externalId>
+    <label>Drop Changed By</label>
+    <length>121</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

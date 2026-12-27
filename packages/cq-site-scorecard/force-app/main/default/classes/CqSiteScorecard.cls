@@ -18,6 +18,8 @@ public with sharing class CqSiteScorecard {
         @AuraEnabled public String source;
         @AuraEnabled public String latest;        // latest month's value
         @AuraEnabled public String latestMonth;
+        @AuraEnabled public Decimal yearTotal;    // count measures: the To year so far (Lou, 27 Dec 2026)
+        @AuraEnabled public String yearTotalText; // e.g. 20 NCs this year
         @AuraEnabled public String color;         // latest month's colour
         @AuraEnabled public String band;
         @AuraEnabled public Decimal score;        // average monthly score so far this year
@@ -86,6 +88,7 @@ public with sharing class CqSiteScorecard {
         @AuraEnabled public String area;                // the solution shown, e.g. Complaint Management; blank = every measure
         @AuraEnabled public List<String> areas = new List<String>();   // the solutions with active measures, in measure order
         @AuraEnabled public Boolean dropBestWorst = false;   // each measure's best and worst finished month left out (Lou, 27 Dec 2026)
+        @AuraEnabled public String dropChange;               // who last turned it on or off, and when
         @AuraEnabled public Integer missingDefaults = 0; // default measures not in the org yet (e.g. the NC measures after an upgrade)
     }
 
@@ -115,6 +118,7 @@ public with sharing class CqSiteScorecard {
         c.fromYear = y1; c.toYear = y2; c.year = y2; c.isRange = y1 != y2;
         c.canManage = Schema.sObjectType.Quality_Measure__c.isCreateable();
         c.dropBestWorst = dropBestWorst();
+        c.dropChange = dropChange();
         List<Quality_Measure__c> ms = new List<Quality_Measure__c>();
         for (Quality_Measure__c m : CqMeasureEngine.activeMeasures()) {
             String sol = String.isBlank(m.Solution__c) ? CqMeasureSetup.SOLUTION_COMPLAINT : m.Solution__c;
@@ -226,6 +230,11 @@ public with sharing class CqSiteScorecard {
                     if (!perYear.containsKey(ry)) { perYear.put(ry, new Decimal[]{ 0, 0 }); }
                     perYear.get(ry)[0] += r.Score__c; perYear.get(ry)[1] += 1;
                 }
+                if (m.Kind__c == 'Count' || m.Kind__c == 'Late Count') {
+                    Decimal tot = 0;
+                    for (Measure_Result__c r : toYearRows) { tot += r.Value__c == null ? 0 : r.Value__c; }
+                    if (!toYearRows.isEmpty()) { cell.yearTotal = tot; cell.yearTotalText = show(tot, m.Unit__c) + (y2 == todayD.year() ? ' this year' : ' in ' + y2); }
+                }
                 Course co = courseOf(m, cell.targetValue, toYearRows);
                 if (co != null) { cell.courseStatus = co.status; cell.courseNeeded = co.needed; cell.courseYtd = co.ytd; cell.courseForecast = co.forecast; }
                 if (yN > 0) { cell.score = (ySum / yN).setScale(1); }
@@ -316,6 +325,15 @@ public with sharing class CqSiteScorecard {
         return st != null && st.Drop_Best_And_Worst__c == true;
     }
 
+    /** "Turned on by Lou Sanatore, 27 Dec 2026": the last change to the option, for the auditor (Lou, 27 Dec 2026). */
+    public static String dropChange() {
+        Scorecard_Settings__c st = Scorecard_Settings__c.getOrgDefaults();
+        if (st == null || st.Drop_Changed_On__c == null) { return null; }
+        return (st.Drop_Best_And_Worst__c == true ? 'Turned on' : 'Turned off')
+            + (String.isBlank(st.Drop_Changed_By__c) ? '' : ' by ' + st.Drop_Changed_By__c)
+            + ', ' + st.Drop_Changed_On__c.format('d MMM yyyy');
+    }
+
     /**
      * One measure's results at one site: for each year with at least DROP_MIN_MONTHS finished, scored months, its best and
      * its worst month (index -> Best month / Worst month). The month in progress is never dropped. Ties: the earliest.
@@ -351,6 +369,8 @@ public with sharing class CqSiteScorecard {
         if (st == null) { st = new Scorecard_Settings__c(); }
         if (st.Id == null) { st.SetupOwnerId = UserInfo.getOrganizationId(); }
         st.Drop_Best_And_Worst__c = value == true;
+        st.Drop_Changed_By__c = UserInfo.getName();
+        st.Drop_Changed_On__c = Datetime.now();
         upsert st;
         refreshSites(getScorecard(todayD.year()));
         return getScorecardArea(fromYear, toYear, area);

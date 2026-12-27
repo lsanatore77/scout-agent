@@ -76,3 +76,4 @@
 .dropnote { margin-top: 2px; }
 .plain { font-style: italic; }
 .dropped { display: block; font-size: var(--cq-fs-sm); color: var(--cq-muted); font-style: italic; white-space: nowrap; }
+.ytot { color: var(--cq-ink); font-weight: 600; }

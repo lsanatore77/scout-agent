@@ -421,6 +421,11 @@ private class CqMeasureEngineTest {
         CqSiteScorecard.Card c = CqSiteScorecard.setDropBestWorst(true, y, y, null);
         Test.stopTest();
         System.assertEquals(true, c.dropBestWorst);
+        System.assert(c.dropChange.startsWith('Turned on by ' + UserInfo.getName()), c.dropChange);
+        CqSiteScorecard.Cell cc;
+        for (CqSiteScorecard.Cell x : c.sites[0].cells) { if (x.key == 'Complaint_Count') { cc = x; } }
+        System.assertEquals(12, cc.yearTotal, 'a count measure gives the year so far, not only the latest month');
+        System.assert(cc.yearTotalText.endsWith(' in ' + y), cc.yearTotalText);
         System.assertEquals(true, CqSiteScorecard.dropBestWorst());
         CqSiteScorecard.Site s = c.sites[0];
         System.assertEquals(88, s.score, 'best and worst dropped: 440 / 10 = 44 of 50');
