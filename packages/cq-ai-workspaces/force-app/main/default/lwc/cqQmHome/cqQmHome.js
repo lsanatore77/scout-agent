@@ -96,9 +96,11 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
             arrow: arrow[s.trend] || '',
             trendCls: 'trend ' + (s.trend || ''),
             trendTitle: s.trend ? 'This month so far ' + s.thisMonth + ', ' + word[s.trend] + ' (' + s.lastMonth + ')' : '',
-            issue: s.issue,
+            // "and 1 more" never splits across lines (Lou, 27 Dec 2026)
+            issue: (s.issue || '').replace(/ and (\d+) more$/, '\u00a0and\u00a0$1\u00a0more'),
             issueCls: 'cq-sub block' + (s.offTrack > 0 ? ' crit' : s.atRisk > 0 ? ' warn' : ''),
-            label: 'Open ' + s.name + ' in the Site Scorecard'
+            // the pill's colour is the band; the word stays in the tooltip and for screen readers (Lou, 27 Dec 2026)
+            label: 'Open ' + s.name + ' in the Site Scorecard: ' + s.score + ', ' + s.band
         }));
     }
     get scorecardMore() { return this.scorecard && this.scorecard.more > 0 ? '+' + this.scorecard.more + ' more' : ''; }

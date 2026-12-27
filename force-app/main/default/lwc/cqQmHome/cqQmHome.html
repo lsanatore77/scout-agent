@@ -118,7 +118,6 @@
                                     <button key={s.key} class="scsite" data-key={s.key} data-area={s.area} onclick={handleScorecardSite} aria-label={s.label}>
                                         <span class="scname">{s.name}</span>
                                         <span class={s.pillCls} title={s.band}>{s.score}</span>
-                                        <span class="cq-sub scband">{s.band}</span>
                                         <template if:true={s.hasTrend}><span class={s.trendCls} title={s.trendTitle}>{s.arrow}</span></template>
                                         <span class={s.issueCls}>{s.issue}</span>
                                     </button>

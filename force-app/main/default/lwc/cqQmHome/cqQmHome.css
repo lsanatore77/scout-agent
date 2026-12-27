@@ -86,18 +86,18 @@
 
 /* the Site Scorecard card (27 Dec 2026): one line per site, worst first */
 .scsites { display: flex; flex-direction: column; }
-.scsite { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: "name pill band trend" "issue issue issue issue";
+.scsite { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name pill trend" "issue . .";   /* the issue stays under the name, clear of the score (Lou, 27 Dec 2026) */
           align-items: center; column-gap: var(--cq-s2); row-gap: 2px; padding: var(--cq-s2) 0; border: 0; border-top: 1px solid var(--cq-line);
           background: none; font: inherit; text-align: left; cursor: pointer; color: var(--cq-ink); }
 .scsite:first-child { border-top: 0; }
 .scsite:hover .scname, .scsite:focus-visible .scname { color: var(--cq-link); text-decoration: underline; }
 .scname { grid-area: name; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .scsite .cq-pill { grid-area: pill; }
-.scband { grid-area: band; }
 .scsite .trend { grid-area: trend; font-size: var(--cq-fs-micro); color: var(--cq-muted); }
 .scsite .trend.up { color: var(--cq-pos-fg); }
 .scsite .trend.down { color: var(--cq-crit-fg); }
 .scsite .block { grid-area: issue; }
-.scsite .crit { color: var(--cq-crit-fg); }
-.scsite .warn { color: var(--cq-warn-fg); }
+/* the issue line only: the score pill keeps its white text (Lou, 27 Dec 2026: amber 75 was unreadable) */
+.scsite .block.crit { color: var(--cq-crit-fg); }
+.scsite .block.warn { color: var(--cq-warn-fg); }
 .scfoot { display: flex; align-items: center; margin-top: var(--cq-s2); }
