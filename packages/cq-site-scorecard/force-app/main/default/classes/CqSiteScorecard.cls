@@ -382,7 +382,10 @@ public with sharing class CqSiteScorecard {
         } else if (better && c.neededValue <= 0) {
             c.needed = 'Year target already reached';
         } else {
-            c.needed = 'Rest of year: ' + show(c.neededValue, u) + (isCount ? ' / month' : '') + (better ? ' or more' : (isCount ? ' or fewer' : ' or less'));
+            String limitWord = better ? ' or more' : (isCount ? ' or fewer' : ' or less');
+            c.needed = left == 1
+                ? monthName(12) + ': ' + show(c.neededValue, u) + limitWord          // only December left: no "per month" (Lou, 26 Dec 2026)
+                : 'Rest of year: ' + show(c.neededValue, u) + (isCount ? ' / month' : '') + limitWord;
         }
         return c;
     }

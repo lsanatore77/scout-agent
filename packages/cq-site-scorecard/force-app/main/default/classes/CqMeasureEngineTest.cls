@@ -318,6 +318,13 @@ private class CqMeasureEngineTest {
         System.assertEquals('On track', q.status);
         System.assertEquals('Rest of year: 78 points or more', q.needed);
 
+        // only December left: say December, not "per month"
+        CqSiteScorecard.todayD = Date.newInstance(y, 12, 26);
+        List<Measure_Result__c> elevenMonths = new List<Measure_Result__c>();
+        for (Integer mo = 1; mo <= 11; mo++) { elevenMonths.add(mr(y, mo, 1)); }
+        elevenMonths.add(mr(y, 12, 1));
+        System.assertEquals('Dec: 88 complaints or fewer', CqSiteScorecard.courseOf(cnt, perMonth, elevenMonths).needed, '100 less the 12 so far');
+
         // the year is over
         CqSiteScorecard.todayD = Date.newInstance(y + 1, 1, 5);
         List<Measure_Result__c> year = new List<Measure_Result__c>();
