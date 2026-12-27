@@ -3,9 +3,16 @@
         <header class="head">
             <div class="titles">
                 <h1 class="title">Site Scorecard</h1>
-                <p class="sub">Complaint Management. Each target is Automatic (from the site's own history, by standard deviation) or Manual (typed by a manager), per measure and site.</p>
+                <p class="sub">{areaLabel}. Each target is Automatic (from the site's own history, by standard deviation) or Manual (typed by a manager), per measure and site.</p>
             </div>
             <div class="tools">
+                <template if:true={hasAreas}>
+                    <label class="yearpick">Area
+                        <select onchange={pickArea} aria-label="Area">
+                            <template for:each={areaOptions} for:item="a"><option key={a.value} value={a.value} selected={a.selected}>{a.label}</option></template>
+                        </select>
+                    </label>
+                </template>
                 <label class="yearpick">From
                     <select onchange={pickFrom} aria-label="From year">
                         <template for:each={fromYears} for:item="y"><option key={y.value} value={y.value} selected={y.selected}>{y.label}</option></template>
@@ -19,6 +26,9 @@
                 <template if:true={canManage}>
                     <button class="cq-btn-outline" onclick={doRecalcCurrent} disabled={busy}>{currentLabel}</button>
                     <button class="cq-btn-outline" onclick={askPrevious} disabled={noPreviousYears}>Recalculate previous years</button>
+                    <template if:true={hasMissingDefaults}>
+                        <button class="cq-btn-outline" onclick={doSetup} disabled={busy}>{addDefaultsLabel}</button>
+                    </template>
                 </template>
             </div>
         </header>
@@ -39,7 +49,7 @@
         <template if:true={noMeasures}>
             <div class="empty">
                 <p>No measures are set up yet.</p>
-                <template if:true={canManage}><button class="cq-btn-primary" onclick={doSetup} disabled={busy}>Add the six complaint measures</button></template>
+                <template if:true={canManage}><button class="cq-btn-primary" onclick={doSetup} disabled={busy}>Add the default measures</button></template>
             </div>
         </template>
         <template if:true={emptyYear}>

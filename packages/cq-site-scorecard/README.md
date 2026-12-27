@@ -15,10 +15,21 @@ in `force-app`; the main project's force-app no longer has it.
   - complaint → **lot** → its **batch record** → the batch's CQ Location → Site (Lou, 26 Dec 2026: the batch record is the
     one place where and when it was made are kept; triage only shows them). Without CQ.AI Workspaces' lot-to-batch link,
     the complaint's own **Manufacturing Location** (`Manufacturing_Location__c`) is used instead.
-  - NC, audit, CAPA… → CQ's **Location** → Site
+  - NC → its own CQ **Location** → Site; when the NC has no Location, its **batch** → the batch's CQ Location → Site
+    (Lou, 26 Dec 2026). A Site Field can list a fallback path after a comma; the first path that reaches a Site is used.
+  - audit, CAPA… → CQ's **Location** → Site
   - CQ Location → **Scorecard Site** (`Quality_Site__c`, our lookup on CQ Location); several locations can share a site.
 - Each measure's Site Field is that path, e.g. `compliancequest__SQX_Lot_Info__r.Batch__r.cqext__CQEBR_Location__r.Quality_Site__c`. No site: Unassigned.
 - Measure Target and Measure Result store the Site lookup.
+
+## Areas (Lou, 26 Dec 2026)
+- **Complaint Management**: # of Complaints, % Reportable, Cycle Time, Late MDRs, Aware to Reportability Decision,
+  Average Record Quality.
+- **Nonconformance**: # of NCs (by occurrence date), NC Cycle Time (open to close), Late Containment (containment due
+  vs completed), % Repeat NCs (CQ's Reoccurring flag).
+- The screen shows one area at a time, each with its own site scores. The Site record's summary is across every area.
+- Orgs that already have the complaint measures get an "Add N new default measures" button for the new ones.
+- Not yet: NC Record Quality. CQ.AI Workspaces scores complaint triage only; NC triage checks come first.
 
 ## Permission sets
 - **CQ.AI Scorecard Viewer**: see the scorecard (read only).

@@ -1,5 +1,5 @@
 import { LightningElement } from 'lwc';
-import getScorecardRange from '@salesforce/apex/CqSiteScorecard.getScorecardRange';
+import getScorecardArea from '@salesforce/apex/CqSiteScorecard.getScorecardArea';
 import recalculate from '@salesforce/apex/CqSiteScorecard.recalculate';
 import setupMeasures from '@salesforce/apex/CqSiteScorecard.setupMeasures';
 import setManualTarget from '@salesforce/apex/CqSiteScorecard.setManualTarget';
@@ -23,13 +23,19 @@ export default class CqSiteScorecard extends LightningElement {
     toYear = new Date().getFullYear();
     openSite;
     drafts = {};
+    area = 'Complaint Management';   // Complaint Management or Nonconformance (Lou, 26 Dec 2026)
 
     connectedCallback() { this.load(); }
 
     async load() {
         this.busy = true;
         try {
-            this.card = await getScorecardRange({ fromYear: this.fromYear, toYear: this.toYear });
+            let card = await getScorecardArea({ fromYear: this.fromYear, toYear: this.toYear, area: this.area });
+            if (card.areas && card.areas.length && !card.areas.includes(this.area)) {   // that area has no measures here: show the first one
+                this.area = card.areas[0];
+                card = await getScorecardArea({ fromYear: this.fromYear, toYear: this.toYear, area: this.area });
+            }
+            this.card = card;
             this.error = undefined;
         } catch (e) { this.error = this.msg(e); }
         this.busy = false;
@@ -57,10 +63,18 @@ export default class CqSiteScorecard extends LightningElement {
         if (this.toYear < this.fromYear) { this.fromYear = this.toYear; }
         this.openSite = undefined; this.notice = undefined; this.load();
     }
+    get areaOptions() { return ((this.card && this.card.areas) || []).map((a) => ({ value: a, label: a, selected: a === this.area })); }
+    get hasAreas() { return this.areaOptions.length > 1; }
+    get areaLabel() { return this.area || 'Every area'; }
+    pickArea(event) { this.area = event.target.value; this.openSite = undefined; this.notice = undefined; this.load(); }
+    get missingDefaults() { return (this.card && this.card.canManage && this.card.hasMeasures && this.card.missingDefaults) || 0; }
+    get hasMissingDefaults() { return this.missingDefaults > 0; }
+    get addDefaultsLabel() { return 'Add ' + this.missingDefaults + ' new default measure' + (this.missingDefaults === 1 ? '' : 's'); }
     get rangeLabel() { return this.isRange ? this.fromYear + ' to ' + this.toYear : String(this.toYear); }
     get targetsCaption() { return this.isRange ? 'Targets and course correction for ' + this.toYear : ''; }
-    /** After a change for the To year: one year shows the card that came back; a range is loaded again. */
-    async show(card) { if (this.isRange) { await this.load(); this.busy = true; } else { this.card = card; } }
+    /** After a change: load the card again for the area and range shown (the server's card has every area). */
+    // eslint-disable-next-line no-unused-vars
+    async show(card) { await this.load(); this.busy = true; }
 
     get ready() { return !!this.card; }
     get noMeasures() { return this.card && !this.card.hasMeasures; }
@@ -241,7 +255,7 @@ export default class CqSiteScorecard extends LightningElement {
         try {
             const n = await setupMeasures();
             await this.show(await recalculate({ year: this.year }));
-            this.notice = n + ' complaint measures added and scored.';
+            this.notice = n + (n === 1 ? ' measure' : ' measures') + ' added and scored.';
         } catch (e) { this.error = this.msg(e); }
         this.busy = false;
     }

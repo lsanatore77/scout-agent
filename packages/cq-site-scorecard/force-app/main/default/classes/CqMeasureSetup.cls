@@ -1,5 +1,5 @@
 /**
- * CqMeasureSetup: the six Complaint measures for the Site Scorecard (Lou, 21 Dec 2026). loadDefaults() adds the ones
+ * CqMeasureSetup: the default measures: six for Complaints and four for Nonconformances (Lou, 26 Dec 2026). The Complaint measures for the Site Scorecard (Lou, 21 Dec 2026). loadDefaults() adds the ones
  * that are missing and never changes a measure that is already there, so an admin's changes stay.
  * The first four are from Lou's Measures spreadsheet (Complaint Management); five and six were added for CQ.AI.
  * The scorecard is its own package (Lou, 22 Dec 2026). Measure six reads the Record Quality scores from CQ.AI Workspaces,
@@ -54,14 +54,61 @@ public with sharing class CqMeasureSetup {
         decide.Start_Field__c = 'compliancequest__SQX_Complaint__r.compliancequest__Aware_Date__c'; decide.End_Field__c = 'compliancequest__Run_Date__c';
         decide.One_Per_Field__c = 'compliancequest__SQX_Complaint__c'; decide.One_Per_Keep__c = 'First';
         ms.add(decide);
-        if (!hasRecordQuality()) { return ms; }   // the sixth needs the CQ.AI Workspaces Record Quality scores
+        if (hasRecordQuality()) { ms.add(recordQuality()); }   // the sixth needs the CQ.AI Workspaces Record Quality scores
+        ms.addAll(ncDefaults());
+        return ms;
+    }
+
+    // ---------------------------------------------------------------- Nonconformance (Lou, 26 Dec 2026)
+
+    public static final String SOLUTION_COMPLAINT = 'Complaint Management', SOLUTION_NC = 'Nonconformance';
+    static final String NC = 'compliancequest__SQX_Nonconformance__c';
+    static final String NC_LOCATION = 'compliancequest__SQX_Location__r.Quality_Site__c';
+    static final String NC_BATCH = 'cqext__CQEBR_Batch__r.cqext__CQEBR_Location__r.Quality_Site__c';
+
+    /** An NC counts at its own Location's Site (where it happened), else at its batch's location when the NC has a batch link. */
+    @TestVisible
+    static String ncSite() { return ncHasBatch() ? NC_LOCATION + ', ' + NC_BATCH : NC_LOCATION; }
+
+    /** The NC's Batch lookup comes with CQ's batch record extension (cqext); without it, the Location alone is used. */
+    @TestVisible
+    static Boolean ncHasBatch() {
+        return Schema.SObjectType.compliancequest__SQX_Nonconformance__c.fields.getMap().containsKey('cqext__cqebr_batch__c');
+    }
+
+    static List<Quality_Measure__c> ncDefaults() {
+        String site = ncSite(), notVoid = 'compliancequest__Status__c != \'Void\'';
+        List<Quality_Measure__c> ms = new List<Quality_Measure__c>();
+        Quality_Measure__c cnt = base('NC_Count', '# of NCs', 11, 'Count', 'NCs',
+            'Nonconformances per site per month, by occurrence date. Void NCs are left out.',
+            NC, 'compliancequest__Occurrence_Date__c', site, notVoid);
+        ms.add(cnt);
+        Quality_Measure__c cycle = base('NC_Cycle_Time', 'NC Cycle Time', 12, 'Average Time', 'days',
+            'Average days from open to closure, for NCs closed that month.',
+            NC, 'compliancequest__Close_Date__c', site, notVoid);
+        cycle.Start_Field__c = 'compliancequest__Open_Date__c'; cycle.End_Field__c = 'compliancequest__Close_Date__c';
+        ms.add(cycle);
+        Quality_Measure__c late = base('NC_Late_Containment', 'Late Containment', 13, 'Late Count', 'NCs',
+            'NCs whose containment was due that month and was completed after the due date, or is past due and not completed.',
+            NC, 'compliancequest__Due_Date_Containment__c', site, notVoid);
+        late.Due_Field__c = 'compliancequest__Due_Date_Containment__c'; late.Done_Field__c = 'compliancequest__Completion_Date_Containment__c';
+        ms.add(late);
+        Quality_Measure__c repeat = base('NC_Repeat_Rate', '% Repeat NCs', 14, 'Rate', '%',
+            'NCs that CQ flags as Reoccurring, as a percentage of all NCs that month (by occurrence date).',
+            NC, 'compliancequest__Occurrence_Date__c', site, notVoid);
+        repeat.Numerator_Filter__c = 'compliancequest__Reoccurring__c = true';
+        ms.add(repeat);
+        for (Quality_Measure__c m : ms) { m.Solution__c = SOLUTION_NC; }
+        return ms;
+    }
+
+    static Quality_Measure__c recordQuality() {
         Quality_Measure__c quality = base('Complaint_Record_Quality', 'Average Record Quality', 6, 'Average Value', 'points',
             'Average CQ.AI Record Quality score at triage (the latest score of each complaint). Higher is better.',
             'Quality_Score__c', 'Scored_On__c', 'Complaint__r.' + MFG_SITE, 'Stage__c = \'Triage\' AND Record_Kind__c = \'Complaint\'');
         quality.Value_Field__c = 'Score__c'; quality.Direction__c = 'Higher is better'; quality.Min_SD__c = 2;
         quality.One_Per_Field__c = 'Record_Id__c'; quality.One_Per_Keep__c = 'Latest';
-        ms.add(quality);
-        return ms;
+        return quality;
     }
 
     /** True when the CQ.AI Workspaces Record Quality object (Quality_Score__c) is in this org. Read by name, so the
@@ -77,9 +124,18 @@ public with sharing class CqMeasureSetup {
     static Quality_Measure__c base(String key, String name, Integer order, String kind, String unit, String description,
                                    String obj, String dateField, String siteField, String filter) {
         return new Quality_Measure__c(Measure_Key__c = key, Name = name, Order__c = order, Kind__c = kind, Unit__c = unit,
-            Description__c = description, Solution__c = 'Complaint Management', Active__c = true, Direction__c = 'Higher is worse',
+            Description__c = description, Solution__c = SOLUTION_COMPLAINT, Active__c = true, Direction__c = 'Higher is worse',
             Model__c = 'Standard Deviation', Weight__c = 50, Lookback_Months__c = 12, Min_History_Months__c = 6, Min_SD__c = 1,
             Source_Object__c = obj, Date_Field__c = dateField, Site_Field__c = siteField, Filter__c = filter);
+    }
+
+    /** How many default measures are not in the org yet (any state, active or not). */
+    public static Integer missingDefaults() {
+        Set<String> have = new Set<String>();
+        for (Quality_Measure__c m : [SELECT Measure_Key__c FROM Quality_Measure__c]) { have.add(m.Measure_Key__c); }
+        Integer n = 0;
+        for (Quality_Measure__c m : defaults()) { if (!have.contains(m.Measure_Key__c)) { n++; } }
+        return n;
     }
 
     /** Adds the default measures that are not there yet. Returns how many it added. */

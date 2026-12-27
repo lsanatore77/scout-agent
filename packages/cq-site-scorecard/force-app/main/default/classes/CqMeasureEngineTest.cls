@@ -348,16 +348,17 @@ private class CqMeasureEngineTest {
             compliancequest__Aware_Date__c = Date.newInstance(y, 1, 2));
 
         Test.startTest();
-        Integer expected = CqMeasureSetup.hasRecordQuality() ? 6 : 5;     // six only with CQ.AI Workspaces' Record Quality
+        Integer complaintMeasures = CqMeasureSetup.hasRecordQuality() ? 6 : 5;     // six only with CQ.AI Workspaces' Record Quality
+        Integer expected = complaintMeasures + 4;                                   // and four for Nonconformance (Lou, 26 Dec 2026)
         // where it was made: through the lot's batch when that link exists, else the complaint's own field (Lou, 26 Dec 2026)
         System.assertEquals(CqMeasureSetup.lotHasBatch() ? 'compliancequest__SQX_Lot_Info__r.Batch__r.cqext__CQEBR_Location__r.Quality_Site__c'
             : 'Manufacturing_Location__r.Quality_Site__c', CqMeasureSetup.defaults()[0].Site_Field__c);
         System.assertEquals(expected, CqMeasureSetup.defaults().size());
+        System.assertEquals(expected, CqMeasureSetup.missingDefaults(), 'none in the org yet');
         System.assertEquals(expected, CqSiteScorecard.setupMeasures());
+        System.assertEquals(0, CqMeasureSetup.missingDefaults());
         System.assertEquals(0, CqMeasureSetup.loadDefaults(), 'already there');
         CqSiteScorecard.Card card = CqSiteScorecard.recalculate(y);     // every default query runs against the CQ objects
-        CqMeasureJob.runFor(Date.newInstance(y, 1, 15));
-        String jobId = CqMeasureJob.scheduleMonthly();
         Test.stopTest();
 
         System.assert(card.hasMeasures);
@@ -365,7 +366,6 @@ private class CqMeasureEngineTest {
         System.assertEquals('Strong', CqSiteScorecard.bandOf(85));
         System.assertEquals('Good', CqSiteScorecard.bandOf(70));
         System.assertEquals('Needs work', CqSiteScorecard.bandOf(69));
-        System.assertNotEquals(null, jobId);
         System.assert([SELECT COUNT() FROM Measure_Target__c] > 0, 'a target for the complaint\'s site');
         System.assertEquals('Unassigned', card.sites[card.sites.size() - 1].name, 'no manufacturing site on the test complaint');
         System.assertEquals('12 days', CqSiteScorecard.show(12, 'days'));
@@ -374,5 +374,58 @@ private class CqMeasureEngineTest {
         System.assertEquals('12.5%', CqSiteScorecard.show(12.46, '%'));
         System.assertEquals('—', CqSiteScorecard.show(null, 'days'));
         System.assertNotEquals(null, CqSiteScorecard.getScorecard(null));
+
+        // one area at a time: Complaint Management and Nonconformance each have their own measures and site scores
+        System.assertEquals(new List<String>{ 'Complaint Management', 'Nonconformance' }, card.areas);
+        System.assertEquals(complaintMeasures, CqSiteScorecard.getScorecardArea(y, y, 'Complaint Management').measures.size());
+        CqSiteScorecard.Card nc = CqSiteScorecard.getScorecardArea(y, y, 'Nonconformance');
+        System.assertEquals(4, nc.measures.size());
+        System.assertEquals('Nonconformance', nc.area);
+        System.assertEquals(0, nc.missingDefaults);
+    }
+
+    // ---------------------------------------------------------------- the monthly job: one background step per year
+
+    @IsTest
+    static void monthlyJobRunsEachYearOnItsOwn() {
+        Integer y = Date.today().year();   // no measures needed here: the engine itself is tested above
+        Test.startTest();
+        System.assertEquals(2, CqMeasureJob.runFor(Date.newInstance(y, 1, 15)), 'January: last December, and the new year\'s targets');
+        System.assertEquals(1, CqMeasureJob.runFor(Date.newInstance(y, 6, 2)), 'any other month: last month only');
+        new CqMeasureJob().execute(null);
+        System.assertNotEquals(null, CqMeasureJob.scheduleMonthly());
+        CqMeasureJob.YearRun run = new CqMeasureJob.YearRun(y, Date.newInstance(y, 5, 1));
+        System.assertEquals(y, run.year);
+        Test.stopTest();   // the queued years run here
+        System.assertEquals(1, [SELECT COUNT() FROM CronTrigger WHERE CronJobDetail.Name = :CqMeasureJob.JOB_NAME]);
+    }
+
+    // ---------------------------------------------------------------- an NC's site: its own Location, else its batch's (Lou, 26 Dec 2026)
+
+    @IsTest
+    static void siteFallsBackToTheNextPath() {
+        Id here = sid('Here'), batchSite = sid('Batch site');
+        String paths = 'compliancequest__SQX_Location__r.Quality_Site__c, compliancequest__SQX_Part__r.Name';
+        System.assertEquals(new List<String>{ 'compliancequest__SQX_Location__r.Quality_Site__c', 'compliancequest__SQX_Part__r.Name' },
+            CqMeasureEngine.sitePaths(paths));
+        System.assertEquals(0, CqMeasureEngine.sitePaths(null).size());
+
+        compliancequest__SQX_Nonconformance__c withLocation = new compliancequest__SQX_Nonconformance__c();
+        withLocation.putSObject('compliancequest__SQX_Location__r', new compliancequest__SQX_Location__c(Quality_Site__c = here));
+        System.assertEquals(here, CqMeasureEngine.siteOf(withLocation, paths), 'the first path wins');
+
+        // a Location with no Site, and nothing on the next path: Unassigned
+        compliancequest__SQX_Nonconformance__c noSite = new compliancequest__SQX_Nonconformance__c();
+        noSite.putSObject('compliancequest__SQX_Location__r', new compliancequest__SQX_Location__c());
+        System.assertEquals(null, CqMeasureEngine.siteOf(noSite, paths));
+        // no Location: the next path is used
+        compliancequest__SQX_Nonconformance__c viaSecond = new compliancequest__SQX_Nonconformance__c();
+        viaSecond.putSObject('compliancequest__SQX_Location__r', new compliancequest__SQX_Location__c(Quality_Site__c = batchSite));
+        System.assertEquals(batchSite, CqMeasureEngine.siteOf(viaSecond, 'compliancequest__SQX_Supplier__r.Id, compliancequest__SQX_Location__r.Quality_Site__c'));
+
+        // the NC default: Location first, then the batch's location when the NC has a batch link
+        System.assertEquals(CqMeasureSetup.ncHasBatch()
+            ? 'compliancequest__SQX_Location__r.Quality_Site__c, cqext__CQEBR_Batch__r.cqext__CQEBR_Location__r.Quality_Site__c'
+            : 'compliancequest__SQX_Location__r.Quality_Site__c', CqMeasureSetup.ncSite());
     }
 }

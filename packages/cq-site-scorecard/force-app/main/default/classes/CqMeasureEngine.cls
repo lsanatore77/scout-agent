@@ -139,8 +139,8 @@ public without sharing class CqMeasureEngine {
         for (SObject s : rows) {
             Date d = asDate(valueAt(s, m.Date_Field__c));
             if (d == null) { continue; }
-            Object siteVal = valueAt(s, m.Site_Field__c);
-            String site = siteVal instanceof Id ? siteKeyOf((Id) siteVal) : UNASSIGNED;   // a Site lookup, never a text value
+            Id siteId = siteOf(s, m.Site_Field__c);
+            String site = siteId != null ? siteKeyOf(siteId) : UNASSIGNED;   // a Site lookup, never a text value
             Agg a = bucket(out, site, d.toStartOfMonth());
             String kind = m.Kind__c;
             if (kind == 'Count') { a.n++; }
@@ -169,9 +169,10 @@ public without sharing class CqMeasureEngine {
     /** The records, by Date Field between the dates. Tries the Date Field as a date first, then as a date/time. */
     static List<SObject> query(Quality_Measure__c m, Date fromD, Date toD, String extraFilter) {
         Set<String> fields = new Set<String>{ 'Id', m.Date_Field__c };
-        for (String f : new List<String>{ m.Site_Field__c, m.Value_Field__c, m.Start_Field__c, m.End_Field__c, m.Due_Field__c, m.Done_Field__c, m.One_Per_Field__c }) {
+        for (String f : new List<String>{ m.Value_Field__c, m.Start_Field__c, m.End_Field__c, m.Due_Field__c, m.Done_Field__c, m.One_Per_Field__c }) {
             if (String.isNotBlank(f)) { fields.add(f); }
         }
+        fields.addAll(sitePaths(m.Site_Field__c));
         String cond = '';
         if (String.isNotBlank(m.Filter__c)) { cond += ' AND (' + m.Filter__c + ')'; }
         if (String.isNotBlank(extraFilter)) { cond += ' AND (' + extraFilter + ')'; }
@@ -199,6 +200,26 @@ public without sharing class CqMeasureEngine {
             if (d != null && (cd == null || (latest ? d > cd : d < cd))) { keep.put(k, s); }
         }
         return keep.values();
+    }
+
+    /**
+     * The Site paths of a measure, in order. A Site Field can name a fallback after a comma (Lou, 26 Dec 2026), e.g. an NC's
+     * own Location, else its batch's location: "compliancequest__SQX_Location__r.Quality_Site__c, cqext__CQEBR_Batch__r...".
+     */
+    public static List<String> sitePaths(String siteField) {
+        List<String> out = new List<String>();
+        if (String.isBlank(siteField)) { return out; }
+        for (String p : siteField.split(',')) { if (String.isNotBlank(p)) { out.add(p.trim()); } }
+        return out;
+    }
+
+    /** The record's Site: the first path that leads to one. Lookups only, never a text value. */
+    public static Id siteOf(SObject s, String siteField) {
+        for (String p : sitePaths(siteField)) {
+            Object v = valueAt(s, p);
+            if (v instanceof Id) { return (Id) v; }
+        }
+        return null;
     }
 
     /** A field's value, following lookups (a.b.c). */
@@ -234,7 +255,7 @@ public without sharing class CqMeasureEngine {
                        Band1_Share__c, Band2_Share__c, Band3_Share__c, Band4_Share__c, Band1_Color__c, Band2_Color__c, Band3_Color__c, Band4_Color__c,
                        Bucket1_Share__c, Bucket2_Share__c, Bucket3_Share__c, Bucket4_Share__c, Bucket5_Share__c,
                        Source_Object__c, Date_Field__c, Site_Field__c, Filter__c, Numerator_Filter__c, Value_Field__c, Start_Field__c, End_Field__c,
-                       Due_Field__c, Done_Field__c, One_Per_Field__c, One_Per_Keep__c, Unit__c, Order__c, Description__c
+                       Due_Field__c, Done_Field__c, One_Per_Field__c, One_Per_Keep__c, Unit__c, Order__c, Description__c, Solution__c
                 FROM Quality_Measure__c WHERE Active__c = true ORDER BY Order__c, Name];
     }
 

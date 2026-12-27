@@ -75,6 +75,9 @@ public with sharing class CqSiteScorecard {
         @AuraEnabled public Boolean hasMeasures = false;
         @AuraEnabled public Boolean canManage = false;
         @AuraEnabled public Datetime lastRun;
+        @AuraEnabled public String area;                // the solution shown, e.g. Complaint Management; blank = every measure
+        @AuraEnabled public List<String> areas = new List<String>();   // the solutions with active measures, in measure order
+        @AuraEnabled public Integer missingDefaults = 0; // default measures not in the org yet (e.g. the NC measures after an upgrade)
     }
 
     @AuraEnabled
@@ -86,7 +89,14 @@ public with sharing class CqSiteScorecard {
      * measures as for one year. Each year's own score is also given. Targets and course correction are for the To year.
      */
     @AuraEnabled
-    public static Card getScorecardRange(Integer fromYear, Integer toYear) {
+    public static Card getScorecardRange(Integer fromYear, Integer toYear) { return getScorecardArea(fromYear, toYear, null); }
+
+    /**
+     * The scorecard for one area (Lou, 26 Dec 2026): Complaint Management or Nonconformance, each with its own site scores.
+     * Blank shows every active measure. The Site record's summary (refreshSites) is always the score across every area.
+     */
+    @AuraEnabled
+    public static Card getScorecardArea(Integer fromYear, Integer toYear, String area) {
         Card c = new Card();
         Integer thisYear = todayD.year();
         Integer y2 = toYear == null ? thisYear : toYear;
@@ -95,7 +105,14 @@ public with sharing class CqSiteScorecard {
         if (y2 - y1 > 9) { throw new AuraHandledException('Pick a range of ten years or fewer.'); }
         c.fromYear = y1; c.toYear = y2; c.year = y2; c.isRange = y1 != y2;
         c.canManage = Schema.sObjectType.Quality_Measure__c.isCreateable();
-        List<Quality_Measure__c> ms = CqMeasureEngine.activeMeasures();
+        List<Quality_Measure__c> ms = new List<Quality_Measure__c>();
+        for (Quality_Measure__c m : CqMeasureEngine.activeMeasures()) {
+            String sol = String.isBlank(m.Solution__c) ? CqMeasureSetup.SOLUTION_COMPLAINT : m.Solution__c;
+            if (!c.areas.contains(sol)) { c.areas.add(sol); }
+            if (String.isBlank(area) || sol == area) { ms.add(m); }
+        }
+        c.area = area;
+        if (c.canManage) { c.missingDefaults = CqMeasureSetup.missingDefaults(); }
         c.hasMeasures = !ms.isEmpty();
         Map<Id, Quality_Measure__c> byId = new Map<Id, Quality_Measure__c>(ms);
         for (Quality_Measure__c m : ms) {
@@ -237,7 +254,7 @@ public with sharing class CqSiteScorecard {
         return c;
     }
 
-    /** Adds the six default Complaint measures (managers). */
+    /** Adds the default measures that are not there yet (managers): the six Complaint and four NC measures. */
     @AuraEnabled
     public static Integer setupMeasures() {
         requireManager();
