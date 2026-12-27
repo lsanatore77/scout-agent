@@ -372,6 +372,9 @@ private class CqMeasureEngineTest {
         System.assertEquals('12 days', CqSiteScorecard.show(12, 'days'));
         System.assertEquals('1 complaint', CqSiteScorecard.show(1, 'complaints'));
         System.assertEquals(12, card.sites[0].trend.size(), 'the score calendar always has twelve months');
+        Integer parts = 0;   // each month carries what made its score: each measure's result (Lou, 27 Dec 2026)
+        for (CqSiteScorecard.Site st : card.sites) { for (CqSiteScorecard.Point pt : st.trend) { parts += pt.parts.size(); } }
+        System.assert(parts > 0, 'the test complaint\'s month shows its measures');
         System.assertEquals('12.5%', CqSiteScorecard.show(12.46, '%'));
         System.assertEquals('—', CqSiteScorecard.show(null, 'days'));
         System.assertNotEquals(null, CqSiteScorecard.getScorecard(null));

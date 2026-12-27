@@ -99,14 +99,39 @@
                                                 <span class="cyear">{cy.year}</span>
                                                 <template for:each={cy.months} for:item="p">
                                                     <span key={p.key} class={p.monthCls} title={p.title}>
-                                                        <span class={p.cls}>{p.score}</span>
-                                                        <span class="mlabel">{p.label}</span>
+                                                        <template if:true={p.canOpen}>
+                                                            <button class={p.btnCls} data-key={p.key} onclick={pickMonth} aria-expanded={p.open} aria-label={p.ariaLabel}>
+                                                                <span class={p.cls}>{p.score}</span>
+                                                                <span class="mlabel">{p.label}</span>
+                                                                <span class="mmore">{p.moreLabel}</span>
+                                                            </button>
+                                                        </template>
+                                                        <template if:false={p.canOpen}>
+                                                            <span class={p.cls}>{p.score}</span>
+                                                            <span class="mlabel">{p.label}</span>
+                                                        </template>
                                                         <span class="mnote">{p.note}</span>
                                                     </span>
                                                 </template>
                                             </div>
                                         </template>
                                         <template if:false={r.hasTrend}><span class="muted">No months scored yet.</span></template>
+                                        <template if:true={r.monthDetail}>
+                                            <div class="mdetail" role="region" aria-label={r.monthDetail.title}>
+                                                <span class="mdtitle">{r.monthDetail.title}</span>
+                                                <template if:true={r.monthDetail.hasRows}>
+                                                    <table class="cq-tbl mparts">
+                                                        <thead><tr><th scope="col">Measure</th><th scope="col">Result</th><th scope="col" class="num">Points</th></tr></thead>
+                                                        <tbody>
+                                                            <template for:each={r.monthDetail.rows} for:item="t">
+                                                                <tr key={t.key}><td>{t.name}</td><td><span class={t.cls}>{t.value}</span></td><td class="num">{t.points}</td></tr>
+                                                            </template>
+                                                        </tbody>
+                                                    </table>
+                                                </template>
+                                                <template if:false={r.monthDetail.hasRows}><span class="muted">No measure results this month.</span></template>
+                                            </div>
+                                        </template>
                                     </div>
                                     <template if:true={targetsCaption}><p class="tcaption">{targetsCaption}</p></template>
                                     <table class="cq-tbl targets">

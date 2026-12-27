@@ -22,6 +22,7 @@ export default class CqSiteScorecard extends LightningElement {
     fromYear = new Date().getFullYear();
     toYear = new Date().getFullYear();
     openSite;
+    openMonth;   // the month whose breakdown is open: site key + year + month (Lou, 27 Dec 2026)
     drafts = {};
     area = 'Complaint Management';   // Complaint Management or Nonconformance (Lou, 26 Dec 2026)
 
@@ -124,8 +125,9 @@ export default class CqSiteScorecard extends LightningElement {
                 calendar: (s.calendar || []).slice().reverse().map((cy) => ({
                     key: s.key + 'cal' + cy.year,
                     year: cy.year,
-                    months: cy.months.map((p) => this.monthCell(s.key + cy.year, p))
+                    months: cy.months.map((p) => this.monthCell(s.key + cy.year, p, cy.year))
                 })),
+                monthDetail: this.monthDetail(s),
                 trend: (s.trend || []).map((p) => ({
                     key: s.key + p.label,
                     label: p.label,
@@ -173,16 +175,60 @@ export default class CqSiteScorecard extends LightningElement {
         });
     }
 
-    monthCell(prefix, p) {
+    /** One month's breakdown: each measure's result and the points it earned (Lou, 27 Dec 2026). */
+    partRows(p, prefix) {
+        return (p.parts || []).map((t, i) => ({
+            key: prefix + 'part' + i,
+            name: t.name,
+            value: t.value || '—',
+            // a value but no target yet: not scored; nothing that month: a dash
+            points: t.points !== undefined && t.points !== null ? this.num(t.points) + ' / ' + this.num(t.weight)
+                : t.value === 'No data' ? '—' : 'not scored (no target yet)',
+            cls: t.color ? PILL[t.color] : 'cq-pill soft neu'
+        }));
+    }
+    num(n) { return n === undefined || n === null ? '0' : String(Number(n) % 1 === 0 ? Number(n) : Number(n).toFixed(1)); }
+
+    monthDetail(s) {
+        if (!this.openMonth || !this.openMonth.startsWith(s.key)) { return undefined; }
+        for (const cy of s.calendar || []) {
+            for (const p of cy.months) {
+                const key = s.key + cy.year + p.label;
+                if (key !== this.openMonth) { continue; }
+                const rows = this.partRows(p, key);
+                return {
+                    title: p.label + ' ' + cy.year + (p.score === undefined || p.score === null ? ': not scored' : ': score ' + p.score + (p.state === 'In progress' ? ' so far' : '')),
+                    rows,
+                    hasRows: rows.length > 0
+                };
+            }
+        }
+        return undefined;
+    }
+
+    pickMonth(event) {
+        const key = event.currentTarget.dataset.key;
+        this.openMonth = this.openMonth === key ? undefined : key;
+    }
+
+    monthCell(prefix, p, year) {
+        const parts = this.partRows(p, prefix + p.label);
+        const lines = parts.map((t) => t.name + ': ' + t.value + ' (' + t.points + ')');
         return {
             key: prefix + p.label,
+            open: this.openMonth === prefix + p.label,
+            canOpen: parts.length > 0,
+            btnCls: 'mbtn' + (this.openMonth === prefix + p.label ? ' on' : ''),
+            moreLabel: this.openMonth === prefix + p.label ? 'Hide' : 'Details',   // Lou, 27 Dec 2026: a visible More Details on each month
+            ariaLabel: p.label + ' ' + year + ': show what made the score',
             label: p.label,
             score: p.score === undefined || p.score === null ? '—' : p.score,
             cls: (p.color ? PILL[p.color] : 'cq-pill soft neu') + (p.state === 'Future' ? ' future' : ''),
             monthCls: 'month' + (p.state === 'Future' ? ' future' : ''),
             title: p.label + ': ' + (p.state === 'Scored' ? 'score ' + p.score
                 : p.state === 'In progress' ? 'score so far ' + p.score + ' (month in progress)'
-                : p.state === 'Future' ? 'not here yet' : 'not scored'),
+                : p.state === 'Future' ? 'not here yet' : 'not scored')
+                + (lines.length ? '\n' + lines.join('\n') + '\nClick for the breakdown.' : ''),
             note: p.state === 'In progress' ? 'so far' : ''
         };
     }

@@ -60,3 +60,13 @@
 .tcaption { margin: var(--cq-s2) 0 0; font-size: var(--cq-fs-meta); font-weight: 600; color: var(--cq-ink); }
 .confirm p { margin: 0 0 var(--cq-s2); }
 .confirmbtns { display: flex; gap: var(--cq-s2); }
+
+/* a month's breakdown: what made its score (27 Dec 2026) */
+.mbtn { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px; border: 1px solid transparent; border-radius: 8px; background: none; font: inherit; cursor: pointer; }
+.mbtn:hover, .mbtn:focus-visible { border-color: var(--cq-line-field); }
+.mbtn.on { border-color: var(--cq-link); }
+.mdetail { display: flex; flex-direction: column; gap: var(--cq-s1); max-width: 40rem; }
+.mdtitle { font-size: var(--cq-fs-meta); font-weight: 600; color: var(--cq-ink); }
+.mparts { background: var(--cq-bg); }
+.mparts .num { text-align: right; white-space: nowrap; }
+.mmore { font-size: var(--cq-fs-micro); color: var(--cq-link); text-decoration: underline; }

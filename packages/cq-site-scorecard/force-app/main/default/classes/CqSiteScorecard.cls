@@ -47,6 +47,12 @@ public with sharing class CqSiteScorecard {
     public class Point {
         @AuraEnabled public String label; @AuraEnabled public Integer score; @AuraEnabled public String color;
         @AuraEnabled public String state;   // Scored, In progress (scored so far), Not scored, Future
+        @AuraEnabled public List<Part> parts = new List<Part>();   // what made the month's score (Lou, 27 Dec 2026)
+    }
+    /** One measure's result in one month: its value and the points it earned out of its weight. */
+    public class Part {
+        @AuraEnabled public String name; @AuraEnabled public String value;
+        @AuraEnabled public Decimal points; @AuraEnabled public Decimal weight; @AuraEnabled public String color;
     }
     public class Site {
         @AuraEnabled public String key;          // the Site's Id, or Unassigned: what the buttons send back
@@ -171,6 +177,7 @@ public with sharing class CqSiteScorecard {
             Decimal earned = 0, possible = 0;
             Map<Integer, Decimal[]> byYear = new Map<Integer, Decimal[]>();   // year -> earned, possible
             Map<Date, Decimal[]> byMonth = new Map<Date, Decimal[]>();
+            Map<Date, Map<Id, Part>> partsByMonth = new Map<Date, Map<Id, Part>>();
             for (Quality_Measure__c m : ms) {
                 Cell cell = new Cell();
                 cell.key = m.Measure_Key__c; cell.weight = m.Weight__c;
@@ -189,6 +196,11 @@ public with sharing class CqSiteScorecard {
                 Map<Integer, Decimal[]> perYear = new Map<Integer, Decimal[]>();
                 for (Measure_Result__c r : rs) {
                     Integer ry = r.Period_Start__c.year();
+                    Part part = new Part();
+                    part.name = m.Name; part.value = show(r.Value__c, m.Unit__c); part.color = r.Color__c;
+                    part.points = r.Score__c == null ? null : r.Score__c.setScale(1); part.weight = r.Weight__c;
+                    if (!partsByMonth.containsKey(r.Period_Start__c)) { partsByMonth.put(r.Period_Start__c, new Map<Id, Part>()); }
+                    partsByMonth.get(r.Period_Start__c).put(m.Id, part);
                     if (ry == y2) {
                         toYearRows.add(r);
                         cell.latest = show(r.Value__c, m.Unit__c);
@@ -237,6 +249,16 @@ public with sharing class CqSiteScorecard {
                     Point p = new Point();
                     p.label = monthName(mo);
                     Decimal[] mv = byMonth.get(d);
+                    // every measure, every month up to now: "No data" where it has nothing, so nothing looks forgotten (Lou, 27 Dec 2026)
+                    if (d <= thisMonth) {
+                        Map<Id, Part> got = partsByMonth.containsKey(d) ? partsByMonth.get(d) : new Map<Id, Part>();
+                        for (Quality_Measure__c m : ms) {
+                            if (got.containsKey(m.Id)) { p.parts.add(got.get(m.Id)); continue; }
+                            Part none = new Part();
+                            none.name = m.Name; none.value = 'No data'; none.weight = m.Weight__c;
+                            p.parts.add(none);
+                        }
+                    }
                     if (mv != null && mv[1] != 0) {
                         p.score = Integer.valueOf((mv[0] / mv[1] * 100).round(System.RoundingMode.HALF_UP));
                         p.color = colorOfScore(p.score);

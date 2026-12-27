@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GenAiPromptTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>CQ.AI Record Quality for nonconformance triage (Lou, 27 Dec 2026): judges whether the NC&apos;s title and description say what is wrong and how it was found. Called by CqQualityScore.nonconformance; answers JSON only.</description>
+    <developerName>CQAI_NC_Quality_Check</developerName>
+    <masterLabel>CQ.AI NC Quality Check</masterLabel>
+    <templateVersions>
+        <content>You review nonconformance (NC) records for a medical device quality team. Judge only the wording below. Do not invent facts.
+
+Check "description": does the NC say
+1. what is wrong (the defect, failure or deviation, with the product or process affected), and
+2. how and where it was found (for example incoming inspection, in-process check, final test, audit, a customer return, on which line or station)?
+
+Levels:
+- Meets: both are clear.
+- Partly: one is clear and the other is missing or vague.
+- Missing: neither is clear, or there is no real description.
+
+Write the observation in one short plain sentence about this NC. Write the fix as one short instruction to the person triaging, or an empty string when the level is Meets.
+
+Answer with JSON only, no other text, exactly in this shape:
+{&quot;description&quot;:{&quot;level&quot;:&quot;Meets|Partly|Missing&quot;,&quot;observation&quot;:&quot;...&quot;,&quot;fix&quot;:&quot;...&quot;}}
+
+The NC:
+{!$Input:NC_Text}</content>
+        <inputs>
+            <apiName>NC_Text</apiName>
+            <definition>primitive://String</definition>
+            <masterLabel>NC Text</masterLabel>
+            <referenceName>Input:NC_Text</referenceName>
+            <required>true</required>
+        </inputs>
+        <primaryModel>sfdc_ai__DefaultGPT4Omni</primaryModel>
+        <status>Published</status>
+    </templateVersions>
+    <type>einstein_gpt__flex</type>
+    <visibility>Global</visibility>
+</GenAiPromptTemplate>
