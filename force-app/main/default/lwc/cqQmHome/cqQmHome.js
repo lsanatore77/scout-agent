@@ -15,6 +15,7 @@ import auditsWaiting from '@salesforce/apex/CqAuditHome.waitingOnMe';
 import loadPrograms from '@salesforce/apex/CqAuditProgramHome.load';
 import triageSignoffs from '@salesforce/apex/CqTriageSignoff.mine';
 import verifyItems from '@salesforce/apex/CqVerifyInbox.mine';
+import scorecardSummary from '@salesforce/apex/CqQmHomeScorecard.summary';
 import verifyStep from '@salesforce/apex/CqComplaintSteps.verify';
 import sendBackStep from '@salesforce/apex/CqComplaintSteps.sendBack';
 
@@ -46,6 +47,7 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
     msg;            // { tone, text }
     acting;         // { item, action }
     soon = SOON;
+    scorecard;      // the Site Scorecard card (Lou, 27 Dec 2026): only with the scorecard package and access to it
 
     @wire(getRecord, { recordId: USER_ID, fields: [USER_NAME] }) user;
     get myName() { return getFieldValue(this.user && this.user.data, USER_NAME) || 'You'; }
@@ -54,15 +56,17 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
 
     async refresh() {
         this.error = undefined; this.apError = undefined;
-        const [h, a, dc, au, pg, ts, vf] = await Promise.all([
+        const [h, a, dc, au, pg, ts, vf, sc] = await Promise.all([
             loadHome().catch((e) => { this.error = this.errText(e); return null; }),
             myApprovals().catch((e) => { this.apError = this.errText(e); return []; }),
             docCounts().catch(() => null),
             auditsWaiting().catch(() => 0),
             loadPrograms().catch(() => null),
             triageSignoffs().catch(() => []),
-            verifyItems().catch((e) => { this.verifyError = this.errText(e); return []; })
+            verifyItems().catch((e) => { this.verifyError = this.errText(e); return []; }),
+            scorecardSummary().catch(() => null)
         ]);
+        try { this.scorecard = sc ? JSON.parse(sc) : undefined; } catch (e) { this.scorecard = undefined; }
         this.signoffs = ts || [];
         this.verifies = vf || [];
         this.audits = au || 0;
@@ -72,6 +76,47 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
         this.approvals = a || [];
         this.loading = false;
     }
+
+    // ------------------------------------------------------------ the Site Scorecard card (Lou, 27 Dec 2026)
+    // Each site's score, which way it is moving, and what is wrong, worst first; records with no site. Managers only:
+    // the scorecard answers nothing to people without access, and nothing when its package is not installed.
+    get hasScorecard() { return !!(this.scorecard && this.scorecard.sites && this.scorecard.sites.length); }
+    get scorecardSites() {
+        const pill = { Green: 'cq-pill pos', Yellow: 'cq-pill warn', Red: 'cq-pill crit' };
+        const arrow = { up: '▲', down: '▼', flat: '▶' };
+        const word = { up: 'better than last month', down: 'worse than last month', flat: 'the same as last month' };
+        return (this.hasScorecard ? this.scorecard.sites : []).map((s) => ({
+            key: s.key,
+            area: s.area || '',
+            name: s.name,
+            score: s.score,
+            band: s.band,
+            pillCls: pill[s.color] || 'cq-pill neu',
+            hasTrend: !!s.trend,
+            arrow: arrow[s.trend] || '',
+            trendCls: 'trend ' + (s.trend || ''),
+            trendTitle: s.trend ? 'This month so far ' + s.thisMonth + ', ' + word[s.trend] + ' (' + s.lastMonth + ')' : '',
+            issue: s.issue,
+            issueCls: 'cq-sub block' + (s.offTrack > 0 ? ' crit' : s.atRisk > 0 ? ' warn' : ''),
+            label: 'Open ' + s.name + ' in the Site Scorecard'
+        }));
+    }
+    get scorecardMore() { return this.scorecard && this.scorecard.more > 0 ? '+' + this.scorecard.more + ' more' : ''; }
+    get scorecardNoSite() { return this.scorecard && this.scorecard.noSite; }
+    get scorecardYear() {
+        if (!this.scorecard) { return ''; }
+        return 'Year to date, ' + this.scorecard.year + (this.scorecard.dropBestWorst ? ' · best and worst month dropped' : '');
+    }
+    /** Opens the Site Scorecard on that site, in the area its warning is about (c__area), when there is one. */
+    openScorecard(site, area) {
+        const apiName = (this.scorecard && this.scorecard.tab) || 'Site_Scorecard';
+        const state = {};
+        if (site) { state.c__site = site; }
+        if (site && area) { state.c__area = area; }
+        this[NavigationMixin.Navigate]({ type: 'standard__navItemPage', attributes: { apiName }, state });
+    }
+    handleScorecardSite(event) { this.openScorecard(event.currentTarget.dataset.key, event.currentTarget.dataset.area); }
+    handleScorecard() { this.openScorecard(); }
 
     // ------------------------------------------------------------ the Nonconformance card
 

@@ -1,9 +1,11 @@
-import { LightningElement } from 'lwc';
+import { LightningElement, wire } from 'lwc';
+import { CurrentPageReference } from 'lightning/navigation';
 import getScorecardArea from '@salesforce/apex/CqSiteScorecard.getScorecardArea';
 import recalculate from '@salesforce/apex/CqSiteScorecard.recalculate';
 import setupMeasures from '@salesforce/apex/CqSiteScorecard.setupMeasures';
 import setManualTarget from '@salesforce/apex/CqSiteScorecard.setManualTarget';
 import setTargetMethod from '@salesforce/apex/CqSiteScorecard.setTargetMethod';
+import setDropBestWorst from '@salesforce/apex/CqSiteScorecard.setDropBestWorst';
 
 /**
  * Site Scorecard (Lou, 21 Dec 2026): one row per manufacturing site, its score for the year, and per measure the latest
@@ -26,7 +28,49 @@ export default class CqSiteScorecard extends LightningElement {
     drafts = {};
     area = 'Complaint Management';   // Complaint Management or Nonconformance (Lou, 26 Dec 2026)
 
+    /**
+     * Opened from the Quality Home with a site chosen (Lou, 27 Dec 2026): tab state c__site opens that site, and c__area
+     * (the area its warning is about, e.g. Nonconformance) shows that area first.
+     */
+    pendingSite;
+    pendingArea;
+    @wire(CurrentPageReference)
+    pageRef(ref) {
+        const st = (ref && ref.state) || {};
+        const site = st.c__site, area = st.c__area;
+        if (site && (site !== this.openSite || (area && area !== this.area))) {
+            this.pendingSite = site;
+            this.pendingArea = area;
+            if (this.card) { this.openPending(); }
+        }
+    }
+
     connectedCallback() { this.load(); }
+
+    /** Opens the chosen site: in the area asked for, else the first area that has it. */
+    async openPending() {
+        const site = this.pendingSite;
+        if (!site || !this.card) { return; }
+        const area = this.pendingArea;
+        this.pendingSite = undefined;
+        this.pendingArea = undefined;
+        const has = () => (this.card.sites || []).some((s) => s.key === site);
+        if (area && area !== this.area && (this.card.areas || []).includes(area)) {
+            this.area = area;
+            this.notice = undefined;
+            await this.load();
+        }
+        if (!has()) {
+            for (const a of this.card.areas || []) {
+                if (a === this.area) { continue; }
+                this.area = a;
+                // eslint-disable-next-line no-await-in-loop
+                await this.load();
+                if (has()) { break; }
+            }
+        }
+        if (has()) { this.openSite = site; }
+    }
 
     async load() {
         this.busy = true;
@@ -40,6 +84,7 @@ export default class CqSiteScorecard extends LightningElement {
             this.error = undefined;
         } catch (e) { this.error = this.msg(e); }
         this.busy = false;
+        if (this.pendingSite) { this.openPending(); }
     }
     msg(e) { return (e && e.body && e.body.message) || 'Something went wrong.'; }
 
@@ -84,6 +129,18 @@ export default class CqSiteScorecard extends LightningElement {
     get canManage() { return this.card && this.card.canManage; }
     get measures() { return this.card ? this.card.measures : []; }
     get lastRun() { return this.card && this.card.lastRun; }
+    /** Best and worst month left out of the year score (Lou, 27 Dec 2026): a manager's option, for every site. */
+    get dropBestWorst() { return !!(this.card && this.card.dropBestWorst); }
+    get dropMin() { return 6; }
+    async toggleDrop(event) {
+        const value = event.target.checked;
+        this.busy = true; this.notice = undefined; this.error = undefined;
+        try {
+            this.card = await setDropBestWorst({ value, fromYear: this.fromYear, toYear: this.toYear, area: this.area });
+            this.notice = value ? 'Year scores now leave out each measure\'s best and worst month.' : 'Year scores count every month again.';
+        } catch (e) { this.error = this.msg(e); event.target.checked = !value; }
+        this.busy = false;
+    }
 
     get rows() {
         if (!this.card) { return []; }
@@ -100,6 +157,7 @@ export default class CqSiteScorecard extends LightningElement {
                 score: s.score === undefined || s.score === null ? '—' : s.score,
                 scoreCls: s.color ? PILL[s.color] : 'cq-pill soft neu',
                 band: s.band || 'Not scored yet',
+                plainLine: s.plainScore !== undefined && s.plainScore !== null && s.plainScore !== s.score ? s.plainScore + ' with every month' : '',
                 yearScores: this.isRange ? (s.yearScores || []).map((ys) => ({
                     key: s.key + ys.year,
                     label: ys.year + ':',
@@ -184,7 +242,8 @@ export default class CqSiteScorecard extends LightningElement {
             // a value but no target yet: not scored; nothing that month: a dash
             points: t.points !== undefined && t.points !== null ? this.num(t.points) + ' / ' + this.num(t.weight)
                 : t.value === 'No data' ? '—' : 'not scored (no target yet)',
-            cls: t.color ? PILL[t.color] : 'cq-pill soft neu'
+            cls: t.color ? PILL[t.color] : 'cq-pill soft neu',
+            dropped: t.dropped ? t.dropped + ', not in the year score' : ''
         }));
     }
     num(n) { return n === undefined || n === null ? '0' : String(Number(n) % 1 === 0 ? Number(n) : Number(n).toFixed(1)); }
@@ -213,7 +272,7 @@ export default class CqSiteScorecard extends LightningElement {
 
     monthCell(prefix, p, year) {
         const parts = this.partRows(p, prefix + p.label);
-        const lines = parts.map((t) => t.name + ': ' + t.value + ' (' + t.points + ')');
+        const lines = parts.map((t) => t.name + ': ' + t.value + ' (' + t.points + (t.dropped ? ', ' + t.dropped : '') + ')');
         return {
             key: prefix + p.label,
             open: this.openMonth === prefix + p.label,

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Drop_Best_And_Worst__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>On: each measure's best and worst finished month of a year is left out of the site's year score (once there are at least 6 finished months). Each month's own score is unchanged.</description>
+    <externalId>false</externalId>
+    <label>Drop Best And Worst Month</label>
+    <type>Checkbox</type>
+</CustomField>

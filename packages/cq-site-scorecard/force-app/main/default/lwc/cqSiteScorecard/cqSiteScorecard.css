@@ -70,3 +70,9 @@
 .mparts { background: var(--cq-bg); }
 .mparts .num { text-align: right; white-space: nowrap; }
 .mmore { font-size: var(--cq-fs-micro); color: var(--cq-link); text-decoration: underline; }
+/* best and worst month dropped (Lou, 27 Dec 2026) */
+.droppick { gap: 6px; white-space: nowrap; }
+.droppick input { margin: 0; }
+.dropnote { margin-top: 2px; }
+.plain { font-style: italic; }
+.dropped { display: block; font-size: var(--cq-fs-sm); color: var(--cq-muted); font-style: italic; white-space: nowrap; }

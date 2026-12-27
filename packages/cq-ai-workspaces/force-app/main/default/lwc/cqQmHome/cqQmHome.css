@@ -83,3 +83,21 @@
 .aptab:focus-visible { outline: 2px solid var(--cq-link); outline-offset: 2px; }
 .aptab.on { color: var(--cq-ink); border-bottom-color: var(--cq-link); }
 .pane { display: flex; flex-direction: column; gap: var(--cq-s3); }
+
+/* the Site Scorecard card (27 Dec 2026): one line per site, worst first */
+.scsites { display: flex; flex-direction: column; }
+.scsite { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: "name pill band trend" "issue issue issue issue";
+          align-items: center; column-gap: var(--cq-s2); row-gap: 2px; padding: var(--cq-s2) 0; border: 0; border-top: 1px solid var(--cq-line);
+          background: none; font: inherit; text-align: left; cursor: pointer; color: var(--cq-ink); }
+.scsite:first-child { border-top: 0; }
+.scsite:hover .scname, .scsite:focus-visible .scname { color: var(--cq-link); text-decoration: underline; }
+.scname { grid-area: name; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.scsite .cq-pill { grid-area: pill; }
+.scband { grid-area: band; }
+.scsite .trend { grid-area: trend; font-size: var(--cq-fs-micro); color: var(--cq-muted); }
+.scsite .trend.up { color: var(--cq-pos-fg); }
+.scsite .trend.down { color: var(--cq-crit-fg); }
+.scsite .block { grid-area: issue; }
+.scsite .crit { color: var(--cq-crit-fg); }
+.scsite .warn { color: var(--cq-warn-fg); }
+.scfoot { display: flex; align-items: center; margin-top: var(--cq-s2); }

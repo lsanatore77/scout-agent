@@ -109,6 +109,25 @@
 
                 <!-- what needs the person -->
                 <div class="cq-col side">
+                    <!-- Site Scorecard at a glance (Lou, 27 Dec 2026): managers only, worst first; each site opens the scorecard -->
+                    <template if:true={hasScorecard}>
+                        <section class="cq-card" aria-labelledby="sc">
+                            <div class="cq-sechead"><h2 id="sc" class="cq-card-title nom">Site Scorecard</h2><span class="cq-grow"></span><span class="cq-sub">{scorecardYear}</span></div>
+                            <div class="scsites">
+                                <template for:each={scorecardSites} for:item="s">
+                                    <button key={s.key} class="scsite" data-key={s.key} data-area={s.area} onclick={handleScorecardSite} aria-label={s.label}>
+                                        <span class="scname">{s.name}</span>
+                                        <span class={s.pillCls} title={s.band}>{s.score}</span>
+                                        <span class="cq-sub scband">{s.band}</span>
+                                        <template if:true={s.hasTrend}><span class={s.trendCls} title={s.trendTitle}>{s.arrow}</span></template>
+                                        <span class={s.issueCls}>{s.issue}</span>
+                                    </button>
+                                </template>
+                            </div>
+                            <template if:true={scorecardNoSite}><span class="cq-marktext warn block">{scorecardNoSite}</span></template>
+                            <div class="scfoot"><span class="cq-sub">{scorecardMore}</span><span class="cq-grow"></span><button class="cq-link" onclick={handleScorecard}>View scorecard</button></div>
+                        </section>
+                    </template>
                     <!-- Approvals, Triage Sign-off and Verify Complaint in one card, as tabs (Lou, 8 Dec 2026) -->
                     <section class="cq-card" aria-label="Waiting for You">
                         <div class="aptabs" role="tablist" aria-label="Waiting for you">

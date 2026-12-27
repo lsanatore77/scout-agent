@@ -388,6 +388,103 @@ private class CqMeasureEngineTest {
         System.assertEquals(0, nc.missingDefaults);
     }
 
+    // ---------------------------------------------------------------- best and worst month dropped (Lou, 27 Dec 2026)
+
+    @IsTest
+    static void bestAndWorstMonthCanBeDropped() {
+        CqMeasureSetup.loadDefaults();
+        Quality_Measure__c cnt = [SELECT Id FROM Quality_Measure__c WHERE Measure_Key__c = 'Complaint_Count'];
+        Id delta = sid('Delta');
+        Integer y = Date.today().year() - 1;
+        // Chicago's 2026: mostly 96 and 100, with two months at 0 (points out of 50)
+        List<Decimal> pts = new List<Decimal>{ 48, 48, 50, 50, 48, 50, 50, 48, 0, 0, 48, 50 };
+        List<Measure_Result__c> rs = new List<Measure_Result__c>();
+        for (Integer i = 0; i < 12; i++) {
+            rs.add(new Measure_Result__c(Unique_Key__c = 'drop|' + i, Measure__c = cnt.Id, Quality_Site__c = delta,
+                Period_Start__c = Date.newInstance(y, i + 1, 1), Value__c = 1, Score__c = pts[i], Weight__c = 50));
+        }
+        insert rs;
+
+        Map<Integer, String> d = CqSiteScorecard.bestAndWorst(rs, Date.today().toStartOfMonth());
+        System.assertEquals('Best month', d.get(2), 'the first of the best months (March)');
+        System.assertEquals('Worst month', d.get(8), 'the first of the worst months (September); October still counts');
+        System.assertEquals(2, d.size());
+        System.assertEquals(0, CqSiteScorecard.bestAndWorst(new List<Measure_Result__c>{ rs[0], rs[1], rs[2] }, Date.today().toStartOfMonth()).size(),
+            'fewer than 6 finished months: nothing dropped');
+        Date mar = Date.newInstance(y, 3, 1);
+        System.assertEquals(0, CqSiteScorecard.bestAndWorst(rs, mar).size(), 'only the finished months count: Jan and Feb are too few');
+
+        System.assertEquals(false, CqSiteScorecard.dropBestWorst(), 'off unless a manager turns it on');
+        System.assertEquals(82, CqSiteScorecard.getScorecardArea(y, y, null).sites[0].score, 'every month: 490 / 12 = 40.8 of 50');
+
+        Test.startTest();
+        CqSiteScorecard.Card c = CqSiteScorecard.setDropBestWorst(true, y, y, null);
+        Test.stopTest();
+        System.assertEquals(true, c.dropBestWorst);
+        System.assertEquals(true, CqSiteScorecard.dropBestWorst());
+        CqSiteScorecard.Site s = c.sites[0];
+        System.assertEquals(88, s.score, 'best and worst dropped: 440 / 10 = 44 of 50');
+        System.assertEquals(82, s.plainScore, 'with every month counted');
+        CqSiteScorecard.Point sep = s.calendar[0].months[8];
+        System.assertEquals(0, sep.score, 'September on its own is unchanged');
+        String why;
+        for (CqSiteScorecard.Part pt : sep.parts) { if (pt.dropped != null) { why = pt.dropped; } }
+        System.assertEquals('Worst month', why, 'the month\'s details say it was left out');
+
+        CqSiteScorecard.setDropBestWorst(false, y, y, null);
+        System.assertEquals(false, CqSiteScorecard.dropBestWorst());
+    }
+
+    // ---------------------------------------------------------------- the Quality Home card (Lou, 27 Dec 2026)
+
+    @IsTest
+    static void summaryForTheQualityHome() {
+        CqMeasureSetup.loadDefaults();
+        Quality_Measure__c cnt = [SELECT Id FROM Quality_Measure__c WHERE Measure_Key__c = 'Complaint_Count'];
+        Id alpha = sid('Alpha'), beta = sid('Beta');
+        Date thisMonth = Date.today().toStartOfMonth(), lastMonth = thisMonth.addMonths(-1);
+        insert new List<Measure_Result__c>{
+            new Measure_Result__c(Unique_Key__c = 'sum|a|1', Measure__c = cnt.Id, Quality_Site__c = alpha, Period_Start__c = thisMonth, Value__c = 2, Score__c = 50, Weight__c = 50),
+            new Measure_Result__c(Unique_Key__c = 'sum|a|2', Measure__c = cnt.Id, Quality_Site__c = alpha, Period_Start__c = lastMonth, Value__c = 9, Score__c = 25, Weight__c = 50),
+            new Measure_Result__c(Unique_Key__c = 'sum|b|1', Measure__c = cnt.Id, Quality_Site__c = beta, Period_Start__c = thisMonth, Value__c = 1, Score__c = 20, Weight__c = 50),
+            new Measure_Result__c(Unique_Key__c = 'sum|u|1', Measure__c = cnt.Id, Period_Start__c = thisMonth, Value__c = 3, Score__c = 50, Weight__c = 50) };
+
+        Test.startTest();
+        Map<String, Object> s = (Map<String, Object>) new CqScorecardSummary().call(CqScorecardSummary.SUMMARY_ACTION, new Map<String, Object>());
+        Test.stopTest();
+
+        System.assertNotEquals(null, s);
+        List<Object> sites = (List<Object>) s.get('sites');
+        System.assertEquals(2, sites.size(), 'Unassigned is not a site on the card');
+        System.assertEquals('Beta', ((Map<String, Object>) sites[0]).get('name'), 'the lowest score first when nothing is off track');
+        if (Date.today().month() > 1) { System.assertEquals('up', ((Map<String, Object>) sites[1]).get('trend'), 'Alpha: 100 this month, 50 last month'); }
+        System.assertEquals('No targets yet', ((Map<String, Object>) sites[0]).get('issue'));
+        System.assertEquals(null, ((Map<String, Object>) sites[0]).get('area'), 'no warning: the scorecard opens on its first area');
+        System.assertEquals(CqMeasureSetup.SOLUTION_COMPLAINT, CqScorecardSummary.areasByKey().get('Complaint_Count'));
+        System.assertEquals('3 complaints have no site this year', s.get('noSite'));
+        System.assertEquals(0, s.get('more'));
+        System.assert(((String) s.get('tab')).endsWith('Site_Scorecard'));
+        System.assertEquals(null, new CqScorecardSummary().call('something else', null));
+
+        // what is wrong, in plain words
+        CqSiteScorecard.Measure nc = new CqSiteScorecard.Measure();
+        nc.key = 'NC_Count'; nc.name = '# of NCs'; nc.direction = 'Higher is worse';
+        System.assertEquals('too many NCs this year', CqScorecardSummary.phrase(nc));
+        CqSiteScorecard.Measure later = new CqSiteScorecard.Measure();
+        later.key = 'Audit_Score'; later.name = 'Audit Score'; later.direction = 'Higher is better';
+        System.assertEquals('too low: Audit Score', CqScorecardSummary.phrase(later));
+
+        // worst first: Off track before At risk before the lowest score
+        List<Map<String, Object>> rows = new List<Map<String, Object>>{
+            new Map<String, Object>{ 'key' => '1', 'name' => 'Low', 'score' => 40, 'offTrack' => 0, 'atRisk' => 0 },
+            new Map<String, Object>{ 'key' => '2', 'name' => 'Risky', 'score' => 90, 'offTrack' => 0, 'atRisk' => 1 },
+            new Map<String, Object>{ 'key' => '3', 'name' => 'Off', 'score' => 95, 'offTrack' => 1, 'atRisk' => 0 } };
+        List<Map<String, Object>> sorted = CqScorecardSummary.worstFirst(rows);
+        System.assertEquals('Off', sorted[0].get('name'));
+        System.assertEquals('Risky', sorted[1].get('name'));
+        System.assertEquals('Low', sorted[2].get('name'));
+    }
+
     // ---------------------------------------------------------------- the monthly job: one background step per year
 
     @IsTest

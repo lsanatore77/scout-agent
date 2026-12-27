@@ -4,6 +4,7 @@
             <div class="titles">
                 <h1 class="title">Site Scorecard</h1>
                 <p class="sub">{areaLabel}. Each target is Automatic (from the site's own history, by standard deviation) or Manual (typed by a manager), per measure and site.</p>
+                <template if:true={dropBestWorst}><p class="sub dropnote">Year scores leave out each measure's best and worst month (once a year has {dropMin} finished months). Each month's own score is unchanged.</p></template>
             </div>
             <div class="tools">
                 <template if:true={hasAreas}>
@@ -24,6 +25,9 @@
                     </select>
                 </label>
                 <template if:true={canManage}>
+                    <label class="yearpick droppick" title="Leaves each measure's best and worst finished month out of the year score, for every site">
+                        <input type="checkbox" checked={dropBestWorst} onchange={toggleDrop} disabled={busy}> Drop best and worst month
+                    </label>
                     <button class="cq-btn-outline" onclick={doRecalcCurrent} disabled={busy}>{currentLabel}</button>
                     <button class="cq-btn-outline" onclick={askPrevious} disabled={noPreviousYears}>Recalculate previous years</button>
                     <template if:true={hasMissingDefaults}>
@@ -72,6 +76,7 @@
                                 <button class="cq-link" data-site={r.siteKey} onclick={toggle} aria-expanded={r.open} aria-label={r.toggleLabel}>{r.name}</button>
                             </th>
                             <td><span class={r.scoreCls}>{r.score}</span><span class="band">{r.band}</span>
+                                <template if:true={r.plainLine}><span class="band plain">{r.plainLine}</span></template>
                                 <template if:true={r.hasYearScores}>
                                     <span class="yscores">
                                         <template for:each={r.yearScores} for:item="ys"><span key={ys.key} class="ys">{ys.label} <span class={ys.cls}>{ys.score}</span></span></template>
@@ -124,7 +129,7 @@
                                                         <thead><tr><th scope="col">Measure</th><th scope="col">Result</th><th scope="col" class="num">Points</th></tr></thead>
                                                         <tbody>
                                                             <template for:each={r.monthDetail.rows} for:item="t">
-                                                                <tr key={t.key}><td>{t.name}</td><td><span class={t.cls}>{t.value}</span></td><td class="num">{t.points}</td></tr>
+                                                                <tr key={t.key}><td>{t.name}</td><td><span class={t.cls}>{t.value}</span></td><td class="num">{t.points}<template if:true={t.dropped}><span class="dropped">{t.dropped}</span></template></td></tr>
                                                             </template>
                                                         </tbody>
                                                     </table>

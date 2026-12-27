@@ -53,12 +53,14 @@ public with sharing class CqSiteScorecard {
     public class Part {
         @AuraEnabled public String name; @AuraEnabled public String value;
         @AuraEnabled public Decimal points; @AuraEnabled public Decimal weight; @AuraEnabled public String color;
+        @AuraEnabled public String dropped;   // Best month or Worst month: left out of the year score (the option is on)
     }
     public class Site {
         @AuraEnabled public String key;          // the Site's Id, or Unassigned: what the buttons send back
         @AuraEnabled public Id siteId;           // the Site record (empty for Unassigned)
         @AuraEnabled public String name;
         @AuraEnabled public Integer score;
+        @AuraEnabled public Integer plainScore;  // with every month counted, when the best and worst are dropped from score
         @AuraEnabled public String band;
         @AuraEnabled public String color;
         @AuraEnabled public List<Cell> cells = new List<Cell>();
@@ -83,6 +85,7 @@ public with sharing class CqSiteScorecard {
         @AuraEnabled public Datetime lastRun;
         @AuraEnabled public String area;                // the solution shown, e.g. Complaint Management; blank = every measure
         @AuraEnabled public List<String> areas = new List<String>();   // the solutions with active measures, in measure order
+        @AuraEnabled public Boolean dropBestWorst = false;   // each measure's best and worst finished month left out (Lou, 27 Dec 2026)
         @AuraEnabled public Integer missingDefaults = 0; // default measures not in the org yet (e.g. the NC measures after an upgrade)
     }
 
@@ -111,6 +114,7 @@ public with sharing class CqSiteScorecard {
         if (y2 - y1 > 9) { throw new AuraHandledException('Pick a range of ten years or fewer.'); }
         c.fromYear = y1; c.toYear = y2; c.year = y2; c.isRange = y1 != y2;
         c.canManage = Schema.sObjectType.Quality_Measure__c.isCreateable();
+        c.dropBestWorst = dropBestWorst();
         List<Quality_Measure__c> ms = new List<Quality_Measure__c>();
         for (Quality_Measure__c m : CqMeasureEngine.activeMeasures()) {
             String sol = String.isBlank(m.Solution__c) ? CqMeasureSetup.SOLUTION_COMPLAINT : m.Solution__c;
@@ -174,7 +178,7 @@ public with sharing class CqSiteScorecard {
         for (String sn : sorted) {
             Site s = new Site();
             s.key = sn; s.siteId = CqMeasureEngine.siteIdOf(sn); s.name = nameOf.get(sn);
-            Decimal earned = 0, possible = 0;
+            Decimal earned = 0, possible = 0, plainEarned = 0;
             Map<Integer, Decimal[]> byYear = new Map<Integer, Decimal[]>();   // year -> earned, possible
             Map<Date, Decimal[]> byMonth = new Map<Date, Decimal[]>();
             Map<Date, Map<Id, Part>> partsByMonth = new Map<Date, Map<Id, Part>>();
@@ -192,13 +196,17 @@ public with sharing class CqSiteScorecard {
                 List<Measure_Result__c> rs = results.containsKey(sn) && results.get(sn).containsKey(m.Id) ? results.get(sn).get(m.Id) : new List<Measure_Result__c>();
                 List<Measure_Result__c> toYearRows = new List<Measure_Result__c>();
                 Decimal sum = 0; Integer n = 0;                   // the whole range
+                Decimal plainSum = 0; Integer plainN = 0;         // the whole range, every month counted
                 Decimal ySum = 0; Integer yN = 0;                 // the To year: Score so far
                 Map<Integer, Decimal[]> perYear = new Map<Integer, Decimal[]>();
-                for (Measure_Result__c r : rs) {
+                Map<Integer, String> dropped = c.dropBestWorst ? bestAndWorst(rs, thisMonth) : new Map<Integer, String>();
+                for (Integer ri = 0; ri < rs.size(); ri++) {
+                    Measure_Result__c r = rs[ri];
                     Integer ry = r.Period_Start__c.year();
                     Part part = new Part();
                     part.name = m.Name; part.value = show(r.Value__c, m.Unit__c); part.color = r.Color__c;
                     part.points = r.Score__c == null ? null : r.Score__c.setScale(1); part.weight = r.Weight__c;
+                    part.dropped = dropped.get(ri);
                     if (!partsByMonth.containsKey(r.Period_Start__c)) { partsByMonth.put(r.Period_Start__c, new Map<Id, Part>()); }
                     partsByMonth.get(r.Period_Start__c).put(m.Id, part);
                     if (ry == y2) {
@@ -208,19 +216,22 @@ public with sharing class CqSiteScorecard {
                         cell.color = r.Color__c; cell.band = r.Band__c;
                     }
                     if (r.Score__c == null) { continue; }
+                    plainSum += r.Score__c; plainN++;
+                    if (!byMonth.containsKey(r.Period_Start__c)) { byMonth.put(r.Period_Start__c, new Decimal[]{ 0, 0 }); }
+                    byMonth.get(r.Period_Start__c)[0] += r.Score__c;     // each month on its own: always every measure
+                    byMonth.get(r.Period_Start__c)[1] += (r.Weight__c == null ? 0 : r.Weight__c);
+                    if (part.dropped != null) { continue; }               // left out of the year score only
                     sum += r.Score__c; n++;
                     if (ry == y2) { ySum += r.Score__c; yN++; }
                     if (!perYear.containsKey(ry)) { perYear.put(ry, new Decimal[]{ 0, 0 }); }
                     perYear.get(ry)[0] += r.Score__c; perYear.get(ry)[1] += 1;
-                    if (!byMonth.containsKey(r.Period_Start__c)) { byMonth.put(r.Period_Start__c, new Decimal[]{ 0, 0 }); }
-                    byMonth.get(r.Period_Start__c)[0] += r.Score__c;
-                    byMonth.get(r.Period_Start__c)[1] += (r.Weight__c == null ? 0 : r.Weight__c);
                 }
                 Course co = courseOf(m, cell.targetValue, toYearRows);
                 if (co != null) { cell.courseStatus = co.status; cell.courseNeeded = co.needed; cell.courseYtd = co.ytd; cell.courseForecast = co.forecast; }
                 if (yN > 0) { cell.score = (ySum / yN).setScale(1); }
                 Decimal w = m.Weight__c == null ? 0 : m.Weight__c;
                 if (n > 0) { earned += sum / n; possible += w; }
+                if (plainN > 0) { plainEarned += plainSum / plainN; }
                 for (Integer ry : perYear.keySet()) {
                     if (!byYear.containsKey(ry)) { byYear.put(ry, new Decimal[]{ 0, 0 }); }
                     byYear.get(ry)[0] += perYear.get(ry)[0] / perYear.get(ry)[1];
@@ -232,6 +243,7 @@ public with sharing class CqSiteScorecard {
                 s.score = Integer.valueOf((earned / possible * 100).round(System.RoundingMode.HALF_UP));
                 s.band = bandOf(s.score);
                 s.color = colorOfScore(s.score);
+                if (c.dropBestWorst) { s.plainScore = Integer.valueOf((plainEarned / possible * 100).round(System.RoundingMode.HALF_UP)); }
             }
             for (Integer yr = y1; yr <= y2; yr++) {
                 YearScore ys = new YearScore();
@@ -293,6 +305,55 @@ public with sharing class CqSiteScorecard {
         Card c = getScorecard(y);
         if (y == todayD.year()) { refreshSites(c); }
         return c;
+    }
+
+    /** Months a year needs, finished, before its best and worst are dropped: fewer would leave too little to judge. */
+    public static final Integer DROP_MIN_MONTHS = 6;
+
+    /** Whether the best and worst months are dropped from the year score (Scorecard Settings, off unless a manager turns it on). */
+    public static Boolean dropBestWorst() {
+        Scorecard_Settings__c st = Scorecard_Settings__c.getOrgDefaults();
+        return st != null && st.Drop_Best_And_Worst__c == true;
+    }
+
+    /**
+     * One measure's results at one site: for each year with at least DROP_MIN_MONTHS finished, scored months, its best and
+     * its worst month (index -> Best month / Worst month). The month in progress is never dropped. Ties: the earliest.
+     */
+    @TestVisible
+    static Map<Integer, String> bestAndWorst(List<Measure_Result__c> rs, Date thisMonth) {
+        Map<Integer, List<Integer>> byYr = new Map<Integer, List<Integer>>();
+        for (Integer i = 0; i < rs.size(); i++) {
+            Measure_Result__c r = rs[i];
+            if (r.Score__c == null || r.Period_Start__c >= thisMonth) { continue; }
+            Integer yr = r.Period_Start__c.year();
+            if (!byYr.containsKey(yr)) { byYr.put(yr, new List<Integer>()); }
+            byYr.get(yr).add(i);
+        }
+        Map<Integer, String> out = new Map<Integer, String>();
+        for (List<Integer> idx : byYr.values()) {
+            if (idx.size() < DROP_MIN_MONTHS) { continue; }
+            Integer hi = idx[0];
+            for (Integer i : idx) { if (rs[i].Score__c > rs[hi].Score__c) { hi = i; } }
+            Integer lo;
+            for (Integer i : idx) { if (i != hi && (lo == null || rs[i].Score__c < rs[lo].Score__c)) { lo = i; } }
+            out.put(hi, 'Best month');
+            out.put(lo, 'Worst month');
+        }
+        return out;
+    }
+
+    /** Turns dropping the best and worst month on or off for everyone (managers), and puts the new scores on the Sites. */
+    @AuraEnabled
+    public static Card setDropBestWorst(Boolean value, Integer fromYear, Integer toYear, String area) {
+        requireManager();
+        Scorecard_Settings__c st = Scorecard_Settings__c.getOrgDefaults();
+        if (st == null) { st = new Scorecard_Settings__c(); }
+        if (st.Id == null) { st.SetupOwnerId = UserInfo.getOrganizationId(); }
+        st.Drop_Best_And_Worst__c = value == true;
+        upsert st;
+        refreshSites(getScorecard(todayD.year()));
+        return getScorecardArea(fromYear, toYear, area);
     }
 
     /** Puts this year's scores on each Site record (score, band, colour, on track / at risk / off track, when). */
@@ -431,8 +492,7 @@ public with sharing class CqSiteScorecard {
 
     static String monthName(Integer month) { return Datetime.newInstance(Date.newInstance(2000, month, 1), Time.newInstance(12, 0, 0, 0)).format('MMM'); }
 
-    @TestVisible
-    static String show(Decimal v, String unit) {
+    public static String show(Decimal v, String unit) {
         if (v == null) { return '—'; }
         Decimal r = v.setScale(v.abs() >= 100 || v.scale() == 0 || v == v.round() ? 0 : 1, System.RoundingMode.HALF_UP);
         String one = unit != null && r.abs() == 1 && unit.length() > 1 && unit.endsWith('s') ? unit.left(unit.length() - 1) : unit;   // 1 complaint, 1 day

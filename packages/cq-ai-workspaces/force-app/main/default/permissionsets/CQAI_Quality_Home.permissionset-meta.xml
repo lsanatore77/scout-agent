@@ -8,6 +8,10 @@
         <apexClass>CqQmHome</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>CqQmHomeScorecard</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <description>The Quality Home page, including acting on approvals assigned to you (CQ decides who approves). Group: CQ.AI Quality Base.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>CQ.AI Quality Home</label>
