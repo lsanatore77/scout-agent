@@ -1,0 +1,24 @@
+<template>
+    <template if:true={ready}>
+        <section class="cq-sec">
+            <div class="cq-sec-head"><h3 class="cq-step-title nom">Where and When It Was Made</h3></div>
+            <div class="made">
+                <template if:true={showLoc}>
+                    <div class="item">
+                        <span class="cq-label">Manufacturing Location</span>
+                        <span class={whereCls}>{whereText}</span>
+                        <span class="src">{whereNote}</span>
+                    </div>
+                </template>
+                <div class="item">
+                    <span class="cq-label">Manufactured Date</span>
+                    <span class={whenCls}>{whenText}</span>
+                    <span class="src">{whenNote}</span>
+                </div>
+            </div>
+            <template if:true={m.differs}><div class="cq-msg warn">{m.differs}</div></template>
+            <template if:true={missing}><p class="cq-note">{missingNote}</p></template>
+        </section>
+    </template>
+    <template if:true={error}><div class="cq-msg crit">{error}</div></template>
+</template>

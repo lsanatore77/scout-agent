@@ -342,6 +342,9 @@ private class CqMeasureEngineTest {
 
         Test.startTest();
         Integer expected = CqMeasureSetup.hasRecordQuality() ? 6 : 5;     // six only with CQ.AI Workspaces' Record Quality
+        // where it was made: through the lot's batch when that link exists, else the complaint's own field (Lou, 26 Dec 2026)
+        System.assertEquals(CqMeasureSetup.lotHasBatch() ? 'compliancequest__SQX_Lot_Info__r.Batch__r.cqext__CQEBR_Location__r.Quality_Site__c'
+            : 'Manufacturing_Location__r.Quality_Site__c', CqMeasureSetup.defaults()[0].Site_Field__c);
         System.assertEquals(expected, CqMeasureSetup.defaults().size());
         System.assertEquals(expected, CqSiteScorecard.setupMeasures());
         System.assertEquals(0, CqMeasureSetup.loadDefaults(), 'already there');

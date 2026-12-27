@@ -12,7 +12,8 @@ private class CqQualityScoreTest {
             compliancequest__SQX_Part__c = fakePart(), compliancequest__Lot_Number__c = 'L26-0908',
             compliancequest__Occurrence_Date__c = Date.today().addDays(-5), compliancequest__Aware_Date__c = Date.today().addDays(-4),
             compliancequest__Reported_Date__c = Date.today().addDays(-2), compliancequest__Complaint_Quantity__c = 1,
-            compliancequest__Requested_Action__c = 'None', compliancequest__Country_of_Origin__c = 'United States');
+            compliancequest__Requested_Action__c = 'None', compliancequest__Country_of_Origin__c = 'United States',
+            compliancequest__Manufacturing_Date__c = Date.today().addDays(-60));
     }
 
     static CqQualityScore.Check find(CqQualityScore.Score s, String suffix) {
@@ -37,7 +38,8 @@ private class CqQualityScoreTest {
         System.assertEquals('Fix', find(s, '_Contact').result);
         System.assertEquals('Fix', find(s, '_Same_Lot').result);
         System.assertEquals('decide', find(s, '_Same_Lot').action);
-        System.assertEquals(80, s.score, '80 of 100 points');
+        System.assertEquals('Pass', find(s, '_Made').result, 'dated; no Manufacturing Location without the Site Scorecard');
+        System.assertEquals(82, s.score, '90 of 110 points');
         System.assertEquals('Good', s.band);
         System.assertEquals(2, s.fixes);
         System.assert(s.summary.startsWith('Everything CQ needs is filled in.'), s.summary);
@@ -50,8 +52,8 @@ private class CqQualityScoreTest {
         c.compliancequest__Resolution__c = 'Complaint';
         CqQualityScore.Score s = run(c, new List<String>(), new List<String>());
         System.assertEquals('N/A', find(s, '_Same_Lot').result);
-        System.assertEquals(90, s.possible);
-        System.assertEquals(89, s.score, '80 of 90 points');
+        System.assertEquals(100, s.possible);
+        System.assertEquals(90, s.score, '90 of 100 points');
         CqQualityScore.Score decided = run(c, new List<String>(), new List<String>{ 'COM-0000000012' });
         System.assertEquals('Pass', find(decided, '_Same_Lot').result);
     }
@@ -83,6 +85,24 @@ private class CqQualityScoreTest {
         System.assertEquals('Partly', find(run(c, new List<String>(), null), '_Description').result, 'long, but no failure');
         c.compliancequest__Description__c = 'Odd.';
         System.assertEquals('Fix', find(run(c, new List<String>(), null), '_Description').result);
+    }
+
+    @IsTest
+    static void whereAndWhenItWasMade() {
+        compliancequest__SQX_Complaint__c c = balloon();
+        CqQualityScore.mfgLocationOn = true;          // as with the Site Scorecard installed
+        CqQualityScore.mfgLocationName = null;
+        CqQualityScore.Check k = find(run(c, new List<String>(), null), '_Made');
+        System.assertEquals('Fix', k.result);
+        System.assert(k.observation.contains('manufacturing location'), k.observation);
+        CqQualityScore.mfgLocationName = 'Chicago - Production';
+        k = find(run(c, new List<String>(), null), '_Made');
+        System.assertEquals('Pass', k.result);
+        System.assert(k.observation.contains('Chicago - Production'), k.observation);
+        c.compliancequest__Manufacturing_Date__c = null;
+        k = find(run(c, new List<String>(), null), '_Made');
+        System.assertEquals('Fix', k.result);
+        System.assert(k.observation.contains('manufactured date'), k.observation);
     }
 
     @IsTest
@@ -132,7 +152,7 @@ private class CqQualityScoreTest {
     static void checksComeFromSetupOrDefaults() {
         System.assert(!CqQualityScore.defs('Complaint', 'Triage').isEmpty());
         System.assert(CqQualityScore.defs('Nonconformance', 'Nowhere').isEmpty());
-        System.assertEquals(7, CqQualityScore.defaults().size());
+        System.assertEquals(8, CqQualityScore.defaults().size());
         System.assertEquals('Strong', CqQualityScore.bandOf(85));
         System.assertEquals('Good', CqQualityScore.bandOf(70));
         System.assertEquals('Needs work', CqQualityScore.bandOf(69));

@@ -8,9 +8,25 @@
 public with sharing class CqMeasureSetup {
 
     static final String COMPLAINT = 'compliancequest__SQX_Complaint__c';
-    // Lookups only (Lou, 22 Dec 2026): complaint -> Manufacturing Location (CQ Location) -> Site
-    static final String MFG_SITE = 'Manufacturing_Location__r.Quality_Site__c';
+    // Lookups only (Lou, 22 Dec 2026). Where it was made comes from the lot (Lou, 26 Dec 2026): complaint -> lot -> its batch
+    // record -> the batch's CQ Location -> Site, so the batch record is the one place it is kept. The lot's Batch__c link is
+    // a CQ.AI Workspaces field; without it, the complaint's own Manufacturing Location is used instead.
+    static final String VIA_LOT = 'compliancequest__SQX_Lot_Info__r.Batch__r.cqext__CQEBR_Location__r.Quality_Site__c';
+    static final String VIA_COMPLAINT_FIELD = 'Manufacturing_Location__r.Quality_Site__c';
+    static final String MFG_SITE = siteFromComplaint();
     static final String VIA_COMPLAINT = 'compliancequest__SQX_Complaint__r.' + MFG_SITE;
+
+    /** The path from a complaint to its Site: through the lot's batch when that link exists in this org. */
+    @TestVisible
+    static String siteFromComplaint() { return lotHasBatch() ? VIA_LOT : VIA_COMPLAINT_FIELD; }
+
+    @TestVisible
+    static Boolean lotHasBatch() {
+        Map<String, Schema.SObjectField> fs = Schema.SObjectType.compliancequest__SQX_Lot_Info__c.fields.getMap();
+        List<String> parts = String.valueOf(CqMeasureSetup.class).split('\\.');
+        String ns = parts.size() > 1 ? parts[0].toLowerCase() + '__' : '';
+        return fs.containsKey(ns + 'batch__c') || fs.containsKey('batch__c');
+    }
 
     public static List<Quality_Measure__c> defaults() {
         List<Quality_Measure__c> ms = new List<Quality_Measure__c>();

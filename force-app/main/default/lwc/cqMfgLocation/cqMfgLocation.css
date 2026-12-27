@@ -1,0 +1,10 @@
+@import 'c/cqStyles';
+
+/* Where and When It Was Made (Lou, 26 Dec 2026): read only, on cqStyles tokens. */
+.made { display: flex; flex-wrap: wrap; gap: var(--cq-s3) 2rem; }
+.item { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 0 1 18rem; }
+.val { font-weight: 600; }
+.muted { color: var(--cq-muted); font-weight: 400; }
+.src { font-size: var(--cq-fs-meta); color: var(--cq-muted); min-height: 1em; }
+.cq-msg { margin-top: var(--cq-s3); }
+.cq-note { margin: var(--cq-s3) 0 0; }

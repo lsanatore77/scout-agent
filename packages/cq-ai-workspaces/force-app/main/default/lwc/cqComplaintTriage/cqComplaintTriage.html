@@ -37,6 +37,8 @@
                         <template for:each={factLine} for:item="f"><span key={f.k}>{f.pre}<strong>{f.val}</strong>{f.post}</span></template>
                     </div>
                 </section>
+                <!-- where and when it was made: read only, from the complaint or its lot (Lou, 26 Dec 2026) -->
+                <c-cq-mfg-location record-id={recordId}></c-cq-mfg-location>
                 <template if:true={hasGaps}>
                     <section class="cq-sec">
                         <div class="cq-sec-head"><h3 class="cq-step-title nom">CQ Still Needs</h3><span class="cq-sec-count">{gapText}</span></div>

@@ -12,10 +12,12 @@ in `force-app`; the main project's force-app no longer has it.
 - **Site** (`Quality_Site__c`): the sites the scorecard scores, with GPS, parent site and the latest scores
   (refreshed on every recalculation of the current year).
 - Records reach their Site by lookups, never by picklist or text values:
-  - complaint → **Manufacturing Location** (`Manufacturing_Location__c`, our lookup to CQ Location) → Site
+  - complaint → **lot** → its **batch record** → the batch's CQ Location → Site (Lou, 26 Dec 2026: the batch record is the
+    one place where and when it was made are kept; triage only shows them). Without CQ.AI Workspaces' lot-to-batch link,
+    the complaint's own **Manufacturing Location** (`Manufacturing_Location__c`) is used instead.
   - NC, audit, CAPA… → CQ's **Location** → Site
   - CQ Location → **Scorecard Site** (`Quality_Site__c`, our lookup on CQ Location); several locations can share a site.
-- Each measure's Site Field is that path, e.g. `Manufacturing_Location__r.Quality_Site__c`. No site: Unassigned.
+- Each measure's Site Field is that path, e.g. `compliancequest__SQX_Lot_Info__r.Batch__r.cqext__CQEBR_Location__r.Quality_Site__c`. No site: Unassigned.
 - Measure Target and Measure Result store the Site lookup.
 
 ## Permission sets

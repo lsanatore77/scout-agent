@@ -14,7 +14,8 @@ const FIELDS = {
 };
 const SHORT = {
     _Required: 'fill in the missing fields', _Description: 'improve the description', _Traceable: 'add the part and lot',
-    _Patient: 'say whether anyone was hurt', _Dates: 'check the dates', _Contact: 'add a contact', _Same_Lot: 'decide on the same-lot complaints'
+    _Patient: 'say whether anyone was hurt', _Dates: 'check the dates', _Contact: 'add a contact', _Same_Lot: 'decide on the same-lot complaints',
+    _Made: 'record where and when it was made on the lot'
 };
 const RESULT_CLS = { Pass: 'cq-pill soft pos', Partly: 'cq-pill soft info', Fix: 'cq-pill soft warn', 'N/A': 'cq-pill soft neu' };
 

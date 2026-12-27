@@ -67,8 +67,13 @@ public with sharing class CqQualityScore {
                 compliancequest__SQX_Part__c, compliancequest__SQX_Part__r.Name, compliancequest__Lot_Number__c,
                 compliancequest__Occurrence_Date__c, compliancequest__Aware_Date__c, compliancequest__Reported_Date__c,
                 compliancequest__Complaint_Quantity__c, compliancequest__Requested_Action__c, compliancequest__Country_of_Origin__c,
-                compliancequest__SQX_External_Contact__c, compliancequest__Resolution__c, compliancequest__Status__c
+                compliancequest__SQX_External_Contact__c, compliancequest__Resolution__c, compliancequest__Status__c,
+                compliancequest__Manufacturing_Date__c
             FROM compliancequest__SQX_Complaint__c WHERE Id = :recordId];
+        CqMfgLocation.Made madeInfo = CqMfgLocation.load(recordId);   // the complaint's, else the lot's
+        mfgLocationOn = madeInfo.locationAvailable;
+        mfgLocationName = madeInfo.whereName;
+        lotMade = madeInfo.whenFromLot ? madeInfo.whenMade : null;
         List<String> answers = new List<String>();
         for (Complaint_Question_Answer__c a : [SELECT Question__c, Answer__c FROM Complaint_Question_Answer__c
                                                WHERE Complaint__c = :recordId ORDER BY Order__c]) {
@@ -110,6 +115,7 @@ public with sharing class CqQualityScore {
             else if (d.key.endsWith('_Dates')) { dates(c, k); }
             else if (d.key.endsWith('_Contact')) { contact(c, k); }
             else if (d.key.endsWith('_Same_Lot')) { sameLotDecided(c, sameLot, k); }
+            else if (d.key.endsWith('_Made')) { made(c, k); }
             else if (d.key.endsWith('_Description') || d.key.endsWith('_Patient')) {
                 String part = d.key.endsWith('_Description') ? 'description' : 'patient';
                 Check prior = priorAi.get(part);
@@ -154,6 +160,26 @@ public with sharing class CqQualityScore {
         } else {
             fail(k, 'The dates do not line up: ' + String.join(wrong, '; ') + '.', 'Check the occurrence, aware and reported dates.', 'edit');
         }
+    }
+
+    /** Is the Manufacturing Location there (only where the Site Scorecard is installed); where and when it was made, from
+     *  the complaint or else its lot. Set by complaint(). */
+    @TestVisible static Boolean mfgLocationOn = false;
+    @TestVisible static String mfgLocationName;
+    @TestVisible static Date lotMade;
+
+    /** Where and when it was made (Lou, 26 Dec 2026): read only on the complaint; recorded on the lot's batch record. */
+    static void made(compliancequest__SQX_Complaint__c c, Check k) {
+        Date d = c.compliancequest__Manufacturing_Date__c != null ? c.compliancequest__Manufacturing_Date__c : lotMade;
+        Boolean locOk = !mfgLocationOn || String.isNotBlank(mfgLocationName);
+        if (d != null && locOk) {
+            pass(k, 'Made ' + (mfgLocationOn ? 'at ' + mfgLocationName + ' ' : '') + 'on ' + fmt(d) + '.');
+            return;
+        }
+        List<String> missing = new List<String>();
+        if (mfgLocationOn && !locOk) { missing.add('manufacturing location'); }
+        if (d == null) { missing.add('manufactured date'); }
+        fail(k, 'No ' + String.join(missing, ' or ') + ' recorded for this complaint or its lot.', 'Record it on the lot\'s batch record, so the complaint shows it.', null);
     }
 
     static void contact(compliancequest__SQX_Complaint__c c, Check k) {
@@ -341,7 +367,8 @@ public with sharing class CqQualityScore {
             new Def('Complaint_Triage_Patient', 'Patient impact stated', BY_AI, 10),
             new Def('Complaint_Triage_Dates', 'Dates in order', BY_RULE, 10),
             new Def('Complaint_Triage_Contact', 'Contact to follow up with', BY_RULE, 10),
-            new Def('Complaint_Triage_Same_Lot', 'Same-lot complaints decided', BY_RULE, 10)
+            new Def('Complaint_Triage_Same_Lot', 'Same-lot complaints decided', BY_RULE, 10),
+            new Def('Complaint_Triage_Made', 'Where and when it was made', BY_RULE, 10)
         };
     }
 
