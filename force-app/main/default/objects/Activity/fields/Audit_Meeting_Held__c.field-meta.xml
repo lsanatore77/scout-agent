@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Audit_Meeting_Held__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>On an audit's opening or closing meeting: the auditor marked it held, with who came and (opening) every agenda point covered.</description>
+    <label>Audit Meeting Held</label>
+    <type>Checkbox</type>
+</CustomField>

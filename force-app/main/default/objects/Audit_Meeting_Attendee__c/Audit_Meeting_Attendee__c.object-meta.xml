@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>Who actually came to an audit's opening or closing meeting (the attendance record), as recorded in the Audit Workspace. The invitation itself is the meeting's Event.</description>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Audit Meeting Attendee</label>
+    <nameField>
+        <displayFormat>AMA-{0000}</displayFormat>
+        <label>Audit Meeting Attendee Number</label>
+        <startingNumber>1</startingNumber>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Audit Meeting Attendees</pluralLabel>
+    <sharingModel>ReadWrite</sharingModel>
+    <visibility>Public</visibility>
+</CustomObject>

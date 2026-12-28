@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Attendee__c</fullName>
+    <description>The person who came to the meeting.</description>
+    <label>Attendee</label>
+    <referenceTo>User</referenceTo>
+    <relationshipName>Audit_Meetings_Attended</relationshipName>
+    <type>Lookup</type>
+</CustomField>

@@ -1,0 +1,156 @@
+@import 'c/cqStyles';
+
+:host { display: block; color: var(--cq-ink); font-size: var(--cq-fs-meta); }
+.noticebar, .readonly { margin-bottom: var(--cq-s3); }
+.grow { flex: 1 1 auto; }
+.cq-msg.err { border-color: var(--cq-crit-fg); background: var(--cq-crit-bg); color: var(--cq-crit-fg); }
+.cq-msg.ok { border-color: var(--cq-pos-fg); background: var(--cq-pos-bg); color: var(--cq-pos-fg); }
+
+/* the Checklist step: its title on the left, the score on the right */
+.stephead { display: flex; flex-wrap: wrap; gap: var(--cq-s3); justify-content: space-between; align-items: flex-start; margin-bottom: var(--cq-s2); }
+.head { display: flex; flex-wrap: wrap; gap: var(--cq-s4); justify-content: space-between; align-items: flex-start; }
+.who { min-width: 0; flex: 1 1 24rem; }
+.eyebrow { margin: 0; font-size: var(--cq-fs-micro); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--cq-muted); }
+.title { margin: 0.15rem 0; font-size: var(--cq-fs-h2); font-weight: 700; line-height: 1.25; }
+.meta { margin: 0; color: var(--cq-muted); }
+.scorebox { display: flex; flex-direction: column; align-items: flex-end; gap: 0.15rem; min-width: 10rem; }
+.scorebox .label { font-size: var(--cq-fs-micro); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--cq-muted); }
+.score { font-size: 2.25rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.score.pos { color: var(--cq-pos-fg); }
+.score.warn { color: var(--cq-warn-fg); }
+.score.crit { color: var(--cq-crit-fg); }
+.score.neu { color: var(--cq-faint); }
+.scorebox .sub { font-size: var(--cq-fs-micro); color: var(--cq-muted); }
+
+/* progress and the tally */
+.progress { margin-bottom: var(--cq-s2); display: flex; align-items: center; gap: var(--cq-s3); flex-wrap: wrap; }
+.bar { flex: 1 1 12rem; height: 0.5rem; border-radius: 999px; background: var(--cq-surface); overflow: hidden; border: 1px solid var(--cq-line); }
+.fill { display: block; height: 100%; background: var(--cq-link); }
+.ptext { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tallies { margin-bottom: var(--cq-s3); display: flex; flex-wrap: wrap; gap: var(--cq-s2) var(--cq-s3); }
+.tally { font-weight: 600; }
+.tally.pos { color: var(--cq-pos-fg); }
+.tally.crit { color: var(--cq-crit-fg); }
+.tally.warn { color: var(--cq-warn-fg); }
+.tally.neu { color: var(--cq-muted); }
+
+.filters { margin-bottom: var(--cq-s2); display: flex; flex-wrap: wrap; gap: var(--cq-s2); }
+.cq-chip.on { border-color: var(--cq-link); background: var(--cq-link); color: #fff; }
+.none { margin: 0; color: var(--cq-muted); }
+
+/* the checklist, by section */
+.section { display: flex; flex-direction: column; gap: var(--cq-s2); }
+.sname { margin: var(--cq-s2) 0 0; font-size: var(--cq-fs-h3); font-weight: 700; }
+.qs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.q { display: flex; flex-direction: column; gap: var(--cq-s2); padding: var(--cq-s3) var(--cq-s3) var(--cq-s3) calc(var(--cq-s3) - 3px);
+     border-top: 1px solid var(--cq-line); border-left: 3px solid transparent; }
+.q.pass { border-left-color: var(--cq-pos-solid); }
+.q.fail { border-left-color: var(--cq-crit-solid); background: var(--cq-crit-bg); }
+.q.partial { border-left-color: var(--cq-warn-solid); }
+.q.na { border-left-color: var(--cq-line-field); }
+/* the question on the left and its answers on the right (Lou, 27 Dec 2026: no white space beside the question) */
+.qrow { display: flex; gap: var(--cq-s4); align-items: flex-start; justify-content: space-between; }
+.qhead { display: flex; gap: var(--cq-s3); align-items: flex-start; flex: 1 1 auto; min-width: 0; }
+.num { flex: 0 0 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--cq-surface); border: 1px solid var(--cq-line);
+       display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.qtext { min-width: 0; }
+.question { margin: 0; font-size: var(--cq-fs-body); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.topic { margin: 0.1rem 0 0; font-size: var(--cq-fs-micro); color: var(--cq-muted); text-transform: uppercase; letter-spacing: 0.03em; }
+.guidance { margin: 0.25rem 0 0; color: var(--cq-muted); line-height: 1.45; }
+
+/* the answers: big enough to tap; the chosen one filled in its colour */
+.answers { display: flex; flex-wrap: wrap; gap: var(--cq-s2); align-items: center; justify-content: flex-end; flex: 0 1 auto; max-width: 55%; }
+.ans { min-height: 2.25rem; min-width: 5rem; padding: 0 var(--cq-s3) 0.1875rem; border: 1px solid var(--cq-line-field); border-radius: var(--cq-r-field);
+       background: var(--cq-bg); color: var(--cq-ink); font: inherit; font-size: var(--cq-fs-body); font-weight: 600; cursor: pointer; }
+.ans:hover:not(:disabled) { border-color: var(--cq-link); }
+.ans:focus-visible { outline: 2px solid var(--cq-link); outline-offset: 2px; }
+.ans:disabled { cursor: not-allowed; opacity: 0.6; }
+.ans.on { color: #fff; border-color: transparent; }
+.ans.pos.on { background: var(--cq-pos-solid); }
+.ans.crit.on { background: var(--cq-crit-solid); }
+.ans.warn.on { background: var(--cq-warn-solid); }
+.ans.neu.on { background: var(--cq-neu-solid); }
+.after { display: flex; flex-wrap: wrap; gap: var(--cq-s3); align-items: center; margin-top: var(--cq-s2); }
+.after:empty { display: none; }
+.small { min-height: 2rem; }
+
+/* a finding from this question */
+.finding { margin-left: calc(1.75rem + var(--cq-s3)); padding: var(--cq-s3); border: 1px solid var(--cq-line); border-radius: var(--cq-r-card); background: var(--cq-bg);
+           display: flex; flex-direction: column; gap: var(--cq-s3); }
+.ftitle { margin: 0; font-weight: 700; font-size: var(--cq-fs-body); }
+.factions { display: flex; gap: var(--cq-s3); justify-content: flex-end; align-items: center; }
+.finding.flat { margin: 0 0 var(--cq-s3); }
+
+/* Findings: the table; the grade can change in place */
+.cq-tbl .sub { display: block; font-size: var(--cq-fs-micro); color: var(--cq-muted); }
+.grade { min-height: 2rem; padding: 0 var(--cq-s2); border: 1px solid var(--cq-line-field); border-radius: var(--cq-r-field); background: var(--cq-bg); color: var(--cq-ink); font: inherit; }
+
+/* the meetings */
+.meet { display: grid; grid-template-columns: minmax(12rem, 16rem) minmax(9rem, 11rem) minmax(0, 1fr); gap: var(--cq-s3); margin-bottom: var(--cq-s3); }
+.meet input, .meet select, .notes textarea { width: 100%; }
+.meet .cq-span { grid-column: auto; }
+.invite { margin: 0 0 var(--cq-s3); padding: 0; border: 0; min-width: 0; }
+.people { display: flex; flex-wrap: wrap; gap: var(--cq-s2) var(--cq-s4); margin-top: var(--cq-s1, 0.25rem); }
+.person { display: inline-flex; align-items: center; gap: var(--cq-s2); min-height: 2rem; cursor: pointer; }
+.pname { font-weight: 600; }
+.prole { color: var(--cq-muted); font-size: var(--cq-fs-micro); }
+.notes { margin-bottom: var(--cq-s3); }
+.notes textarea { min-height: 6rem; }
+.present { list-style: none; margin: 0 0 var(--cq-s3); padding: 0; display: flex; flex-direction: column; gap: var(--cq-s2); }
+.present li { display: flex; flex-wrap: wrap; gap: var(--cq-s2) var(--cq-s3); align-items: baseline; }
+.ptitle { font-weight: 600; }
+.pfrom { color: var(--cq-muted); font-size: var(--cq-fs-micro); }
+.pscore { margin: 0; }
+.tone-pos { color: var(--cq-pos-fg); }
+.tone-warn { color: var(--cq-warn-fg); }
+.tone-crit { color: var(--cq-crit-fg); }
+.tone-neu { color: var(--cq-faint); }
+@media (max-width: 48rem) {
+    .cq-group { grid-template-columns: 1fr; }
+    .meet { grid-template-columns: 1fr; }
+    .qrow { flex-direction: column; gap: var(--cq-s2); }
+    .answers { justify-content: flex-start; max-width: none; padding-left: calc(1.75rem + var(--cq-s3)); }
+    .finding { margin-left: 0; }
+    .scorebox { align-items: flex-start; }
+}
+
+/* the opening meeting: the scope to read out, the agenda ticked as it is covered, who came */
+.scope { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: var(--cq-s3) var(--cq-s4); }
+.srow { min-width: 0; }
+.srow.wide { grid-column: 1 / -1; }
+.scope dt { font-size: var(--cq-fs-micro); color: var(--cq-muted); }
+.scope dd { margin: 0.1rem 0 0; font-weight: 600; overflow-wrap: anywhere; white-space: pre-line; }
+.srow.wide dd { font-weight: 400; max-width: 80ch; }
+.hint { margin-bottom: var(--cq-s2); }
+.agenda { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--cq-s2); }
+.agenda li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cq-s2) var(--cq-s4); }
+.tick { display: inline-flex; align-items: center; gap: var(--cq-s2); min-height: 2rem; cursor: pointer; }
+.atext { font-weight: 600; }
+.anote { font-size: var(--cq-fs-micro); color: var(--cq-muted); }
+.anote.warn { color: var(--cq-warn-fg); }
+.addperson { margin-top: var(--cq-s3); max-width: 24rem; }
+.mfoot { display: inline-flex; gap: var(--cq-s2); }
+.others { margin: 0 0 var(--cq-s3); color: var(--cq-muted); }
+.subm { margin-left: var(--cq-s3); vertical-align: middle; font-size: var(--cq-fs-micro); }
+.submitted { margin-bottom: var(--cq-s3); }
+/* the finding pop-up */
+.ffrom { margin: 0; color: var(--cq-muted); overflow-wrap: anywhere; }
+.cq-modal-body textarea { min-height: 6rem; }
+/* evidence on a question: quiet file links and + Attach */
+.files { display: flex; flex-wrap: wrap; gap: var(--cq-s1) var(--cq-s3); margin-top: var(--cq-s1); }
+.files:empty { display: none; }
+.file { overflow-wrap: anywhere; text-align: left; }
+.filelist { display: flex; flex-direction: column; gap: var(--cq-s1); }
+.newfile { display: block; }
+.cq-link.sm { font-size: var(--cq-fs-micro); }
+/* Findings: failed questions still without a finding */
+.unfound { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--cq-s2); }
+.unfound li { display: flex; align-items: center; gap: var(--cq-s3); flex-wrap: wrap; }
+.utext { flex: 1 1 16rem; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.cq-modal-body textarea.short { min-height: 3.5rem; }
+/* the finding pop-up: wider, Type and Severity on one row, so it fits without scrolling */
+.cq-modal.wide { max-width: 760px; }
+.cq-modal.wide .cq-modal-body { max-height: 74vh; gap: 12px; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--cq-s3); }
+.cq-modal-body textarea.mid { min-height: 4.5rem; }
+@media (max-width: 30rem) { .pair { grid-template-columns: 1fr; } }

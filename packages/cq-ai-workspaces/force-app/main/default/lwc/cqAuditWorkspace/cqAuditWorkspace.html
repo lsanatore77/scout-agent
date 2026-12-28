@@ -1,0 +1,345 @@
+<template>
+    <template if:true={loadError}><div class="cq-msg err" role="alert">{loadError}</div></template>
+    <template if:true={ready}>
+        <template if:true={isInternal}>
+        <!-- Audit Workspace · Conduct (Lou, 27 Dec 2026): in the frame every workspace uses, the header and the Review Steps on the left -->
+        <c-cq-ws-shell record-id={recordId} icon="standard:survey" object-label="Audit" record-name={recordName}
+            fields={headerFields} agent-name="CQAI_Quality" placeholder="Ask about this audit…" ask-step={stepName}
+            steps={railSteps} progress={progress} error={shellError} blocker={blocker}
+            show-foot back-disabled={cantBack} next-disabled={cantNext} next-outline={cantNext}
+            onstep={handleStep} onback={handleBack} onnext={handleNext} onopen={handleShellOpen}>
+
+            <template if:true={notice}><div class="cq-msg ok noticebar" role="status">{notice}</div></template>
+            <template if:true={data.readOnlyReason}><div class="cq-msg readonly">{data.readOnlyReason}</div></template>
+
+            <!-- ============ Opening Meeting / Closing Meeting: a Salesforce Event on the audit ============ -->
+            <template if:true={onMeeting}>
+                <h3 class="cq-step-title">{meetingTitle}</h3>
+                <p class="cq-step-instr">{meetingInstr}</p>
+
+                <template if:true={onClosing}>
+                    <section class="cq-sec first">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">To present</h3><span class="cq-sec-count">{presentCount}</span></div>
+                        <template if:true={hasFindings}>
+                            <ul class="present">
+                                <template for:each={findingViews} for:item="f">
+                                    <li key={f.id}><span class={f.typeCls}>{f.typeText}</span><span class="ptitle">{f.titleText}</span><span class="pfrom">{f.fromText}</span></li>
+                                </template>
+                            </ul>
+                        </template>
+                        <template if:false={hasFindings}><p class="none">No findings to present.</p></template>
+                        <p class="pscore">Audit Score <strong class={scoreTextCls}>{scoreText}</strong> · {progressText}</p>
+                    </section>
+                </template>
+
+                <template if:true={onOpening}>
+                    <section class="cq-sec first">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Scope</h3><span class="cq-sec-count">Read it out at the start</span></div>
+                        <dl class="scope">
+                            <template for:each={scopeRows} for:item="r">
+                                <div key={r.key} class={r.cls}><dt>{r.label}</dt><dd>{r.value}</dd></div>
+                            </template>
+                        </dl>
+                    </section>
+                </template>
+
+                <section class="cq-sec">
+                    <div class="cq-sec-head"><h3 class="cq-step-title nom">Meeting</h3><span class={meetingTag.cls}>{meetingTag.text}</span></div>
+                    <div class="meet">
+                        <label class="cq-field"><span class="cq-label">When<span class="cq-req">*</span></span>
+                            <input type="datetime-local" value={mdraft.start} onchange={mStart} disabled={meetingLocked}>
+                        </label>
+                        <label class="cq-field"><span class="cq-label">How long</span>
+                            <select onchange={mMinutes} disabled={meetingLocked}>
+                                <template for:each={minuteOptions} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template>
+                            </select>
+                        </label>
+                        <label class="cq-field cq-span"><span class="cq-label">Where</span>
+                            <input type="text" value={mdraft.location} maxlength="255" placeholder="Room, line or call link" oninput={mLocation} disabled={meetingLocked}>
+                        </label>
+                    </div>
+                    <fieldset class="invite">
+                        <legend class="cq-label">Invite</legend>
+                        <template if:true={hasPeople}>
+                            <div class="people">
+                                <template for:each={peopleRows} for:item="p">
+                                    <label key={p.id} class="person">
+                                        <input type="checkbox" data-id={p.id} checked={p.checked} onchange={mInvite} disabled={meetingLocked}>
+                                        <span class="pname">{p.name}</span><span class="prole">{p.role}</span>
+                                    </label>
+                                </template>
+                            </div>
+                        </template>
+                        <template if:false={hasPeople}><p class="none">No lead auditor, audit team or auditee contact on this audit yet.</p></template>
+                    </fieldset>
+                    <label class="cq-field notes"><span class="cq-label">{notesLabel}</span>
+                        <textarea oninput={mNotes} placeholder={notesHint} disabled={meetingLocked}>{mdraft.notes}</textarea>
+                    </label>
+                    <div class="factions">
+                        <template if:true={meeting}><button class="cq-link" data-id={meeting.id} onclick={openRecord}>Open the event</button></template>
+                        <button class="cq-btn-primary" onclick={saveMeeting} disabled={cantSaveMeeting}>{saveMeetingLabel}</button>
+                    </div>
+                </section>
+
+                <template if:true={onOpening}>
+                    <section class="cq-sec">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Agenda</h3><span class={agendaTag.cls}>{agendaTag.text}</span></div>
+                        <template if:false={meeting}><p class="none hint">Schedule the meeting first, then tick each point as it is covered.</p></template>
+                        <ul class="agenda">
+                            <template for:each={agendaRows} for:item="a">
+                                <li key={a.value}>
+                                    <label class="tick">
+                                        <input type="checkbox" data-value={a.value} checked={a.checked} onchange={toggleCovered} disabled={recordLocked}>
+                                        <span class="atext">{a.label}</span>
+                                    </label>
+                                    <template if:true={a.note}><span class={a.noteCls}>{a.note}</span></template>
+                                </li>
+                            </template>
+                        </ul>
+                    </section>
+                </template>
+
+                <section class="cq-sec">
+                    <div class="cq-sec-head"><h3 class="cq-step-title nom">Who Came</h3><span class="cq-sec-count">{cameCount}</span></div>
+                    <template if:false={meeting}><p class="none hint">Schedule the meeting first, then record who actually came.</p></template>
+                    <div class="people">
+                        <template for:each={cameRows} for:item="p">
+                            <label key={p.id} class="person">
+                                <input type="checkbox" data-id={p.id} checked={p.checked} onchange={toggleCame} disabled={recordLocked}>
+                                <span class="pname">{p.name}</span><span class="prole">{p.role}</span>
+                            </label>
+                        </template>
+                    </div>
+                    <template if:true={canAddPerson}>
+                        <div class="addperson">
+                            <lightning-record-picker label="Someone else came" placeholder="Find a person…" object-api-name="User" onchange={addPerson}></lightning-record-picker>
+                        </div>
+                    </template>
+                </section>
+
+                <div slot="foot" class="mfoot">
+                    <template if:true={meetingHeld}><button class="cq-btn-outline" onclick={reopenMeeting} disabled={reopenLocked}>Reopen Meeting</button></template>
+                    <template if:false={meetingHeld}><button class="cq-btn-primary" onclick={markHeld} disabled={cantMarkHeld}>Mark Meeting Held</button></template>
+                </div>
+            </template>
+
+            <!-- ============ Checklist: the question on the left, its answers on the right ============ -->
+            <template if:true={onChecklist}>
+                <!-- no score here: the header has the Audit Score (Lou, 27 Dec 2026) -->
+                <h3 class="cq-step-title">Checklist</h3>
+                <p class="cq-step-instr">{checklistInstr}</p>
+
+                <div class="progress">
+                    <div class="bar" role="progressbar" aria-label={progressText}><span class="fill" style={progressStyle}></span></div>
+                    <span class="ptext">{progressText}</span>
+                    <template if:true={showComplete}><span class="cq-pill pos">&#10003; Checklist complete</span></template>
+                </div>
+                <div class="tallies">
+                    <template for:each={tally} for:item="t"><span key={t.key} class={t.cls}>{t.text}</span></template>
+                </div>
+
+                <template if:true={othersLine}><p class="others">{othersLine}</p></template>
+                <template if:true={noQuestions}>
+                    <div class="cq-msg">{noQuestionsText}</div>
+                </template>
+
+                <template if:false={noQuestions}>
+                    <div class="filters" role="group" aria-label="Show">
+                        <template for:each={filters} for:item="f">
+                            <button key={f.key} class={f.cls} data-key={f.key} aria-pressed={f.pressed} onclick={pickFilter}>{f.text}</button>
+                        </template>
+                    </div>
+                    <template if:true={emptyFilter}><p class="none">Nothing here.</p></template>
+
+                    <template for:each={sections} for:item="s">
+                        <section key={s.key} class="section">
+                            <h3 class="sname">{s.name}<template if:true={s.submittedText}><span class="cq-pill soft pos subm">&#10003; {s.submittedText}</span></template></h3>
+                            <ol class="qs">
+                                <template for:each={s.questions} for:item="q">
+                                    <li key={q.id} class={q.rowCls}>
+                                        <div class="qrow">
+                                            <div class="qhead">
+                                                <span class="num">{q.n}</span>
+                                                <div class="qtext">
+                                                    <p class="question">{q.question}</p>
+                                                    <template if:true={q.topic}><p class="topic">{q.topic}</p></template>
+                                                    <template if:true={q.hasGuidance}><p class="guidance">{q.guidance}</p></template>
+                                                    <div class="after">
+                                                        <template if:true={q.hasFinding}>
+                                                            <button class="cq-link" data-id={q.findingId} onclick={openRecord}>Finding {q.findingText}</button>
+                                                        </template>
+                                                        <template if:true={q.canRaise}>
+                                                            <button class="cq-btn-outline small" data-q={q.id} onclick={openFinding}>Raise a finding</button>
+                                                        </template>
+                                                    </div>
+                                                    <!-- evidence: the files on the question, and a quiet + Attach link that opens a pop-up (Lou, 27 Dec 2026) -->
+                                                    <div class="files">
+                                                        <template for:each={q.files} for:item="f">
+                                                            <button key={f.id} class="cq-link sm file" data-doc={f.id} onclick={openFile} title="Open the file">&#128206; {f.title}</button>
+                                                        </template>
+                                                        <template if:true={q.canAttach}><button class="cq-link sm" data-q={q.id} onclick={openAttach}>+ Attach</button></template>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <template if:false={q.showButtons}><div class="answers"><span class={q.answerCls}>{q.answerText}</span></div></template>
+                                            <template if:true={q.showButtons}>
+                                            <div class="answers" role="group" aria-label="Answer">
+                                                <template for:each={q.answers} for:item="a">
+                                                    <button key={a.key} class={a.cls} data-q={q.id} data-value={a.value} aria-pressed={a.pressed}
+                                                            disabled={q.disabled} onclick={pickAnswer}>{a.label}</button>
+                                                </template>
+                                                <template if:true={q.locked}><span class="cq-hint">Locked in CQ</span></template>
+                                            </div>
+                                            </template>
+                                        </div>
+                                    </li>
+                                </template>
+                            </ol>
+                        </section>
+                    </template>
+                </template>
+            </template>
+
+            <template if:true={onChecklist}>
+                <template if:true={canSubmit}>
+                    <div slot="foot" class="mfoot"><button class="cq-btn-primary" onclick={submitMine} disabled={cantSubmit}>Submit Your Answers</button></div>
+                </template>
+                <template if:true={canReopenChecklist}>
+                    <div slot="foot" class="mfoot"><button class="cq-btn-outline" onclick={reopenMine} disabled={saving}>Reopen Checklist</button></div>
+                </template>
+            </template>
+
+            <!-- ============ Findings: every finding on the audit, graded; one not tied to a question can be added ============ -->
+            <template if:true={onFindings}>
+                <h3 class="cq-step-title">Findings</h3>
+                <p class="cq-step-instr">Check each finding's grade before the closing meeting, and add anything you saw that no question asks about.</p>
+                <template if:true={hasUnfound}>
+                    <section class="cq-sec first">
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Failed Without a Finding</h3><span class="cq-pill soft crit">{unfoundCount}</span></div>
+                        <ul class="unfound">
+                            <template for:each={unfound} for:item="u">
+                                <li key={u.id}>
+                                    <span class="num">{u.n}</span>
+                                    <span class="utext">{u.question}<span class="prole"> · {u.result}</span></span>
+                                    <template if:true={u.canRaise}><button class="cq-btn-outline small" data-q={u.id} onclick={openFinding}>Raise a finding</button></template>
+                                    <template if:true={u.who}><span class="prole">{u.who}</span></template>
+                                </li>
+                            </template>
+                        </ul>
+                    </section>
+                </template>
+                <section class={findingsSecCls}>
+                    <div class="cq-sec-head">
+                        <h3 class="cq-step-title nom">Findings</h3><span class="cq-sec-count">{findingCount}</span>
+                        <span class="grow"></span>
+                        <template if:true={canAddFinding}><button class="cq-btn-outline small" onclick={openNewFinding}>Add a finding</button></template>
+                    </div>
+                    <template if:true={hasFindings}>
+                        <div class="cq-tblwrap"><table class="cq-tbl">
+                            <thead><tr><th>Finding</th><th>From</th><th>Type</th><th>Severity</th><th>Status</th></tr></thead>
+                            <tbody>
+                                <template for:each={findingViews} for:item="f">
+                                    <tr key={f.id}>
+                                        <td><button class="cq-link cq-strong" data-id={f.id} onclick={openRecord}>{f.titleText}</button><span class="sub">{f.name}</span></td>
+                                        <td>{f.fromText}</td>
+                                        <td>
+                                            <select class="grade" data-id={f.id} onchange={regrade} disabled={f.lockedGrade} aria-label="Finding type">
+                                                <template for:each={f.types} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template>
+                                            </select>
+                                        </td>
+                                        <td>{f.severityText}</td>
+                                        <td>{f.statusText}</td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table></div>
+                    </template>
+                    <template if:false={hasFindings}><p class="none">No findings yet. A failed question in the checklist can raise one.</p></template>
+                </section>
+            </template>
+        </c-cq-ws-shell>
+
+        <!-- a finding is entered in a pop-up, from a failed question or on its own (Lou, 27 Dec 2026) -->
+        <template if:true={findingModalOpen}>
+            <div class="cq-modal-back" onkeydown={handleModalKey}>
+                <section class="cq-modal wide" role="dialog" aria-modal="true" aria-label={findingModalTitle}>
+                    <header class="cq-modal-head">
+                        <h2 class="cq-modal-title">{findingModalTitle}</h2>
+                        <button class="cq-modal-x" onclick={cancelFinding} aria-label="Close" title="Close">&#10005;</button>
+                    </header>
+                    <div class="cq-modal-body">
+                        <p class="ffrom">{findingFromText}</p>
+                        <label class="cq-field"><span class="cq-label">Title<span class="cq-req">*</span></span>
+                            <input class="ftitlein" type="text" value={draft.title} maxlength="255" oninput={draftTitle}>
+                        </label>
+                        <!-- Type and the optional Severity side by side, so the pop-up fits without scrolling (Lou, 27 Dec 2026) -->
+                        <div class="pair">
+                            <label class="cq-field"><span class="cq-label">Type<span class="cq-req">*</span></span>
+                                <select onchange={draftType}>
+                                    <template for:each={typeOptions} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template>
+                                </select>
+                            </label>
+                            <label class="cq-field"><span class="cq-label">Severity</span>
+                                <select onchange={draftSeverity}>
+                                    <template for:each={severityOptions} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template>
+                                </select>
+                            </label>
+                        </div>
+                        <label class="cq-field"><span class="cq-label">What was found</span>
+                            <textarea class="mid" oninput={draftDescription} placeholder="What the auditor saw, and where">{draft.description}</textarea>
+                        </label>
+                        <label class="cq-field"><span class="cq-label">Risk justification</span>
+                            <textarea class="short" oninput={draftRisk} placeholder="Why this severity: what could happen if it is not fixed">{draft.risk}</textarea>
+                        </label>
+                        <div class="cq-field">
+                            <span class="cq-label">Files</span>
+                            <template for:each={carryRows} for:item="f">
+                                <label key={f.id} class="tick">
+                                    <input type="checkbox" data-doc={f.id} checked={f.checked} onchange={toggleCarry}>
+                                    <span>&#128206; {f.title}</span><span class="prole">from the question</span>
+                                </label>
+                            </template>
+                            <template for:each={draftNewDocs} for:item="f">
+                                <span key={f.id} class="newfile">&#128206; {f.name}</span>
+                            </template>
+                            <lightning-file-upload label="Add files" variant="label-hidden" record-id={recordId} multiple onuploadfinished={findingUploaded}></lightning-file-upload>
+                        </div>
+                        <template if:true={error}><div class="cq-msg err" role="alert">{error}</div></template>
+                    </div>
+                    <footer class="cq-modal-foot">
+                        <button class="cq-btn-outline" onclick={cancelFinding} disabled={saving}>Cancel</button>
+                        <button class="cq-btn-primary" onclick={saveFindingModal} disabled={cantSaveFinding}>{saveFindingLabel}</button>
+                    </footer>
+                </section>
+            </div>
+        </template>
+
+        <!-- + Attach on a question: its files and Salesforce's own upload, in a pop-up -->
+        <template if:true={attachFor}>
+            <div class="cq-modal-back" onkeydown={handleAttachKey}>
+                <section class="cq-modal" role="dialog" aria-modal="true" aria-label="Attach Files">
+                    <header class="cq-modal-head">
+                        <h2 class="cq-modal-title">Attach Files</h2>
+                        <button class="cq-modal-x" onclick={closeAttach} aria-label="Close" title="Close">&#10005;</button>
+                    </header>
+                    <div class="cq-modal-body">
+                        <p class="ffrom">{attachFromText}</p>
+                        <template if:true={hasAttachFiles}>
+                            <div class="filelist">
+                                <template for:each={attachFiles} for:item="f">
+                                    <button key={f.id} class="cq-link file" data-doc={f.id} onclick={openFile}>&#128206; {f.title}</button>
+                                </template>
+                            </div>
+                        </template>
+                        <lightning-file-upload label="Add files" variant="label-hidden" record-id={attachFor} multiple onuploadfinished={attachDone}></lightning-file-upload>
+                        <template if:true={error}><div class="cq-msg err" role="alert">{error}</div></template>
+                    </div>
+                    <footer class="cq-modal-foot">
+                        <button class="cq-btn-primary" onclick={closeAttach}>Done</button>
+                    </footer>
+                </section>
+            </div>
+        </template>
+        </template>
+    </template>
+</template>

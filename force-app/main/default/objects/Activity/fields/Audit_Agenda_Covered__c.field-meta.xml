@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Audit_Agenda_Covered__c</fullName>
+    <description>On an audit's opening meeting: the standard agenda points covered (ISO 19011). Its values are the agenda the Audit Workspace shows.</description>
+    <label>Audit Agenda Covered</label>
+    <required>false</required>
+    <type>MultiselectPicklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Introductions</fullName><default>false</default><label>Introductions</label></value>
+            <value><fullName>Scope and objectives</fullName><default>false</default><label>Scope and objectives</label></value>
+            <value><fullName>Audit criteria</fullName><default>false</default><label>Audit criteria</label></value>
+            <value><fullName>Schedule</fullName><default>false</default><label>Schedule</label></value>
+            <value><fullName>Who the auditors will see</fullName><default>false</default><label>Who the auditors will see</label></value>
+            <value><fullName>Confidentiality</fullName><default>false</default><label>Confidentiality</label></value>
+            <value><fullName>Closing meeting time</fullName><default>false</default><label>Closing meeting time</label></value>
+        </valueSetDefinition>
+    </valueSet>
+    <visibleLines>7</visibleLines>
+</CustomField>

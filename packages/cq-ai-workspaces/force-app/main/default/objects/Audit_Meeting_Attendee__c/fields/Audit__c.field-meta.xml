@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Audit__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The audit whose meeting this person attended.</description>
+    <label>Audit</label>
+    <referenceTo>compliancequest__SQX_Audit__c</referenceTo>
+    <relationshipLabel>Meeting Attendees</relationshipLabel>
+    <relationshipName>Meeting_Attendees</relationshipName>
+    <type>Lookup</type>
+</CustomField>
