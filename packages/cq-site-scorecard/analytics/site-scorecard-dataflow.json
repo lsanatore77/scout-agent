@@ -203,6 +203,12 @@
           },
           {
             "name": "Band__c"
+          },
+          {
+            "name": "Month_Target__c"
+          },
+          {
+            "name": "Target_To_Date__c"
           }
         ],
         "object": "Measure_Result__c"
