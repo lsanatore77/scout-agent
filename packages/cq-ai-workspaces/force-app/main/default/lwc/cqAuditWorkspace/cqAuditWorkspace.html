@@ -19,15 +19,33 @@
 
                 <template if:true={onClosing}>
                     <section class="cq-sec first">
-                        <div class="cq-sec-head"><h3 class="cq-step-title nom">To present</h3><span class="cq-sec-count">{presentCount}</span></div>
+                        <!-- each finding settled with the auditee: Accepted, Resolved in Meeting or Disputed (Lou, 29 Dec 2026) -->
+                        <div class="cq-sec-head"><h3 class="cq-step-title nom">Settle Findings</h3><span class={settleTag.cls}>{settleTag.text}</span></div>
                         <template if:true={hasFindings}>
-                            <ul class="present">
-                                <template for:each={findingViews} for:item="f">
-                                    <li key={f.id}><span class={f.typeCls}>{f.typeText}</span><span class="ptitle">{f.titleText}</span><span class="pfrom">{f.fromText}</span></li>
+                            <ul class="settle">
+                                <template for:each={settleRows} for:item="f">
+                                    <li key={f.id} class={f.rowCls}>
+                                        <div class="srow1">
+                                            <select class="grade" data-id={f.id} onchange={regrade} disabled={f.locked} aria-label="Finding type">
+                                                <template for:each={f.types} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template>
+                                            </select>
+                                            <div class="stext">
+                                                <span class="ptitle">{f.titleText}</span>
+                                                <span class="pfrom">{f.name} · {f.fromText}</span>
+                                            </div>
+                                            <div class="outcomes" role="group" aria-label="Outcome">
+                                                <template for:each={f.outcomes} for:item="o">
+                                                    <button key={o.value} class={o.cls} data-id={f.id} data-value={o.value} aria-pressed={o.pressed}
+                                                            disabled={f.locked} onclick={pickOutcome}>{o.label}</button>
+                                                </template>
+                                            </div>
+                                        </div>
+                                        <template if:true={f.note}><p class="snote"><span class="prole">{f.noteLabel}:</span> {f.note}</p></template>
+                                    </li>
                                 </template>
                             </ul>
                         </template>
-                        <template if:false={hasFindings}><p class="none">No findings to present.</p></template>
+                        <template if:false={hasFindings}><p class="none">No findings to settle.</p></template>
                         <p class="pscore">Audit Score <strong class={scoreTextCls}>{scoreText}</strong> · {progressText}</p>
                     </section>
                 </template>
@@ -309,6 +327,30 @@
                     <footer class="cq-modal-foot">
                         <button class="cq-btn-outline" onclick={cancelFinding} disabled={saving}>Cancel</button>
                         <button class="cq-btn-primary" onclick={saveFindingModal} disabled={cantSaveFinding}>{saveFindingLabel}</button>
+                    </footer>
+                </section>
+            </div>
+        </template>
+
+        <!-- Resolved in Meeting or Disputed: the note, in a pop-up -->
+        <template if:true={settleFor}>
+            <div class="cq-modal-back" onkeydown={handleSettleKey}>
+                <section class="cq-modal" role="dialog" aria-modal="true" aria-label={settleTitle}>
+                    <header class="cq-modal-head">
+                        <h2 class="cq-modal-title">{settleTitle}</h2>
+                        <button class="cq-modal-x" onclick={closeSettle} aria-label="Close" title="Close">&#10005;</button>
+                    </header>
+                    <div class="cq-modal-body">
+                        <p class="ffrom">{settleFromText}</p>
+                        <label class="cq-field"><span class="cq-label">{settleNoteLabel}<span class="cq-req">*</span></span>
+                            <textarea class="mid settlenote" oninput={settleNoteInput} placeholder={settleNoteHint}>{settleNote}</textarea>
+                        </label>
+                        <template if:true={settleResolves}><p class="ffrom">The finding is closed in CQ: Resolution Effective, closed today, with this note as the closure comment.</p></template>
+                        <template if:true={error}><div class="cq-msg err" role="alert">{error}</div></template>
+                    </div>
+                    <footer class="cq-modal-foot">
+                        <button class="cq-btn-outline" onclick={closeSettle} disabled={saving}>Cancel</button>
+                        <button class="cq-btn-primary" onclick={saveSettle} disabled={cantSaveSettle}>{saveSettleLabel}</button>
                     </footer>
                 </section>
             </div>

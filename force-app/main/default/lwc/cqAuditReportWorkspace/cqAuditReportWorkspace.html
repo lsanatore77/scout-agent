@@ -1,0 +1,181 @@
+<template>
+    <template if:true={loadError}><div class="cq-msg err" role="alert">{loadError}</div></template>
+    <template if:true={ready}>
+        <!-- Audit Workspace · Report (Lou, 29 Dec 2026): after the closing meeting, in the frame every workspace uses -->
+        <c-cq-ws-shell record-id={recordId} icon="standard:survey" object-label="Audit" record-name={recordName}
+            fields={headerFields} agent-name="CQAI_Quality" placeholder="Ask about this audit…" ask-step={stepName}
+            steps={railSteps} progress={progress} error={shellError} blocker={blocker}
+            show-foot back-disabled={cantBack} next-disabled={cantNext} next-outline={cantNext}
+            onstep={handleStep} onback={handleBack} onnext={handleNext} onopen={handleShellOpen}>
+
+            <template if:true={locked}>
+                <h3 class="cq-step-title">Report</h3>
+                <div class="cq-msg">The report starts after the closing meeting. Hold it in the Conduct workspace (Change Workspace, top right), then come back here.</div>
+            </template>
+
+            <!-- ============ Summary ============ -->
+            <template if:true={onSummary}>
+                <h3 class="cq-step-title">Summary</h3>
+                <p class="cq-step-instr">Write the audit's executive summary: what was audited, the overall result and the findings that matter most. It goes into the report.</p>
+                <section class="cq-sec first">
+                    <div class="cq-sec-head"><h3 class="cq-step-title nom">At a Glance</h3></div>
+                    <div class="glance">
+                        <div class="gscore"><span class="glabel">Audit Score</span><span class={scoreCls}>{scoreText}</span></div>
+                        <div class="gcol">
+                            <span class="glabel">{findingTotal}</span>
+                            <template if:true={hasFindings}>
+                                <div class="chips"><template for:each={findingCounts.types} for:item="c"><span key={c.key} class="cq-pill soft neu">{c.text}</span></template></div>
+                                <div class="chips"><template for:each={findingCounts.outcomes} for:item="c"><span key={c.key} class="cq-pill soft ready">{c.text}</span></template></div>
+                            </template>
+                        </div>
+                    </div>
+                </section>
+                <section class="cq-sec">
+                    <div class="cq-sec-head"><h3 class="cq-step-title nom">Executive Summary</h3></div>
+                    <label class="cq-field"><span class="cq-label">Summary</span>
+                        <textarea class="summary" oninput={summaryInput} disabled={summaryLocked}
+                                  placeholder="The scope, the overall result, and the findings that matter most">{summaryDraft}</textarea>
+                    </label>
+                    <div class="factions"><button class="cq-btn-primary" onclick={saveSummaryClick} disabled={cantSaveSummary}>Save Summary</button></div>
+                </section>
+            </template>
+
+            <!-- ============ Report and Approval: CQ's Audit Report ============ -->
+            <template if:true={onReport}>
+                <h3 class="cq-step-title">Report and Approval</h3>
+                <p class="cq-step-instr">Create the audit report, submit it for approval, and issue it to the auditee once it is approved.</p>
+                <section class="cq-sec first">
+                    <div class="cq-sec-head">
+                        <h3 class="cq-step-title nom">Audit Report</h3><span class="grow"></span>
+                        <template if:true={canCreateReport}><button class="cq-btn-outline small" onclick={openReport}>Create Report</button></template>
+                    </div>
+                    <template if:false={hasReports}><p class="none">No report yet.</p></template>
+                    <template for:each={reportRows} for:item="r">
+                        <div key={r.id} class="rrow">
+                            <div class="rmain">
+                                <button class="cq-link cq-strong" data-id={r.id} onclick={openRecord}>{r.name}</button>
+                                <span class={r.statusCls}>{r.statusText}</span>
+                                <span class="prole">Approval: {r.approvalText}</span>
+                                <template if:true={r.approver}><span class="prole">Approver: {r.approver}</span></template>
+                                <template if:true={r.contact}><span class="prole">Issue to: {r.contact}</span></template>
+                            </div>
+                            <template if:true={r.description}><p class="rdesc">{r.description}</p></template>
+                            <template if:true={r.waiting}><p class="prole">Waiting for approval.</p></template>
+                            <div class="factions">
+                                <template if:true={r.canSubmit}><button class="cq-btn-primary" data-id={r.id} onclick={submitClick} disabled={saving}>Submit for Approval</button></template>
+                                <template if:true={r.canIssue}><button class="cq-btn-primary" data-id={r.id} onclick={issueClick} disabled={saving}>Issue Report</button></template>
+                            </div>
+                        </div>
+                    </template>
+                </section>
+            </template>
+
+            <!-- ============ Responses ============ -->
+            <template if:true={onResponses}>
+                <h3 class="cq-step-title">Responses</h3>
+                <p class="cq-step-instr">Each finding that needs a response, when it is due, and the auditee's response as it comes in.</p>
+                <section class="cq-sec first">
+                    <template if:false={hasResponseRows}><p class="none">No findings need a response.</p></template>
+                    <template if:true={hasResponseRows}>
+                        <div class="cq-tblwrap"><table class="cq-tbl">
+                            <thead><tr><th>Finding</th><th>Type</th><th>Due</th><th>Response</th><th></th></tr></thead>
+                            <tbody>
+                                <template for:each={responseRows} for:item="f">
+                                    <tr key={f.id}>
+                                        <td><button class="cq-link cq-strong" data-id={f.id} onclick={openRecord}>{f.title}</button><span class="sub">{f.name}</span></td>
+                                        <td><span class={f.typeCls}>{f.findingType}</span></td>
+                                        <td><input class="due" type="date" data-id={f.id} value={f.dueText} onchange={dueChange} disabled={f.dateLocked} aria-label="Response due"></td>
+                                        <td>
+                                            <template if:true={f.responseId}><button class="cq-link" data-id={f.responseId} onclick={openRecord}>{f.respText}</button></template>
+                                            <template if:false={f.responseId}><span class="prole">{f.respText}</span></template>
+                                            <template if:true={f.responseSummary}><span class="sub">{f.responseSummary}</span></template>
+                                        </td>
+                                        <td><span class={f.respCls}>{f.respTag}</span></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table></div>
+                    </template>
+                </section>
+            </template>
+
+            <!-- ============ Verify and Close ============ -->
+            <template if:true={onVerify}>
+                <h3 class="cq-step-title">Verify and Close</h3>
+                <p class="cq-step-instr">Check each fix. Effective closes the finding; Ineffective sends it back to the auditee. When every finding is closed, close the audit.</p>
+                <section class="cq-sec first">
+                    <template if:false={hasFindings}><p class="none">No findings on this audit.</p></template>
+                    <ul class="vlist">
+                        <template for:each={verifyRows} for:item="f">
+                            <li key={f.id}>
+                                <span class={f.typeCls}>{f.findingType}</span>
+                                <div class="stext"><button class="cq-link cq-strong" data-id={f.id} onclick={openRecord}>{f.title}</button><span class="sub">{f.name}</span></div>
+                                <template if:true={f.closedText}><span class={f.closedCls}>{f.closedText}</span></template>
+                                <template if:true={f.canVerify}>
+                                    <div class="outcomes">
+                                        <button class="ans" data-id={f.id} data-value="effective" onclick={pickVerify}>Effective</button>
+                                        <button class="ans" data-id={f.id} data-value="ineffective" onclick={pickVerify}>Ineffective</button>
+                                    </div>
+                                </template>
+                            </li>
+                        </template>
+                    </ul>
+                </section>
+                <template if:true={canCloseAudit}>
+                    <div slot="foot" class="mfoot"><button class="cq-btn-primary" onclick={closeAuditClick} disabled={cantCloseAudit}>Close Audit</button></div>
+                </template>
+            </template>
+        </c-cq-ws-shell>
+
+        <!-- Create Report, in a pop-up -->
+        <template if:true={reportOpen}>
+            <div class="cq-modal-back" onkeydown={handleModalKey}>
+                <section class="cq-modal wide" role="dialog" aria-modal="true" aria-label="Create Report">
+                    <header class="cq-modal-head">
+                        <h2 class="cq-modal-title">Create Report</h2>
+                        <button class="cq-modal-x" onclick={closeReport} aria-label="Close" title="Close">&#10005;</button>
+                    </header>
+                    <div class="cq-modal-body">
+                        <label class="cq-field"><span class="cq-label">Description<span class="cq-req">*</span></span>
+                            <textarea class="mid" oninput={rDescription} placeholder="What the report covers and its conclusion">{rdraft.description}</textarea>
+                        </label>
+                        <div class="pair">
+                            <lightning-record-picker label="Approver" placeholder="Who approves the report" object-api-name="User" onchange={rApprover}></lightning-record-picker>
+                            <lightning-record-picker label="Issue to" placeholder="The auditee contact" object-api-name="User" value={rdraft.contactId} onchange={rContact}></lightning-record-picker>
+                        </div>
+                        <label class="tick"><input type="checkbox" checked={rdraft.distribute} onchange={rDistribute}><span>Send the report to the contact when it is issued</span></label>
+                        <template if:true={error}><div class="cq-msg err" role="alert">{error}</div></template>
+                    </div>
+                    <footer class="cq-modal-foot">
+                        <button class="cq-btn-outline" onclick={closeReport} disabled={saving}>Cancel</button>
+                        <button class="cq-btn-primary" onclick={saveReport} disabled={cantSaveReport}>Create Report</button>
+                    </footer>
+                </section>
+            </div>
+        </template>
+
+        <!-- Effective or Ineffective, in a pop-up -->
+        <template if:true={verifyFor}>
+            <div class="cq-modal-back" onkeydown={handleModalKey}>
+                <section class="cq-modal" role="dialog" aria-modal="true" aria-label={verifyTitle}>
+                    <header class="cq-modal-head">
+                        <h2 class="cq-modal-title">{verifyTitle}</h2>
+                        <button class="cq-modal-x" onclick={closeVerify} aria-label="Close" title="Close">&#10005;</button>
+                    </header>
+                    <div class="cq-modal-body">
+                        <p class="ffrom">{verifyFromText}</p>
+                        <label class="cq-field"><span class="cq-label">{verifyLabel}<span class="cq-req">*</span></span>
+                            <textarea class="mid" oninput={verifyInput}>{verifyComment}</textarea>
+                        </label>
+                        <p class="ffrom">{verifyNote}</p>
+                        <template if:true={error}><div class="cq-msg err" role="alert">{error}</div></template>
+                    </div>
+                    <footer class="cq-modal-foot">
+                        <button class="cq-btn-outline" onclick={closeVerify} disabled={saving}>Cancel</button>
+                        <button class="cq-btn-primary" onclick={saveVerify} disabled={cantSaveVerify}>Save</button>
+                    </footer>
+                </section>
+            </div>
+        </template>
+    </template>
+</template>

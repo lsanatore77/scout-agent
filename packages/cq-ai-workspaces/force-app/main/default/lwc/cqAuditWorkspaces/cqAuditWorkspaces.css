@@ -1,0 +1,5 @@
+@import 'c/cqStyles';
+
+/* The audit page: Conduct or Report, one at a time; Change Workspace in the workspace header switches (Lou, 29 Dec 2026). */
+:host { display: block; }
+.hidden { display: none; }

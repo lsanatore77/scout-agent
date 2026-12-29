@@ -1,0 +1,10 @@
+<template>
+    <div class="wrap">
+        <template if:true={loadConduct}>
+            <div class={conductCls}><c-cq-audit-workspace record-id={recordId}></c-cq-audit-workspace></div>
+        </template>
+        <template if:true={loadReport}>
+            <div class={reportCls}><c-cq-audit-report-workspace record-id={recordId}></c-cq-audit-report-workspace></div>
+        </template>
+    </div>
+</template>

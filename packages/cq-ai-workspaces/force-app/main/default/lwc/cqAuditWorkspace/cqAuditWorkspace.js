@@ -18,6 +18,7 @@ import submitAnswers from '@salesforce/apex/CqAuditConduct.submitAnswers';
 import reopenAnswers from '@salesforce/apex/CqAuditConduct.reopenAnswers';
 import discardFiles from '@salesforce/apex/CqAuditConduct.discardFiles';
 import reload from '@salesforce/apex/CqAuditConduct.reload';
+import settleFinding from '@salesforce/apex/CqAuditConduct.settleFinding';
 
 // The same rule as the Audit Score: passing answers are green, failing red, partial amber; the rest do not count.
 const TONE = {
@@ -29,6 +30,11 @@ const TONE = {
 const STEPS = ['Opening Meeting', 'Checklist', 'Findings', 'Closing Meeting'];
 const S_OPENING = 0, S_CHECKLIST = 1, S_FINDINGS = 2, S_CLOSING = 3;
 const MINUTES = [15, 30, 45, 60, 90, 120];
+const OUTCOMES = [
+    { value: 'Accepted', label: 'Accepted', tone: 'warn' },
+    { value: 'Resolved in Meeting', label: 'Resolved', tone: 'pos' },
+    { value: 'Disputed', label: 'Disputed', tone: 'crit' }
+];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const FILTERS = [
     { key: 'all', label: 'Your questions' },
@@ -261,6 +267,9 @@ export default class CqAuditWorkspace extends NavigationMixin(LightningElement) 
     get meetingBlocker() {
         if (!this.onMeeting || !this.data || this.meetingHeld || !this.data.editable) { return null; }
         if (!this.meeting) { return 'Schedule the meeting first.'; }
+        if (this.onClosing && this.unsettledCount > 0) {
+            return `${this.plural(this.unsettledCount, 'finding', 'findings')} still to settle with the auditee.`;
+        }
         if (this.onOpening) {
             const left = (this.data.agenda || []).length - this.covered.length;
             if (left > 0) { return `${this.plural(left, 'agenda point', 'agenda points')} still to cover.`; }
@@ -395,6 +404,68 @@ export default class CqAuditWorkspace extends NavigationMixin(LightningElement) 
             this.resetMeeting();
         } catch (err) { this.error = this.msg(err); }
         this.saving = false;
+    }
+    // ------------------------------------------------------------------ settling findings at the closing meeting
+    get unsettledCount() { return ((this.data && this.data.findingRows) || []).filter((f) => !f.outcome).length; }
+    get settleTag() {
+        const total = this.data.findingRows.length;
+        const left = this.unsettledCount;
+        if (!total) { return { text: 'Nothing to settle', cls: 'cq-pill soft neu' }; }
+        if (!left) { return { text: 'All Settled', cls: 'cq-pill soft pos' }; }
+        return { text: `${total - left} of ${total} Settled`, cls: 'cq-pill soft ' + (total - left ? 'ready' : 'neu') };
+    }
+    get settleRows() {
+        const locked = !this.data.editable || this.saving || !!(this.data.closing && this.data.closing.held);
+        return this.findingViews.map((f) => ({
+            ...f,
+            locked,
+            rowCls: 'sfinding' + (f.outcome ? ' settled' : ''),
+            noteLabel: f.outcome === 'Disputed' ? 'Auditee\'s position' : 'Resolved',
+            outcomes: OUTCOMES.map((o) => {
+                const on = f.outcome === o.value;
+                return { ...o, pressed: on ? 'true' : 'false', cls: 'ans' + (on ? ' on ' + o.tone : '') };
+            })
+        }));
+    }
+    settleFor; settleOutcome; settleNote = '';
+    pickOutcome(e) {
+        const id = e.currentTarget.dataset.id;
+        const value = e.currentTarget.dataset.value;
+        if (value === 'Accepted') { this.doSettle(id, value, null); return; }
+        // Resolved and Disputed need a note: a pop-up asks for it
+        const f = this.data.findingRows.find((x) => x.id === id);
+        this.settleFor = id; this.settleOutcome = value; this.error = undefined;
+        this.settleNote = f && f.outcome === value ? f.note || '' : '';
+    }
+    get settleResolves() { return this.settleOutcome === 'Resolved in Meeting'; }
+    get settleTitle() { return this.settleResolves ? 'Resolved in the Meeting' : 'Disputed'; }
+    get settleNoteLabel() { return this.settleResolves ? 'How it was resolved' : 'The auditee\'s position'; }
+    get settleNoteHint() {
+        return this.settleResolves ? 'What was fixed or shown during the meeting' : 'Why the auditee does not agree';
+    }
+    get settleFromText() {
+        const f = this.data.findingRows.find((x) => x.id === this.settleFor);
+        return f ? `${f.name}: ${f.title || ''}` : '';
+    }
+    settleNoteInput(e) { this.settleNote = e.target.value; }
+    get cantSaveSettle() { return this.saving || !this.settleNote || !this.settleNote.trim(); }
+    get saveSettleLabel() { return this.saving ? 'Saving…' : 'Save'; }
+    closeSettle() { this.settleFor = undefined; this.settleOutcome = undefined; this.settleNote = ''; this.error = undefined; }
+    handleSettleKey(e) { if (e.key === 'Escape' && !this.saving) { this.closeSettle(); } }
+    async saveSettle() {
+        const ok = await this.doSettle(this.settleFor, this.settleOutcome, this.settleNote);
+        if (ok) { this.closeSettle(); }
+    }
+    async doSettle(id, outcome, note) {
+        this.saving = true; this.error = undefined;
+        try {
+            this.take(await settleFinding({ findingId: id, outcome, note }));
+            this.toast(outcome === 'Accepted' ? 'Finding accepted.' : outcome === 'Disputed' ? 'Finding marked disputed.' : 'Finding resolved and closed.');
+            this.saving = false;
+            return true;
+        } catch (err) { this.error = this.msg(err); }
+        this.saving = false;
+        return false;
     }
     get presentCount() { return this.plural(this.data.findingRows.length, 'finding', 'findings'); }
 
@@ -665,7 +736,7 @@ export default class CqAuditWorkspace extends NavigationMixin(LightningElement) 
 
     // ------------------------------------------------------------------ the finding pop-up
     /** An error from the pop-up shows in the pop-up, not under the step as well. */
-    get shellError() { return this.findingModalOpen || this.attachFor ? undefined : this.error; }
+    get shellError() { return this.findingModalOpen || this.attachFor || this.settleFor ? undefined : this.error; }
     get findingModalOpen() { return !!this.openFindingFor || this.newFindingOpen; }
     get findingModalTitle() { return this.openFindingFor ? 'Raise a Finding' : 'Add a Finding'; }
     get findingFromText() {

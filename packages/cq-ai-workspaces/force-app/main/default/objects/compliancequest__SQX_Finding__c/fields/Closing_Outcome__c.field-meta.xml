@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Closing_Outcome__c</fullName>
+    <description>How the finding was settled with the auditee at the audit's closing meeting (Audit Workspace): Accepted (goes into the report), Resolved in Meeting (closed there), or Disputed (the auditee's position is recorded).</description>
+    <inlineHelpText>Settled at the closing meeting: Accepted, Resolved in Meeting or Disputed.</inlineHelpText>
+    <label>Closing Outcome</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Accepted</fullName><default>false</default><label>Accepted</label></value>
+            <value><fullName>Resolved in Meeting</fullName><default>false</default><label>Resolved in Meeting</label></value>
+            <value><fullName>Disputed</fullName><default>false</default><label>Disputed</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

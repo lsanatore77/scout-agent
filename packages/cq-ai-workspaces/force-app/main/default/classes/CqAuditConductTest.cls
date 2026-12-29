@@ -58,6 +58,15 @@ private class CqAuditConductTest {
         System.assertEquals(7, CqAuditConduct.agenda().size(), 'the standard opening agenda');
         try { CqAuditConduct.recordMeeting(fakeAudit, 'Opening', null, null, true); System.assert(false, 'should refuse'); }
         catch (AuraHandledException e) { System.assert(e.getMessage().contains('Schedule the opening meeting first'), e.getMessage()); }
+        Id fakeFinding = fakeId(compliancequest__SQX_Finding__c.SObjectType, 5);
+        try { CqAuditConduct.settleFinding(fakeFinding, 'Maybe', null); System.assert(false, 'should refuse'); }
+        catch (AuraHandledException e) { System.assert(e.getMessage().contains('Accepted, Resolved'), e.getMessage()); }
+        try { CqAuditConduct.settleFinding(fakeFinding, 'Disputed', ''); System.assert(false, 'should refuse'); }
+        catch (AuraHandledException e) { System.assert(e.getMessage().contains('position'), e.getMessage()); }
+        try { CqAuditConduct.settleFinding(fakeFinding, 'Resolved in Meeting', ' '); System.assert(false, 'should refuse'); }
+        catch (AuraHandledException e) { System.assert(e.getMessage().contains('how it was resolved'), e.getMessage()); }
+        try { CqAuditConduct.settleFinding(fakeFinding, 'Accepted', null); System.assert(false, 'should refuse'); }
+        catch (AuraHandledException e) { System.assert(e.getMessage().contains('could not be found'), e.getMessage()); }
         try { CqAuditConduct.submitAnswers(fakeAudit); System.assert(false, 'should refuse'); }
         catch (AuraHandledException e) { System.assert(e.getMessage().contains('no answers waiting'), e.getMessage()); }
         try { CqAuditConduct.reopenAnswers(fakeAudit); System.assert(false, 'should refuse'); }
@@ -291,6 +300,48 @@ private class CqAuditConductTest {
             System.assert(sawSeverity, 'the severity is kept on the finding');
             c = CqAuditConduct.gradeFinding(fromQ.findingId, 'Major');
             for (CqAuditConduct.FindingRow f : c.findingRows) { if (f.id == fromQ.findingId) { System.assertEquals('Major', f.findingType); } }
+        } catch (AuraHandledException e) {
+            System.assert(e.getMessage().startsWith('CQ did not'), e.getMessage());
+        }
+        Test.stopTest();
+    }
+
+    @IsTest
+    static void closingMeetingSettlesFindingsWhenCqAllowsIt() {
+        List<compliancequest__SQX_Audit_Checklist__c> qs = new List<compliancequest__SQX_Audit_Checklist__c>();
+        compliancequest__SQX_Audit__c a = auditWithQuestions(qs);
+        if (a == null) { return; }
+        List<compliancequest__SQX_Finding__c> fs = new List<compliancequest__SQX_Finding__c>();
+        for (String t : new List<String>{ 'Tools not returned', 'Labels fading' }) {
+            fs.add(new compliancequest__SQX_Finding__c(compliancequest__SQX_Audit__c = a.Id, compliancequest__Title__c = t,
+                compliancequest__Finding_Type__c = 'Minor', compliancequest__Finding_Source__c = 'Audit'));
+        }
+        try {
+            for (compliancequest__SQX_Finding__c f : fs) { insert f; }   // one at a time, as CQ prefers
+            insert new Event(WhatId = a.Id, Subject = 'Closing meeting', Audit_Meeting__c = 'Closing',
+                             StartDateTime = System.now().addHours(-1), EndDateTime = System.now());
+        } catch (DmlException e) {
+            return;   // CQ's rules for findings in this org
+        }
+        Test.startTest();
+        try {
+            try { CqAuditConduct.recordMeeting(a.Id, 'Closing', null, new List<Id>{ UserInfo.getUserId() }, true); System.assert(false, 'should refuse'); }
+            catch (AuraHandledException e) { System.assert(e.getMessage().contains('still to settle'), e.getMessage()); }
+            CqAuditConduct.Conduct c = CqAuditConduct.settleFinding(fs[0].Id, 'Disputed', 'Shadow board was moved for the line change');
+            for (CqAuditConduct.FindingRow f : c.findingRows) {
+                if (f.id == fs[0].Id) { System.assertEquals('Disputed', f.outcome); System.assert(f.note.contains('line change')); }
+            }
+            System.assertEquals(true, [SELECT compliancequest__Response_Required__c FROM compliancequest__SQX_Finding__c WHERE Id = :fs[0].Id].compliancequest__Response_Required__c);
+            c = CqAuditConduct.settleFinding(fs[1].Id, 'Resolved in Meeting', 'Labels replaced during the audit');
+            System.assertEquals('Closed', [SELECT compliancequest__Status__c FROM compliancequest__SQX_Finding__c WHERE Id = :fs[1].Id].compliancequest__Status__c,
+                'resolved in the meeting: closed in CQ');
+            c = CqAuditConduct.settleFinding(fs[1].Id, 'Accepted', null);
+            System.assertEquals('Draft', [SELECT compliancequest__Status__c FROM compliancequest__SQX_Finding__c WHERE Id = :fs[1].Id].compliancequest__Status__c,
+                'no longer resolved: reopened');
+            c = CqAuditConduct.recordMeeting(a.Id, 'Closing', null, new List<Id>{ UserInfo.getUserId() }, true);
+            System.assertEquals(true, c.closing.held, 'every finding settled: the closing meeting can be held');
+            try { CqAuditConduct.settleFinding(fs[0].Id, 'Accepted', null); System.assert(false, 'should refuse'); }
+            catch (AuraHandledException e) { System.assert(e.getMessage().contains('closing meeting is held'), e.getMessage()); }
         } catch (AuraHandledException e) {
             System.assert(e.getMessage().startsWith('CQ did not'), e.getMessage());
         }

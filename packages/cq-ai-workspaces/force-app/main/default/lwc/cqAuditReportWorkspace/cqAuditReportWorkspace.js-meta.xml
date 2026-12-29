@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>62.0</apiVersion>
+    <isExposed>false</isExposed>
+    <masterLabel>CQ.AI Audit Report Workspace</masterLabel>
+    <description>On a CQ internal Audit, after the closing meeting: the Report workspace in the CQ.AI frame. The executive summary, CQ's Audit Report (approval and issue), the auditee's responses with due dates, and verifying each fix before the audit closes.</description>
+</LightningComponentBundle>

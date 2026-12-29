@@ -13,7 +13,7 @@ public with sharing class CqAuditConduct {
 
     /** Answer -> points. Anything not listed (Not Applicable, Skipped, Not Assessed, numbers) does not count. */
     @TestVisible
-    static final Map<String, Decimal> POINTS = new Map<String, Decimal>{
+    public static final Map<String, Decimal> POINTS = new Map<String, Decimal>{
         'Pass' => 1, 'Conforming' => 1, 'Met' => 1, 'Acceptable' => 1, 'Green' => 1, 'Go' => 1,
         'Fail' => 0, 'Non-Conforming' => 0, 'Unmet' => 0, 'Unacceptable' => 0, 'Red' => 0, 'No Go' => 0,
         'Yellow' => 0.5, 'Partially Acceptable' => 0.5 };
@@ -88,6 +88,8 @@ public with sharing class CqAuditConduct {
         @AuraEnabled public String title;
         @AuraEnabled public String findingType;
         @AuraEnabled public String severity;      // CQ's Severity/Consequence, optional (Lou, 27 Dec 2026)
+        @AuraEnabled public String outcome;       // settled at the closing meeting: Accepted, Resolved in Meeting, Disputed
+        @AuraEnabled public String note;          // how it was resolved, or the auditee's position
         @AuraEnabled public String status;
         @AuraEnabled public Integer questionNo;
         @AuraEnabled public String question;
@@ -139,7 +141,8 @@ public with sharing class CqAuditConduct {
             FROM compliancequest__SQX_Audit__c WHERE Id = :auditId LIMIT 1];
         if (found.isEmpty()) { throw fail('This audit could not be found, or you do not have access to it.'); }
         List<compliancequest__SQX_Finding__c> findings = [SELECT Id, Name, compliancequest__Finding_Type__c, compliancequest__SQX_Audit_Checklist__c,
-                                                                 compliancequest__Title__c, compliancequest__Status__c, compliancequest__Severity__c
+                                                                 compliancequest__Title__c, compliancequest__Status__c, compliancequest__Severity__c,
+                                                                 Closing_Outcome__c, Closing_Note__c
                                                           FROM compliancequest__SQX_Finding__c WHERE compliancequest__SQX_Audit__c = :auditId ORDER BY CreatedDate];
         List<compliancequest__SQX_Audit_Checklist__c> rows = [
                 SELECT Id, compliancequest__Section__c, compliancequest__Topic__c, compliancequest__Objective__c, compliancequest__Rationale__c,
@@ -269,6 +272,8 @@ public with sharing class CqAuditConduct {
             FindingRow fr = new FindingRow();
             fr.id = f.Id; fr.name = f.Name; fr.title = f.compliancequest__Title__c; fr.findingType = f.compliancequest__Finding_Type__c;
             fr.severity = f.compliancequest__Severity__c;
+            fr.outcome = f.Closing_Outcome__c;
+            fr.note = f.Closing_Note__c;
             fr.status = f.compliancequest__Status__c;
             fr.questionNo = numberOf.get(f.compliancequest__SQX_Audit_Checklist__c);
             fr.question = textOf.get(f.compliancequest__SQX_Audit_Checklist__c);
@@ -410,6 +415,13 @@ public with sharing class CqAuditConduct {
         for (Id i : attendedIds == null ? new List<Id>() : attendedIds) { if (i != null) { came.add(i); } }
         if (held == true) {
             if (came.isEmpty()) { throw fail('Record who came before marking the meeting held.'); }
+            if (kind == 'Closing') {
+                Integer unsettled = [SELECT COUNT() FROM compliancequest__SQX_Finding__c WHERE compliancequest__SQX_Audit__c = :auditId AND Closing_Outcome__c = null];
+                if (unsettled > 0) {
+                    throw fail('Settle every finding with the auditee before marking the meeting held: '
+                        + unsettled + (unsettled == 1 ? ' is' : ' are') + ' still to settle.');
+                }
+            }
             if (kind == 'Opening') {
                 Set<String> done = new Set<String>(points);
                 List<String> missing = new List<String>();
@@ -522,6 +534,53 @@ public with sharing class CqAuditConduct {
     /** The audit as it now stands, after files were attached to a question (the upload itself is Salesforce's own). */
     @AuraEnabled
     public static Conduct reload(Id auditId) { return load(auditId); }
+
+    /**
+     * Settles a finding with the auditee at the closing meeting (Lou, 29 Dec 2026), in CQ's own fields:
+     *   Accepted             - Response Required: it goes into the report for the auditee to answer.
+     *   Resolved in Meeting  - closed there: Status Closed, Resolution Effective, Closed Date today, the note as the
+     *                          Closure Comment; no response needed.
+     *   Disputed             - Response Required, with the auditee's position as the note.
+     * A note is needed for Resolved and Disputed. Changing a Resolved finding to another outcome reopens it (Draft).
+     * Nothing changes once the closing meeting is held.
+     */
+    @AuraEnabled
+    public static Conduct settleFinding(Id findingId, String outcome, String note) {
+        Set<String> outcomes = new Set<String>{ 'Accepted', 'Resolved in Meeting', 'Disputed' };
+        if (!outcomes.contains(outcome)) { throw fail('A finding is Accepted, Resolved in Meeting or Disputed.'); }
+        if (outcome != 'Accepted' && String.isBlank(note)) {
+            throw fail(outcome == 'Disputed' ? 'Record the auditee\'s position.' : 'Say how it was resolved in the meeting.');
+        }
+        List<compliancequest__SQX_Finding__c> fs = [SELECT Id, compliancequest__SQX_Audit__c, Closing_Outcome__c FROM compliancequest__SQX_Finding__c WHERE Id = :findingId LIMIT 1];
+        if (fs.isEmpty()) { throw fail('This finding could not be found.'); }
+        compliancequest__SQX_Finding__c f = fs[0];
+        if ([SELECT COUNT() FROM Event WHERE WhatId = :f.compliancequest__SQX_Audit__c AND IsChild = false AND Audit_Meeting__c = 'Closing' AND Audit_Meeting_Held__c = true] > 0) {
+            throw fail('The closing meeting is held: reopen it to change how a finding was settled.');
+        }
+        f.Closing_Outcome__c = outcome;
+        f.Closing_Note__c = String.isBlank(note) ? null : note.trim();
+        if (outcome == 'Resolved in Meeting') {
+            f.compliancequest__Status__c = 'Closed';
+            f.compliancequest__Resolution__c = 'Effective';
+            f.compliancequest__Closed_Date__c = Date.today();
+            f.compliancequest__Closure_Comment__c = note.trim();
+            f.compliancequest__Response_Required__c = false;
+        } else {
+            if (fs[0].Closing_Outcome__c == 'Resolved in Meeting') {
+                f.compliancequest__Status__c = 'Draft';
+                f.compliancequest__Resolution__c = null;
+                f.compliancequest__Closed_Date__c = null;
+                f.compliancequest__Closure_Comment__c = null;
+            }
+            f.compliancequest__Response_Required__c = true;
+        }
+        try {
+            update f;
+        } catch (DmlException e) {
+            throw fail('CQ did not settle the finding: ' + e.getDmlMessage(0));
+        }
+        return load(f.compliancequest__SQX_Audit__c);
+    }
 
     /**
      * The checklist and the findings start once the opening meeting is held (Lou, 27 Dec 2026). LPA audits, which have no

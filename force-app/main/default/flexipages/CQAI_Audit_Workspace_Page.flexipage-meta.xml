@@ -4,8 +4,8 @@
     <flexiPageRegions>
         <itemInstances>
             <componentInstance>
-                <componentName>c:cqAuditWorkspace</componentName>
-                <identifier>c_cqAuditWorkspace</identifier>
+                <componentName>c:cqAuditWorkspaces</componentName>
+                <identifier>c_cqAuditWorkspaces</identifier>
                 <visibilityRule>
                     <criteria>
                         <leftValue>{!Record.compliancequest__Audit_Type__c}</leftValue>

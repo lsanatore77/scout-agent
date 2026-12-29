@@ -13,6 +13,10 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
+        <apexClass>CqAuditReport</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>CqBinders</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -97,6 +101,16 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>Audit_Checklist_Assignment__c.Submitted_On__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>compliancequest__SQX_Finding__c.Closing_Note__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>compliancequest__SQX_Finding__c.Closing_Outcome__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

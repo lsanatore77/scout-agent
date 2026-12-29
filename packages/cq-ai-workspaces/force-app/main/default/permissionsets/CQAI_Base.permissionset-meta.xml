@@ -331,6 +331,31 @@
         <field>NC_Audit__c.Suggestion__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Audit__c.Audit_Points_Earned__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Audit__c.Audit_Questions_Answered__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Audit__c.Audit_Score__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Audit_Checklist__c.Audit_Answered__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>compliancequest__SQX_Audit_Checklist__c.Audit_Points__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
     <label>CQ.AI Base</label>
     <objectPermissions>
         <allowCreate>false</allowCreate>
