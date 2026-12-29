@@ -612,16 +612,17 @@ private class CqMeasureEngineTest {
         System.assertEquals('Low', sorted[2].get('name'));
     }
 
-    // ---------------------------------------------------------------- the monthly job: one background step per year
+    // ---------------------------------------------------------------- the nightly job: one background step per year
 
     @IsTest
-    static void monthlyJobRunsEachYearOnItsOwn() {
+    static void nightlyJobRunsEachYearOnItsOwn() {
         Integer y = Date.today().year();   // no measures needed here: the engine itself is tested above
         Test.startTest();
-        System.assertEquals(2, CqMeasureJob.runFor(Date.newInstance(y, 1, 15)), 'January: last December, and the new year\'s targets');
-        System.assertEquals(1, CqMeasureJob.runFor(Date.newInstance(y, 6, 2)), 'any other month: last month only');
+        System.assertEquals(2, CqMeasureJob.runFor(Date.newInstance(y, 1, 15)), 'January: last year, and the new year');
+        System.assertEquals(1, CqMeasureJob.runFor(Date.newInstance(y, 6, 2)), 'any other month: this year only');
         new CqMeasureJob().execute(null);
-        System.assertNotEquals(null, CqMeasureJob.scheduleMonthly());
+        System.assertNotEquals(null, CqMeasureJob.scheduleNightly());
+        System.assertNotEquals(null, CqMeasureJob.scheduleNightly(), 'starting it again replaces it');
         CqMeasureJob.YearRun run = new CqMeasureJob.YearRun(y, Date.newInstance(y, 5, 1));
         System.assertEquals(y, run.year);
         Test.stopTest();   // the queued years run here

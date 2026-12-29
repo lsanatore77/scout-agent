@@ -1,6 +1,9 @@
 /**
- * CqMeasureJob: runs the Site Scorecard once a month (Lou, 21 Dec 2026). Scores last month, and in January also sets
- * the new year's targets. Start it once with CqMeasureJob.scheduleMonthly() (2nd of each month, 3 AM).
+ * CqMeasureJob: scores the Site Scorecard every night (Lou, 29 Dec 2026; it ran once a month before). It scores this year
+ * through today, the same as the Recalculate button, so new complaints, NCs and audits count the next morning.
+ * All through January it also scores last year, so records finished late still count for December.
+ * Start it once with CqMeasureJob.scheduleNightly(): 1:05 AM in the time zone of the person who starts it, before the
+ * dashboard's own nightly refresh.
  */
 public with sharing class CqMeasureJob implements Schedulable {
     public static final String JOB_NAME = 'CQ.AI Site Scorecard';
@@ -9,20 +12,20 @@ public with sharing class CqMeasureJob implements Schedulable {
 
     /**
      * Each year runs as its own background step, so each has its own query limits (about five queries per measure):
-     * in January, last year's December and the new year's targets would not fit in one transaction (Lou, 27 Dec 2026).
+     * in January, last year and the new year would not fit in one transaction (Lou, 27 Dec 2026).
      * Returns how many steps it queued.
      */
     public static Integer runFor(Date today) {
-        Date lastMonth = today.toStartOfMonth().addMonths(-1);
-        System.enqueueJob(new YearRun(lastMonth.year(), lastMonth));
-        if (today.month() == 1) {   // the new year's targets
-            System.enqueueJob(new YearRun(today.year(), lastMonth));
-            return 2;
+        Integer steps = 0;
+        if (today.month() == 1) {
+            System.enqueueJob(new YearRun(today.year() - 1, Date.newInstance(today.year() - 1, 12, 1)));
+            steps++;
         }
-        return 1;
+        System.enqueueJob(new YearRun(today.year(), today));
+        return steps + 1;
     }
 
-    /** One year: its targets and its months up to the given month. */
+    /** One year: its targets and its months up to the given date. */
     public class YearRun implements Queueable {
         public final Integer year;
         public final Date through;
@@ -33,7 +36,9 @@ public with sharing class CqMeasureJob implements Schedulable {
         }
     }
 
-    public static String scheduleMonthly() {
-        return System.schedule(JOB_NAME, '0 0 3 2 * ?', new CqMeasureJob());
+    /** Starts the nightly run, replacing one already scheduled. */
+    public static String scheduleNightly() {
+        for (CronTrigger c : [SELECT Id FROM CronTrigger WHERE CronJobDetail.Name = :JOB_NAME]) { System.abortJob(c.Id); }
+        return System.schedule(JOB_NAME, '0 5 1 * * ?', new CqMeasureJob());
     }
 }

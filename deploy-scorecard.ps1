@@ -6,5 +6,13 @@ $old = "force-app\main\default\objects"
 foreach ($o in "compliancequest__SQX_Audit__c", "compliancequest__SQX_Audit_Checklist__c") {
   if (Test-Path "$old\$o") { Remove-Item "$old\$o" -Recurse -Force }
 }
+# The nightly scoring uses this code, so it is paused for the deploy and started again after it (Lou, 29 Dec 2026).
+sf apex run --file scripts\stop-nightly.apex --target-org dev | Out-Null
 sf project deploy start --source-dir force-app --target-org dev --test-level RunSpecifiedTests --tests CqMeasureEngineTest
+$deployed = ($LASTEXITCODE -eq 0)
+sf apex run --file scripts\start-nightly.apex --target-org dev | Out-Null
+$started = ($LASTEXITCODE -eq 0)
+Write-Host ""
+if ($deployed) { Write-Host "Deploy: Succeeded" -ForegroundColor Green } else { Write-Host "Deploy: Failed. Paste the red text to Claude." -ForegroundColor Red }
+if ($started) { Write-Host "Nightly scoring: On" -ForegroundColor Green } else { Write-Host "Nightly scoring: Not started. Tell Claude." -ForegroundColor Red }
 Pop-Location

@@ -66,3 +66,7 @@ A manager can say which months are heavier or lighter for a count measure (# of 
 - A pattern (Measure Month Pattern) starts in a year and carries on until a later year has its own. Past years cannot be changed; choosing the current year scores it again.
 - Each Measure Result keeps the target it was scored against (Month Target) and the target up to that month (Target To Date). The forecast judges finished months on the share of the year they were expected to take.
 - With automatic targets the standard deviation is not changed: the bands move with the month's target.
+
+## Nightly scoring (Lou, 29 Dec 2026)
+
+`CqMeasureJob` scores this year through today every night (all through January, last year too), the same as **Recalculate current year**. Start it once per org with `scripts/start-nightly.apex` (1:05 AM in the time zone of whoever runs it). `deploy-scorecard.ps1` pauses it for the deploy and starts it again. In dev the dashboard data then refreshes at 4:10 and 4:40 AM Central (see analytics/README.md).
