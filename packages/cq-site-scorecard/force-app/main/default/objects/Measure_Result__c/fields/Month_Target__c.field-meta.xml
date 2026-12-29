@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Month_Target__c</fullName>
+    <description>The target this month was scored against. For counts with a monthly pattern, the site's target times the month's percentage.</description>
+    <label>Month Target</label>
+    <precision>16</precision>
+    <required>false</required>
+    <scale>4</scale>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

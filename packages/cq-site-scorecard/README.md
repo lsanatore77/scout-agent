@@ -5,6 +5,8 @@ in `force-app`; the main project's force-app no longer has it.
 
 - Needs ComplianceQuest 16 and nothing else.
 - Measure 6, Average Record Quality, is added only when CQ.AI Workspaces (Record Quality) is in the org.
+- **Average Audit Score** (Lou, 29 Dec 2026) is also added only with CQ.AI Workspaces: the five Audit Score fields moved
+  there, beside the audit workspaces (read access in CQ.AI Base).
 - Same `enablement` namespace as Workspaces. Component names must not repeat across the two packages, so the
   scorecard has its own style copy, `cqScorecardStyles`, and its own test helper, `CqScorecardTestAccess`.
 
@@ -39,6 +41,10 @@ in `force-app`; the main project's force-app no longer has it.
 ## Deploy to dev
 From the project folder: `.\deploy-scorecard.ps1`
 
+## Build org
+Versions are built from `config/cq16-fresh-def.json`: a version built from a snapshot can never be promoted.
+`cq16-snapshot-def.json` is for quick test orgs only.
+
 ## Package (not created yet)
 The Dev Hub has no "CQ.AI Site Scorecard" package yet. Before the first version:
 `sf package create --name "CQ.AI Site Scorecard" --package-type Managed --path force-app --target-dev-hub golden`
@@ -51,3 +57,12 @@ The Dev Hub has no "CQ.AI Site Scorecard" package yet. Before the first version:
 - **World map** in CRM Analytics: each Site at its GPS position, coloured by its score (the GPS field is on Site already).
 - **Target History**: a record for every target change (old and new value, who, when, why), for an audit trail.
 - **More measures** on the same calendar: nonconformances, audits (higher is better), and others.
+
+## Heavier and lighter months (Lou, 29 Dec 2026)
+
+A manager can say which months are heavier or lighter for a count measure (# of Complaints, # of NCs, # of Audit Findings), on the scorecard's **Heavier and lighter months** button. Each month is a percentage of a normal month and the twelve average 100, so the year's target stays the same. The **Balance** button keeps the months that were typed and shares the difference over the rest.
+
+- The same for every site. Averages, percentages and late counts keep a flat year.
+- A pattern (Measure Month Pattern) starts in a year and carries on until a later year has its own. Past years cannot be changed; choosing the current year scores it again.
+- Each Measure Result keeps the target it was scored against (Month Target) and the target up to that month (Target To Date). The forecast judges finished months on the share of the year they were expected to take.
+- With automatic targets the standard deviation is not changed: the bands move with the month's target.

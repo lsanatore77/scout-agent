@@ -27,7 +27,10 @@ public with sharing class CqMeasureJob implements Schedulable {
         public final Integer year;
         public final Date through;
         public YearRun(Integer year, Date through) { this.year = year; this.through = through; }
-        public void execute(QueueableContext ctx) { CqMeasureEngine.run(year, through); }
+        public void execute(QueueableContext ctx) {
+            CqMeasureEngine.run(year, through);
+            CqSiteScorecard.saveSummary(year);   // the Site records and each measure's course (Lou, 29 Dec 2026)
+        }
     }
 
     public static String scheduleMonthly() {

@@ -6,13 +6,19 @@
       "package": "CQ.AI Site Scorecard",
       "versionName": "Site Scorecard 1.0",
       "versionNumber": "1.0.0.NEXT",
-      "versionDescription": "Managed, enablement namespace. Site Scorecard: measures with yearly targets per manufacturing site (automatic from history by standard deviation, or typed by a manager), scored each month. Needs only ComplianceQuest 16; the Average Record Quality measure is added when CQ.AI Workspaces is installed.",
-      "definitionFile": "config/cq16-snapshot-def.json",
+      "versionDescription": "Managed, enablement namespace. Site Scorecard: measures with yearly targets per manufacturing site (automatic from history by standard deviation, or typed by a manager), scored each month. Needs only ComplianceQuest 16; the Average Record Quality and Average Audit Score measures are added when CQ.AI Workspaces is installed.",
+      "definitionFile": "config/cq16-fresh-def.json",
       "dependencies": [
         {
           "package": "ComplianceQuest@16.0.0"
         }
-      ]
+      ],
+      "apexTestAccess": {
+        "permissionSets": [
+          "CQAI_Scorecard_Viewer",
+          "CQAI_Scorecard_Manager"
+        ]
+      }
     }
   ],
   "packageAliases": {

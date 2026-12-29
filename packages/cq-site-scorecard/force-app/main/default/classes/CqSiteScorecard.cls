@@ -9,8 +9,11 @@ public with sharing class CqSiteScorecard {
         @AuraEnabled public String key; @AuraEnabled public String name; @AuraEnabled public String unit;
         @AuraEnabled public String direction; @AuraEnabled public Decimal weight; @AuraEnabled public String description;
         @AuraEnabled public Boolean isCount;      // counts take a manual target per year
+        @AuraEnabled public Boolean canPattern;   // may have heavier and lighter months (Lou, 29 Dec 2026)
+        @AuraEnabled public Boolean hasPattern;   // has them in the To year
     }
     public class Cell {
+        public Id targetId;                       // the Measure Target the course is saved on
         @AuraEnabled public String key;
         @AuraEnabled public String target;        // shown target, or a dash
         @AuraEnabled public Decimal targetValue;
@@ -58,6 +61,7 @@ public with sharing class CqSiteScorecard {
     public class Part {
         @AuraEnabled public String name; @AuraEnabled public String value;
         @AuraEnabled public Decimal points; @AuraEnabled public Decimal weight; @AuraEnabled public String color;
+        @AuraEnabled public String target;    // what the month was scored against
         @AuraEnabled public String dropped;   // Best month or Worst month: left out of the year score (the option is on)
     }
     public class Site {
@@ -132,10 +136,12 @@ public with sharing class CqSiteScorecard {
         if (c.canManage) { c.missingDefaults = CqMeasureSetup.missingDefaults(); }
         c.hasMeasures = !ms.isEmpty();
         Map<Id, Quality_Measure__c> byId = new Map<Id, Quality_Measure__c>(ms);
+        Map<Id, List<Decimal>> patterns = CqMonthPattern.factors(byId.keySet(), y2);
         for (Quality_Measure__c m : ms) {
             Measure x = new Measure();
             x.key = m.Measure_Key__c; x.name = m.Name; x.unit = m.Unit__c; x.direction = m.Direction__c; x.weight = m.Weight__c;
             x.description = m.Description__c; x.isCount = m.Kind__c == 'Count' || m.Kind__c == 'Late Count';
+            x.canPattern = m.Kind__c == 'Count'; x.hasPattern = x.canPattern && patterns.containsKey(m.Id);
             c.measures.add(x);
         }
         Set<Integer> calc = new Set<Integer>();
@@ -155,7 +161,7 @@ public with sharing class CqSiteScorecard {
         c.calculatedYears.sort();
         Date rStart = Date.newInstance(y1, 1, 1), rEnd = Date.newInstance(y2, 12, 1);
         Map<String, Map<Id, List<Measure_Result__c>>> results = new Map<String, Map<Id, List<Measure_Result__c>>>();
-        for (Measure_Result__c r : [SELECT Measure__c, Quality_Site__c, Period_Start__c, Value__c, Score__c, Weight__c, Color__c, Band__c
+        for (Measure_Result__c r : [SELECT Measure__c, Quality_Site__c, Period_Start__c, Value__c, Score__c, Weight__c, Color__c, Band__c, Month_Target__c
                                     FROM Measure_Result__c WHERE Measure__c IN :byId.keySet() AND Period_Start__c >= :rStart AND Period_Start__c <= :rEnd
                                     ORDER BY Period_Start__c]) {
             String sk = CqMeasureEngine.siteKeyOf(r.Quality_Site__c);
@@ -194,11 +200,11 @@ public with sharing class CqSiteScorecard {
                 cell.key = m.Measure_Key__c; cell.weight = m.Weight__c;
                 Measure_Target__c t = targets.containsKey(sn) ? targets.get(sn).get(m.Id) : null;
                 if (t != null) {
-                    cell.status = t.Status__c; cell.source = t.Source__c; cell.notes = t.Notes__c; cell.targetValue = t.Target__c;
+                    cell.targetId = t.Id; cell.status = t.Status__c; cell.source = t.Source__c; cell.notes = t.Notes__c; cell.targetValue = t.Target__c;
                     cell.method = t.Target_Method__c == null ? CqMeasureEngine.METHOD_AUTO : t.Target_Method__c;
                     cell.manualValue = t.Manual_Target__c; cell.ready = t.Ready_For_Automatic__c == true; cell.dataMonths = t.Data_Months__c;
                     Boolean isCount = m.Kind__c == 'Count' || m.Kind__c == 'Late Count';
-                    cell.target = t.Target__c == null ? '—' : show(t.Target__c, m.Unit__c) + (isCount ? ' / month' : '');
+                    cell.target = t.Target__c == null ? '—' : show(t.Target__c, m.Unit__c) + (isCount ? ' / month' + (m.Kind__c == 'Count' && patterns.containsKey(m.Id) ? ' on average' : '') : '');
                 } else { cell.target = '—'; cell.method = CqMeasureEngine.METHOD_AUTO; cell.ready = false; }
                 List<Measure_Result__c> rs = results.containsKey(sn) && results.get(sn).containsKey(m.Id) ? results.get(sn).get(m.Id) : new List<Measure_Result__c>();
                 List<Measure_Result__c> toYearRows = new List<Measure_Result__c>();
@@ -213,6 +219,7 @@ public with sharing class CqSiteScorecard {
                     Part part = new Part();
                     part.name = m.Name; part.value = show(r.Value__c, m.Unit__c); part.color = r.Color__c;
                     part.points = r.Score__c == null ? null : r.Score__c.setScale(1); part.weight = r.Weight__c;
+                    part.target = r.Month_Target__c == null ? null : m.Kind__c == 'Late Count' ? 'None late' : show(r.Month_Target__c, m.Unit__c);
                     part.dropped = dropped.get(ri);
                     if (!partsByMonth.containsKey(r.Period_Start__c)) { partsByMonth.put(r.Period_Start__c, new Map<Id, Part>()); }
                     partsByMonth.get(r.Period_Start__c).put(m.Id, part);
@@ -238,7 +245,7 @@ public with sharing class CqSiteScorecard {
                     for (Measure_Result__c r : toYearRows) { tot += r.Value__c == null ? 0 : r.Value__c; }
                     if (!toYearRows.isEmpty()) { cell.yearTotal = tot; cell.yearTotalText = show(tot, m.Unit__c) + (y2 == todayD.year() ? ' this year' : ' in ' + y2); }
                 }
-                Course co = courseOf(m, cell.targetValue, toYearRows);
+                Course co = courseOf(m, cell.targetValue, toYearRows, m.Kind__c == 'Count' ? patterns.get(m.Id) : null);
                 if (co != null) { cell.courseStatus = co.status; cell.courseNeeded = co.needed; cell.courseYtd = co.ytd; cell.courseForecast = co.forecast;
                                   cell.courseReachable = co.reachable; cell.courseNote = co.note; }
                 if (yN > 0) { cell.score = (ySum / yN).setScale(1); }
@@ -315,9 +322,7 @@ public with sharing class CqSiteScorecard {
         Integer y = year == null ? Date.today().year() : year;
         Date through = y == Date.today().year() ? Date.today() : Date.newInstance(y, 12, 1);
         CqMeasureEngine.run(y, through);
-        Card c = getScorecard(y);
-        if (y == todayD.year()) { refreshSites(c); }
-        return c;
+        return saveSummary(y);
     }
 
     /** Months a year needs, finished, before its best and worst are dropped: fewer would leave too little to judge. */
@@ -380,6 +385,23 @@ public with sharing class CqSiteScorecard {
         return getScorecardArea(fromYear, toYear, area);
     }
 
+    /**
+     * After a year is scored: saves each measure's course (On track, At risk, Off track) on its Measure Target, for reports
+     * and the CRM Analytics dashboard (Lou, 29 Dec 2026), and this year's scores on the Site records.
+     */
+    public static Card saveSummary(Integer year) {
+        Card c = getScorecard(year);
+        List<Measure_Target__c> ups = new List<Measure_Target__c>();
+        for (Site s : c.sites) {
+            for (Cell cell : s.cells) {
+                if (cell.targetId != null) { ups.add(new Measure_Target__c(Id = cell.targetId, Course_Status__c = cell.courseStatus)); }
+            }
+        }
+        if (!ups.isEmpty()) { update ups; }
+        if (year == todayD.year()) { refreshSites(c); }
+        return c;
+    }
+
     /** Puts this year's scores on each Site record (score, band, colour, on track / at risk / off track, when). */
     @TestVisible
     static void refreshSites(Card c) {
@@ -420,6 +442,34 @@ public with sharing class CqSiteScorecard {
         return recalculate(year);
     }
 
+    /** A count measure's heavier and lighter months for a year (Lou, 29 Dec 2026). */
+    @AuraEnabled
+    public static CqMonthPattern.View getMonthPattern(String measureKey, Integer year) {
+        return CqMonthPattern.viewOf(measureOf(measureKey), year);
+    }
+
+    /**
+     * Saves a count measure's heavier and lighter months, from the year given on, for every site (managers). This year is
+     * scored again at once; next year is used when its months are scored. percents: the twelve numbers as a JSON list.
+     */
+    @AuraEnabled
+    public static void saveMonthPattern(String measureKey, Integer year, String percents) {
+        requireManager();
+        try { CqMonthPattern.save(measureOf(measureKey), year, (List<Decimal>) JSON.deserialize(percents, List<Decimal>.class), todayD.year()); }
+        catch (CqMonthPattern.PatternException e) {
+            AuraHandledException a = new AuraHandledException(e.getMessage());
+            a.setMessage(e.getMessage());
+            throw a;
+        }
+        if (year == todayD.year()) { recalculate(year); }
+    }
+
+    static Quality_Measure__c measureOf(String key) {
+        List<Quality_Measure__c> ms = [SELECT Id, Measure_Key__c, Kind__c FROM Quality_Measure__c WHERE Measure_Key__c = :key LIMIT 1];
+        if (ms.isEmpty()) { throw new AuraHandledException('That measure was not found.'); }
+        return ms[0];
+    }
+
     /** The Site lookup for a site key sent by the screen (a Site Id, or Unassigned). */
     static Id siteOf(String site) {
         try { return CqMeasureEngine.siteIdOf(site); }
@@ -453,7 +503,11 @@ public with sharing class CqSiteScorecard {
      * KPI can no longer be reached. Months run from January.
      */
     @TestVisible
-    static Course courseOf(Quality_Measure__c m, Decimal target, List<Measure_Result__c> rs) {
+    static Course courseOf(Quality_Measure__c m, Decimal target, List<Measure_Result__c> rs) { return courseOf(m, target, rs, null); }
+
+    /** With heavier and lighter months, the finished months are judged on the share of the year they were expected to take. */
+    @TestVisible
+    static Course courseOf(Quality_Measure__c m, Decimal target, List<Measure_Result__c> rs, List<Decimal> pattern) {
         if (target == null || rs == null) { return null; }
         Boolean isCount = m.Kind__c == 'Count' || m.Kind__c == 'Late Count';
         Boolean better = m.Direction__c == CqMeasureEngine.HIGHER_BETTER;
@@ -475,9 +529,10 @@ public with sharing class CqSiteScorecard {
         Decimal pace;
         if (isCount) {
             Decimal total = doneSum + openSum;
-            if (finished > 0) { pace = doneSum / finished * 12; }
+            Decimal used = CqMonthPattern.through(pattern, finished);   // finished months, or their share of the year with a pattern
+            if (used > 0) { pace = doneSum / used * 12; }
             c.ytd = show(total, u) + ' so far' + (openSum > 0 ? ' (' + show(openSum, u) + ' this month)' : '')
-                + (finished > 0 ? ', target through ' + monthName(finished) + ' ' + show(target * finished, u) : '');
+                + (finished > 0 ? ', target through ' + monthName(finished) + ' ' + show(target * used, u) : '');
             c.forecast = pace == null ? 'Forecast after the first full month' : 'On pace for ' + show(pace, u) + ', year target ' + show(kpi, u);
             if (left > 0) { c.neededValue = (kpi - total) / left; }
             else { c.reachable = better ? total >= kpi : total <= kpi; }
@@ -518,7 +573,7 @@ public with sharing class CqSiteScorecard {
             String limitWord = better ? ' or more' : (isCount ? ' or fewer' : ' or less');
             c.needed = left == 1
                 ? monthName(12) + ': ' + show(c.neededValue, u) + limitWord          // only December left: no "per month" (Lou, 26 Dec 2026)
-                : 'Rest of year: ' + show(c.neededValue, u) + (isCount ? ' / month' : '') + limitWord;
+                : 'Rest of year: ' + (pattern == null ? '' : 'average ') + show(c.neededValue, u) + (isCount ? ' / month' : '') + limitWord;
         }
         return c;
     }

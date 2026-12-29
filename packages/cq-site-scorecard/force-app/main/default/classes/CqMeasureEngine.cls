@@ -297,7 +297,8 @@ public without sharing class CqMeasureEngine {
                                     WHERE Measure__c IN :byId.keySet() AND Year__c = :year]) {
             targets.get(t.Measure__c).add(t);
         }
-        for (Quality_Measure__c m : measures) { runMeasure(m, year, throughMonth, results.get(m.Id), targets.get(m.Id)); }
+        Map<Id, List<Decimal>> patterns = CqMonthPattern.factors(byId.keySet(), year);   // heavier and lighter months (Lou, 29 Dec 2026)
+        for (Quality_Measure__c m : measures) { runMeasure(m, year, throughMonth, results.get(m.Id), targets.get(m.Id), patterns.get(m.Id)); }
     }
 
     public static List<Quality_Measure__c> activeMeasures() {
@@ -309,7 +310,8 @@ public without sharing class CqMeasureEngine {
                 FROM Quality_Measure__c WHERE Active__c = true ORDER BY Order__c, Name];
     }
 
-    static void runMeasure(Quality_Measure__c m, Integer year, Date throughMonth, List<Measure_Result__c> storedRows, List<Measure_Target__c> storedTargets) {
+    static void runMeasure(Quality_Measure__c m, Integer year, Date throughMonth, List<Measure_Result__c> storedRows, List<Measure_Target__c> storedTargets,
+                           List<Decimal> pattern) {
         Integer lookback = m.Lookback_Months__c == null ? 12 : m.Lookback_Months__c.intValue();
         Integer minHist = m.Min_History_Months__c == null ? 6 : m.Min_History_Months__c.intValue();
         Date yearStart = Date.newInstance(year, 1, 1);
@@ -318,6 +320,7 @@ public without sharing class CqMeasureEngine {
         if (lastMonth > Date.newInstance(year, 12, 1)) { lastMonth = Date.newInstance(year, 12, 1); }
         Boolean isCount = m.Kind__c == 'Count' || m.Kind__c == 'Late Count';
         Boolean higherBetter = m.Direction__c == HIGHER_BETTER;
+        if (m.Kind__c != 'Count') { pattern = null; }   // averages, rates and late counts keep a flat year
 
         Map<String, Map<Date, Agg>> data = collect(m, lookStart, lastMonth.addMonths(1).addDays(-1));
         Set<String> hadAudit = (isCount && m.Solution__c == CqMeasureSetup.SOLUTION_AUDIT) ? auditMonths(lookStart, lastMonth) : null;
@@ -401,15 +404,20 @@ public without sharing class CqMeasureEngine {
                 t.SD__c = null; t.Band1__c = null; t.Band2__c = null; t.Band3__c = null;
                 t.Notes__c = 'Only ' + history.size() + ' of ' + minHist + ' months of history before ' + year + '. Switch to Manual to start scoring now.';
             }
+            if (pattern != null && t.Target__c != null) { t.Notes__c += ' Heavier and lighter months applied.'; }
             targetRows.add(t);
             // score this year's months
             for (Measure_Result__c r : rows) {
                 if (r.Period_Start__c < yearStart) { continue; }
-                if (t.Status__c == ST_COLLECTING || t.Target__c == null) { r.Score__c = null; r.Band__c = 'Not scored'; r.Color__c = null; continue; }
+                if (t.Status__c == ST_COLLECTING || t.Target__c == null) { r.Score__c = null; r.Band__c = 'Not scored'; r.Color__c = null; r.Month_Target__c = null; r.Target_To_Date__c = null; continue; }
+                Integer moNo = r.Period_Start__c.month();
+                Decimal monthTarget = pattern == null ? t.Target__c : t.Target__c * pattern[moNo - 1];
+                r.Month_Target__c = monthTarget.setScale(4);
+                r.Target_To_Date__c = isCount ? (t.Target__c * CqMonthPattern.through(pattern, moNo)).setScale(4) : r.Month_Target__c;
                 Scored sc = m.Kind__c == 'Late Count' ? scoreLate(r.Value__c, m.Weight__c)
                     : (t.Source__c == SRC_MANUAL || m.Model__c != MODEL_SD)
-                    ? scoreBucket(r.Value__c, t.Target__c, higherBetter, m.Weight__c, m)
-                    : scoreSD(r.Value__c, t.Target__c, t.SD__c, higherBetter, m.Weight__c, m);
+                    ? scoreBucket(r.Value__c, monthTarget, higherBetter, m.Weight__c, m)
+                    : scoreSD(r.Value__c, monthTarget, t.SD__c, higherBetter, m.Weight__c, m);
                 r.Band__c = sc.band; r.Color__c = sc.color; r.Share__c = sc.share;
                 r.Deduction__c = sc.deduction.setScale(4); r.Score__c = sc.score.setScale(4); r.Scored_On__c = Datetime.now();
             }

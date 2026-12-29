@@ -11,12 +11,20 @@
  *   - what is wrong, in words: the measures Off track or At risk, naming the worst;
  *   - records with no site this year, which never count for any site.
  * Each site opens the Site Scorecard with that site open (tab state c__site), in the area of its first warning (c__area).
+ *
+ * @NamespaceAccessible: Workspaces is another package in the same namespace, and a package's public Apex is hidden from
+ * other packages without it (the Home would silently show no card).
  */
+@NamespaceAccessible
 public with sharing class CqScorecardSummary implements Callable {
     public static final String SUMMARY_ACTION = 'summary';
     public static final Integer MAX_SITES = 5;
     @TestVisible static Date todayD = Date.today();
 
+    @NamespaceAccessible
+    public CqScorecardSummary() { }
+
+    @NamespaceAccessible
     public Object call(String action, Map<String, Object> args) {
         if (action != SUMMARY_ACTION) { return null; }
         return summary();

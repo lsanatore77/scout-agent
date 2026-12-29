@@ -1,0 +1,275 @@
+{
+  "label": "CQ.AI Site Scorecard",
+  "name": "CQAI_Site_Scorecard",
+  "description": "Joins Measure Results with their measure, site and target into the CQ.AI Site Scorecard dataset.",
+  "definition": {
+    "Active_Measures": {
+      "action": "filter",
+      "parameters": {
+        "filter": "Measure.Active__c:EQ:true",
+        "source": "Add_Target"
+      }
+    },
+    "Add_Measure": {
+      "action": "augment",
+      "parameters": {
+        "left": "Load_Results",
+        "left_key": [
+          "Measure__c"
+        ],
+        "operation": "LookupSingleValue",
+        "relationship": "Measure",
+        "right": "Load_Measures",
+        "right_key": [
+          "Id"
+        ],
+        "right_select": [
+          "Name",
+          "Measure_Key__c",
+          "Solution__c",
+          "Kind__c",
+          "Unit__c",
+          "Direction__c",
+          "Order__c",
+          "Active__c"
+        ]
+      }
+    },
+    "Add_Site": {
+      "action": "augment",
+      "parameters": {
+        "left": "Add_Measure",
+        "left_key": [
+          "Quality_Site__c"
+        ],
+        "operation": "LookupSingleValue",
+        "relationship": "Site",
+        "right": "Load_Sites",
+        "right_key": [
+          "Id"
+        ],
+        "right_select": [
+          "Name",
+          "Active__c",
+          "GPS__Latitude__s",
+          "GPS__Longitude__s",
+          "Score__c",
+          "Score_Year__c"
+        ]
+      }
+    },
+    "Add_Target": {
+      "action": "augment",
+      "parameters": {
+        "left": "Add_Site",
+        "left_key": [
+          "Measure_Target__c"
+        ],
+        "operation": "LookupSingleValue",
+        "relationship": "Target",
+        "right": "Load_Targets",
+        "right_key": [
+          "Id"
+        ],
+        "right_select": [
+          "Target__c",
+          "Status__c",
+          "Target_Method__c",
+          "Year__c",
+          "Course_Status__c"
+        ]
+      }
+    },
+    "Labels": {
+      "action": "computeExpression",
+      "parameters": {
+        "computedFields": [
+          {
+            "label": "Site",
+            "name": "Site_Name",
+            "saqlExpression": "coalesce('Site.Name', \"Unassigned\")",
+            "type": "Text"
+          },
+          {
+            "label": "Area",
+            "name": "Area",
+            "saqlExpression": "coalesce('Measure.Solution__c', \"Complaint Management\")",
+            "type": "Text"
+          },
+          {
+            "label": "Year",
+            "name": "Score_Year_Label",
+            "saqlExpression": "date_to_string(toDate('Period_Start__c_sec_epoch'), \"yyyy\")",
+            "type": "Text"
+          },
+          {
+            "label": "Month",
+            "name": "Month_Name",
+            "saqlExpression": "date_to_string(toDate('Period_Start__c_sec_epoch'), \"MMM\")",
+            "type": "Text"
+          },
+          {
+            "label": "Month Number",
+            "name": "Month_No",
+            "precision": 4,
+            "saqlExpression": "string_to_number(date_to_string(toDate('Period_Start__c_sec_epoch'), \"MM\"))",
+            "scale": 0,
+            "type": "Numeric"
+          },
+          {
+            "label": "On or Off Track",
+            "name": "Course",
+            "saqlExpression": "coalesce('Target.Course_Status__c', \"No verdict\")",
+            "type": "Text"
+          },
+          {
+            "label": "Is a Count",
+            "name": "Is_Count",
+            "precision": 2,
+            "saqlExpression": "case when 'Measure.Kind__c' in [\"Count\", \"Late Count\"] then 1 else 0 end",
+            "scale": 0,
+            "type": "Numeric"
+          }
+        ],
+        "mergeWithSource": true,
+        "source": "Active_Measures"
+      }
+    },
+    "Load_Measures": {
+      "action": "sfdcDigest",
+      "parameters": {
+        "fields": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Name"
+          },
+          {
+            "name": "Measure_Key__c"
+          },
+          {
+            "name": "Solution__c"
+          },
+          {
+            "name": "Kind__c"
+          },
+          {
+            "name": "Unit__c"
+          },
+          {
+            "name": "Direction__c"
+          },
+          {
+            "name": "Order__c"
+          },
+          {
+            "name": "Active__c"
+          }
+        ],
+        "object": "Quality_Measure__c"
+      }
+    },
+    "Load_Results": {
+      "action": "sfdcDigest",
+      "parameters": {
+        "fields": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Measure__c"
+          },
+          {
+            "name": "Quality_Site__c"
+          },
+          {
+            "name": "Measure_Target__c"
+          },
+          {
+            "name": "Period_Start__c"
+          },
+          {
+            "name": "Value__c"
+          },
+          {
+            "name": "Score__c"
+          },
+          {
+            "name": "Weight__c"
+          },
+          {
+            "name": "Color__c"
+          },
+          {
+            "name": "Band__c"
+          }
+        ],
+        "object": "Measure_Result__c"
+      }
+    },
+    "Load_Sites": {
+      "action": "sfdcDigest",
+      "parameters": {
+        "fields": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Name"
+          },
+          {
+            "name": "Active__c"
+          },
+          {
+            "name": "GPS__Latitude__s"
+          },
+          {
+            "name": "GPS__Longitude__s"
+          },
+          {
+            "name": "Score__c"
+          },
+          {
+            "name": "Score_Year__c"
+          }
+        ],
+        "object": "Quality_Site__c"
+      }
+    },
+    "Load_Targets": {
+      "action": "sfdcDigest",
+      "parameters": {
+        "fields": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Target__c"
+          },
+          {
+            "name": "Status__c"
+          },
+          {
+            "name": "Target_Method__c"
+          },
+          {
+            "name": "Year__c"
+          },
+          {
+            "name": "Course_Status__c"
+          }
+        ],
+        "object": "Measure_Target__c"
+      }
+    },
+    "Register": {
+      "action": "sfdcRegister",
+      "parameters": {
+        "alias": "CQAI_Site_Scorecard",
+        "name": "CQ.AI Site Scorecard",
+        "source": "Labels"
+      }
+    }
+  }
+}

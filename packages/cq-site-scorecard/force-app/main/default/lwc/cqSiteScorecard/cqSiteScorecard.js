@@ -6,6 +6,9 @@ import setupMeasures from '@salesforce/apex/CqSiteScorecard.setupMeasures';
 import setManualTarget from '@salesforce/apex/CqSiteScorecard.setManualTarget';
 import setTargetMethod from '@salesforce/apex/CqSiteScorecard.setTargetMethod';
 import setDropBestWorst from '@salesforce/apex/CqSiteScorecard.setDropBestWorst';
+import getMonthPattern from '@salesforce/apex/CqSiteScorecard.getMonthPattern';
+import saveMonthPattern from '@salesforce/apex/CqSiteScorecard.saveMonthPattern';
+import { MONTHS, average, balance, isBalanced, isValid } from './monthPattern';
 
 /**
  * Site Scorecard (Lou, 21 Dec 2026): one row per manufacturing site, its score for the year, and per measure the latest
@@ -279,6 +282,7 @@ export default class CqSiteScorecard extends LightningElement {
             key: prefix + 'part' + i,
             name: t.name,
             value: t.value || '—',
+            target: t.target || '—',
             // a value but no target yet: not scored; nothing that month: a dash
             points: t.points !== undefined && t.points !== null ? this.num(t.points) + ' / ' + this.num(t.weight)
                 : t.value === 'No data' ? '—' : 'not scored (no target yet)',
@@ -404,6 +408,82 @@ export default class CqSiteScorecard extends LightningElement {
         } catch (e) { this.error = this.msg(e); }
         this.busy = false;
     }
+    // ------------------------------------------------ heavier and lighter months (Lou, 29 Dec 2026)
+    pattern;   // the open pop-up: { measureKey, year, values (as typed), typed, setBy, fromYear, error, saving }
+
+    get patternMeasures() { return this.measures.filter((m) => m.canPattern); }
+    get showPatternButton() { return this.canManage && this.patternMeasures.length > 0; }
+    async openPattern() {
+        // next year unless it is still January: this year's scores are already in use
+        const year = new Date().getMonth() === 0 ? this.thisYear : this.thisYear + 1;
+        await this.loadPattern(this.patternMeasures[0].key, year);
+    }
+    async loadPattern(measureKey, year) {
+        this.busy = true; this.notice = undefined;
+        try {
+            const v = await getMonthPattern({ measureKey, year });
+            this.pattern = { measureKey, year, values: v.percents.map(String), typed: [], setBy: v.setBy, fromYear: v.fromYear, changed: false };
+            this.error = undefined;
+        } catch (e) { this.error = this.msg(e); }
+        this.busy = false;
+    }
+    closePattern() { this.pattern = undefined; }
+    patternKey(event) { if (event.key === 'Escape') { this.closePattern(); } }
+    pickPatternMeasure(event) { this.loadPattern(event.target.value, this.pattern.year); }
+    pickPatternYear(event) { this.loadPattern(this.pattern.measureKey, Number(event.target.value)); }
+    typePercent(event) {
+        const i = Number(event.target.dataset.i);
+        const values = this.pattern.values.slice();
+        values[i] = event.target.value;
+        const typed = this.pattern.typed.includes(i) ? this.pattern.typed : [...this.pattern.typed, i];
+        this.pattern = { ...this.pattern, values, typed, changed: true, error: undefined };
+    }
+    get patternNumbers() { return this.pattern.values.map((v) => (v === '' || v === null || v === undefined ? NaN : Number(v))); }
+    balancePattern() {
+        const values = balance(this.patternNumbers, new Set(this.pattern.typed)).map(String);
+        this.pattern = { ...this.pattern, values, changed: true, error: undefined };
+    }
+    resetPattern() { this.pattern = { ...this.pattern, values: MONTHS.map(() => '100'), typed: [], changed: true, error: undefined }; }
+    get patternView() {
+        const p = this.pattern;
+        if (!p) { return undefined; }
+        const xs = this.patternNumbers;
+        const valid = isValid(xs), even = valid && isBalanced(xs);
+        const avg = valid ? Math.round(average(xs) * 10) / 10 : null;
+        const m = this.patternMeasures.find((x) => x.key === p.measureKey) || {};
+        return {
+            measures: this.patternMeasures.map((x) => ({ key: x.key, name: x.name, selected: x.key === p.measureKey })),
+            years: [this.thisYear, this.thisYear + 1].map((y) => ({ value: y, label: String(y), selected: y === p.year })),
+            months: MONTHS.map((label, i) => ({
+                key: label, i, label, value: p.values[i],
+                cls: 'pmonth' + (xs[i] > 100 ? ' heavy' : xs[i] < 100 ? ' light' : ''),
+                hint: xs[i] > 100 ? 'Heavier' : xs[i] < 100 ? 'Lighter' : 'Normal',
+                aria: label + ', percent of a normal month'
+            })),
+            avgText: !valid ? 'Give every month a number from 0 to 500.' : even ? 'Average 100%. The year\'s target stays the same.'
+                : 'Average ' + avg + '%. It needs to be 100%.',
+            avgCls: 'cq-msg pavg ' + (even ? 'pos' : 'warn'),
+            showBalance: valid && !even,
+            cannotSave: this.busy || !even || !p.changed,
+            thisYearNote: p.year === this.thisYear ? 'Saving scores ' + this.thisYear + ' again, so months already scored may change.' : '',
+            setBy: p.setBy ? p.setBy + (p.fromYear !== p.year ? ' for ' + p.fromYear + ', and still used in ' + p.year : '') + '.' : 'Not set yet: every month is a normal month.',
+            scope: (m.name || '') + ' at every site, from ' + p.year + ' until you change it.',
+            error: p.error
+        };
+    }
+    async savePattern() {
+        const p = this.pattern;
+        const name = (this.patternMeasures.find((x) => x.key === p.measureKey) || {}).name;
+        this.busy = true;
+        try {
+            await saveMonthPattern({ measureKey: p.measureKey, year: p.year, percents: JSON.stringify(this.patternNumbers) });
+            this.pattern = undefined;
+            await this.load();
+            this.notice = 'Heavier and lighter months saved for ' + name + ', from ' + p.year + '.';
+        } catch (e) { this.pattern = { ...p, error: this.msg(e) }; }
+        this.busy = false;
+    }
+
     draft(event) { this.drafts = { ...this.drafts, [event.target.dataset.key]: event.target.value }; }
     saveOnEnter(event) { if (event.key === 'Enter') { event.preventDefault(); this.saveTarget(event); } }
     async chooseMethod(event) {

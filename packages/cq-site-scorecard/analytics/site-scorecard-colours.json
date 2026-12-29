@@ -1,0 +1,25 @@
+{
+  "dimensions": [
+    {
+      "field": "Course",
+      "label": "On or Off Track",
+      "members": [
+        {
+          "member": "On track",
+          "label": "On track",
+          "color": "#2E844A"
+        },
+        {
+          "member": "At risk",
+          "label": "At risk",
+          "color": "#FE9339"
+        },
+        {
+          "member": "Off track",
+          "label": "Off track",
+          "color": "#BA0517"
+        }
+      ]
+    }
+  ]
+}

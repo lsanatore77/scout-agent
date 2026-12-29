@@ -194,12 +194,14 @@ private class CqMeasureEngineTest {
         CqSiteScorecard.Card card = CqSiteScorecard.setManualTarget('T_COUNT', sid('Chicago'), y, 12);   // 12 a year = 1 a month
         Test.stopTest();
 
-        Measure_Target__c t = [SELECT Status__c, Source__c, Target__c, Target_Method__c, Ready_For_Automatic__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_COUNT|' + sid('Chicago') + '|' + y)];
+        Measure_Target__c t = [SELECT Status__c, Source__c, Target__c, Target_Method__c, Ready_For_Automatic__c, Course_Status__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_COUNT|' + sid('Chicago') + '|' + y)];
         System.assertEquals('Baseline', t.Status__c, 'not enough history yet');
         System.assertEquals('Manual', t.Source__c);
         System.assertEquals('Manual', t.Target_Method__c);
         near(1, t.Target__c, 'a count target is per year, spread over 12 months');
         System.assertEquals(false, t.Ready_For_Automatic__c);
+        System.assertEquals(card.sites[0].cells[0].courseStatus, t.Course_Status__c, 'the course is saved as the scorecard shows it (Lou, 29 Dec 2026)');
+        if (Date.today().month() > 1) { System.assertNotEquals(null, t.Course_Status__c, 'a finished month gives a course'); }
         Measure_Result__c jan = [SELECT Score__c, Band__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_COUNT|' + sid('Chicago') + '|' + y + '-01')];
         near(0, jan.Score__c, '2 against a target of 1 is 100% over');
         System.assertEquals(1, card.sites.size());
@@ -352,6 +354,99 @@ private class CqMeasureEngineTest {
         System.assertEquals(null, CqSiteScorecard.courseOf(cnt, perMonth, new List<Measure_Result__c>()), 'no months yet');
     }
 
+    // ---------------------------------------------------------------- heavier and lighter months (Lou, 29 Dec 2026)
+
+    /** 100 everywhere but the months given. */
+    static List<Decimal> months(Map<Integer, Decimal> some) {
+        List<Decimal> out = new List<Decimal>();
+        for (Integer i = 1; i <= 12; i++) { out.add(some.containsKey(i) ? some.get(i) : 100); }
+        return out;
+    }
+
+    static String refusal(String key, Integer year, List<Decimal> pct) {
+        try { CqSiteScorecard.saveMonthPattern(key, year, JSON.serialize(pct)); return null; }
+        catch (AuraHandledException e) { return e.getMessage(); }
+    }
+
+    @IsTest
+    static void aHeavyMonthGetsAHigherTargetAndTheYearStaysTheSame() {
+        Integer y = Date.today().year();
+        List<Measure_Result__c> rows = new List<Measure_Result__c>();
+        for (Integer i = 0; i < 3; i++) { rows.add(qs('Dallas', Date.newInstance(y, 1, 3), 80, i)); }   // three in January
+        insert rows;
+        Quality_Measure__c avg = measure('T_AVG', 'Average Value');
+        avg.Value_Field__c = 'Score__c';
+        insert new List<Quality_Measure__c>{ measure('T_COUNT', 'Count'), avg };
+        String janKey = 'T_COUNT|' + sid('Dallas') + '|' + y + '-01';
+        CqSiteScorecard.setManualTarget('T_COUNT', sid('Dallas'), y, 24);                               // 24 a year, 2 a month
+        Measure_Result__c before = [SELECT Score__c, Month_Target__c, Target_To_Date__c FROM Measure_Result__c WHERE Unique_Key__c = :janKey];
+        near(2, before.Month_Target__c, 'flat: every month gets a twelfth');
+        System.assert(before.Score__c < 50, 'three against two is over');
+
+        Test.startTest();
+        System.assertEquals(100, CqSiteScorecard.getMonthPattern('T_COUNT', y).percents[0], 'nothing set: every month is 100');
+        List<Decimal> pct = months(new Map<Integer, Decimal>{ 1 => 150, 2 => 50 });
+        CqSiteScorecard.saveMonthPattern('T_COUNT', y, JSON.serialize(pct));
+        Test.stopTest();
+
+        Measure_Result__c jan = [SELECT Score__c, Month_Target__c, Target_To_Date__c FROM Measure_Result__c WHERE Unique_Key__c = :janKey];
+        near(3, jan.Month_Target__c, 'January at 150%');
+        near(3, jan.Target_To_Date__c, 'through January');
+        near(50, jan.Score__c, 'three against three is on target');
+        near(2, [SELECT Target__c FROM Measure_Target__c WHERE Unique_Key__c = :('T_COUNT|' + sid('Dallas') + '|' + y)].Target__c, 'the site\'s own target is unchanged');
+        for (Measure_Result__c r : [SELECT Period_Start__c, Target_To_Date__c FROM Measure_Result__c WHERE Measure__r.Measure_Key__c = 'T_COUNT' AND Period_Start__c > :Date.newInstance(y, 1, 1)]) {
+            near(2 * r.Period_Start__c.month(), r.Target_To_Date__c, 'the heavy and the light month even out from February on');
+        }
+        CqMonthPattern.View v = CqSiteScorecard.getMonthPattern('T_COUNT', y + 1);
+        System.assertEquals(y, v.fromYear, 'the next year uses it too');
+        System.assertEquals(150, v.percents[0]);
+        System.assert(v.setBy.startsWith('Set by ' + UserInfo.getName()), v.setBy);
+        System.assertEquals(null, CqSiteScorecard.getMonthPattern('T_COUNT', y - 1).fromYear, 'last year is not changed');
+        CqSiteScorecard.Card card = CqSiteScorecard.getScorecard(y);
+        for (CqSiteScorecard.Measure m : card.measures) {
+            System.assertEquals(m.key == 'T_COUNT', m.canPattern, 'counts only');
+            System.assertEquals(m.key == 'T_COUNT', m.hasPattern);
+        }
+    }
+
+    @IsTest
+    static void nextYearsPatternLeavesThisYearAlone() {
+        Integer y = Date.today().year();
+        insert qs('Dallas', Date.newInstance(y, 1, 3), 80, 1);
+        insert new List<Quality_Measure__c>{ measure('T_COUNT', 'Count'), measure('T_LATE', 'Late Count') };
+        List<Decimal> pct = months(new Map<Integer, Decimal>{ 10 => 120, 2 => 80 });
+        Test.startTest();
+        CqSiteScorecard.saveMonthPattern('T_COUNT', y + 1, JSON.serialize(pct));
+        CqSiteScorecard.setManualTarget('T_COUNT', sid('Dallas'), y, 12);
+        near(1, [SELECT Month_Target__c FROM Measure_Result__c WHERE Unique_Key__c = :('T_COUNT|' + sid('Dallas') + '|' + y + '-01')].Month_Target__c, 'this year is still flat');
+        System.assertEquals(false, CqSiteScorecard.getScorecard(y).measures[0].hasPattern);
+        Test.stopTest();
+        System.assertEquals(y + 1, CqSiteScorecard.getMonthPattern('T_COUNT', y + 1).fromYear);
+
+        System.assert(refusal('T_COUNT', y - 1, pct).contains('Past years'), 'a past year');
+        System.assert(refusal('T_COUNT', y + 1, months(new Map<Integer, Decimal>{ 10 => 160 })).contains('average 105.0%'), 'does not average 100');
+        System.assert(refusal('T_COUNT', y + 1, months(new Map<Integer, Decimal>{ 10 => -20, 2 => 220 })).contains('from 0 to'), 'below zero');
+        System.assert(refusal('T_COUNT', y + 1, new List<Decimal>{ 100 }).contains('all twelve'), 'one month only');
+        System.assert(refusal('T_LATE', y + 1, pct).contains('Only count'), 'late is late in any month');
+    }
+
+    @IsTest
+    static void theForecastAllowsForABusySeason() {
+        Integer y = Date.today().year();
+        Quality_Measure__c cnt = new Quality_Measure__c(Kind__c = 'Count', Direction__c = 'Higher is worse', Unit__c = 'NCs');
+        CqSiteScorecard.todayD = Date.newInstance(y, 3, 1);
+        List<Measure_Result__c> busyStart = new List<Measure_Result__c>{ mr(y, 1, 15), mr(y, 2, 15) };     // target 10 a month
+        System.assertEquals('Off track', CqSiteScorecard.courseOf(cnt, 10, busyStart).status, 'flat: on pace for 180');
+        List<Decimal> f = new List<Decimal>{ 1.5, 1.5, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9 };
+        CqSiteScorecard.Course c = CqSiteScorecard.courseOf(cnt, 10, busyStart, f);
+        System.assertEquals('On track', c.status, 'the busy months were expected');
+        near(120, c.forecastValue, '30 is what the first two months should take');
+        near(9, c.neededValue, '90 left over ten lighter months');
+        System.assertEquals('Rest of year: average 9 NCs / month or fewer', c.needed);
+        System.assert(c.ytd.endsWith('target through Feb 30 NCs'), c.ytd);
+        near(3, CqMonthPattern.through(null, 3), 'a flat year');
+    }
+
     // ---------------------------------------------------------------- the six complaint measures, setup, screen and job
 
     @IsTest
@@ -365,7 +460,7 @@ private class CqMeasureEngineTest {
         Test.startTest();
         Integer complaintMeasures = CqMeasureSetup.hasRecordQuality() ? 6 : 5;     // six only with CQ.AI Workspaces' Record Quality
         Integer ncMeasures = CqMeasureSetup.hasNcRecordQuality() ? 5 : 4;          // five with Workspaces' NC Record Quality (27 Dec)
-        Integer auditMeasures = 6;                                                  // internal Audits (Lou, 27 Dec 2026)
+        Integer auditMeasures = CqMeasureSetup.hasAuditScore() ? 6 : 5;                                                  // internal Audits (Lou, 27 Dec 2026)
         Integer expected = complaintMeasures + ncMeasures + auditMeasures;          // and the Nonconformance ones (Lou, 26 Dec 2026)
         // where it was made: through the lot's batch when that link exists, else the complaint's own field (Lou, 26 Dec 2026)
         System.assertEquals(CqMeasureSetup.lotHasBatch() ? 'compliancequest__SQX_Lot_Info__r.Batch__r.cqext__CQEBR_Location__r.Quality_Site__c'
@@ -402,7 +497,9 @@ private class CqMeasureEngineTest {
         System.assertEquals(new List<String>{ 'Complaint Management', 'Nonconformance', 'Audits' }, card.areas);
         CqSiteScorecard.Card audits = CqSiteScorecard.getScorecardArea(y, y, 'Audits');
         System.assertEquals(auditMeasures, audits.measures.size());
-        System.assertEquals('audit scores too low', CqScorecardSummary.phrase(audits.measures[auditMeasures - 1]));
+        if (CqMeasureSetup.hasAuditScore()) {
+            System.assertEquals('audit scores too low', CqScorecardSummary.phrase(audits.measures[auditMeasures - 1]));
+        }
         System.assertEquals(true, CqMeasureEngine.isDateTime('compliancequest__SQX_Finding__c', 'CreatedDate'));
         System.assertEquals(false, CqMeasureEngine.isDateTime('compliancequest__SQX_Audit__c', 'compliancequest__End_Date__c'));
         System.assertEquals(null, CqMeasureEngine.isDateTime('compliancequest__SQX_Finding__c', 'compliancequest__SQX_Audit__r.Name'));

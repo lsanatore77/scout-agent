@@ -88,3 +88,16 @@
 .fact + .fact { color: var(--cq-muted); }
 .fact.note { color: var(--cq-ink); font-weight: 600; }
 .verdict { white-space: nowrap; }
+
+/* heavier and lighter months (29 Dec 2026) */
+.ppick { display: flex; flex-wrap: wrap; gap: var(--cq-s3); }
+.pnote { margin: 0; }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: var(--cq-s2); }
+.pmonth { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--cq-line); border-radius: 8px; background: var(--cq-bg); }
+.pmonth.heavy, .pmonth.light { border-color: var(--cq-link); }
+.plabel { font-size: var(--cq-fs-meta); font-weight: 600; color: var(--cq-ink); }
+.pbox { display: flex; align-items: center; gap: 4px; font-size: var(--cq-fs-meta); color: var(--cq-muted); }
+.pbox input { width: 100%; min-width: 0; font: inherit; font-size: var(--cq-fs-para); padding: 4px 6px; border: 1px solid var(--cq-line-field); border-radius: 6px; color: var(--cq-ink); background: var(--cq-bg); }
+.phint { font-size: var(--cq-fs-sm); color: var(--cq-muted); }
+.pavg { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--cq-s2); }
+.preset { margin-right: auto; }

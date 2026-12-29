@@ -97,13 +97,27 @@ public with sharing class CqMeasureSetup {
             FINDING, 'compliancequest__Due_Date_Response__c', FINDING_SITE, INTERNAL_FINDING + ' AND compliancequest__Response_Required__c = true');
         resp.Due_Field__c = 'compliancequest__Due_Date_Response__c'; resp.Done_Field__c = 'compliancequest__Completion_Date_Response__c';
         ms.add(resp);
+        if (hasAuditScore()) { ms.add(auditScore()); }   // the Audit Score field is a CQ.AI Workspaces field
+        for (Quality_Measure__c m : ms) { m.Solution__c = SOLUTION_AUDIT; }
+        return ms;
+    }
+
+    static Quality_Measure__c auditScore() {
         Quality_Measure__c score = base('Audit_Score', 'Average Audit Score', 26, 'Average Value', 'points',
             'Average Audit Score (percent of answered checklist questions passed) of internal audits completed that month. Higher is better.',
             AUDIT, 'compliancequest__Completion_Date__c', AUDIT_SITE, INTERNAL_AUDIT + ' AND compliancequest__Status__c IN (\'Complete\', \'Closed\')');
         score.Value_Field__c = 'Audit_Score__c'; score.Direction__c = 'Higher is better'; score.Min_SD__c = 2;
-        ms.add(score);
-        for (Quality_Measure__c m : ms) { m.Solution__c = SOLUTION_AUDIT; }
-        return ms;
+        return score;
+    }
+
+    /** True when CQ.AI Workspaces' Audit Score field is on the audit (Lou, 29 Dec 2026: the field moved there, beside the
+     *  audit workspaces). Read by name, so the scorecard installs without Workspaces. */
+    @TestVisible
+    static Boolean hasAuditScore() {
+        Map<String, Schema.SObjectField> f = Schema.SObjectType.compliancequest__SQX_Audit__c.fields.getMap();
+        List<String> parts = String.valueOf(CqMeasureSetup.class).split('\\.');
+        String ns = parts.size() > 1 ? parts[0].toLowerCase() + '__' : '';
+        return f.containsKey(ns + 'audit_score__c') || f.containsKey('audit_score__c');
     }
 
     // ---------------------------------------------------------------- Nonconformance (Lou, 26 Dec 2026)

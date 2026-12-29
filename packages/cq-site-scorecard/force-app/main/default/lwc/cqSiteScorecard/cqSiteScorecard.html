@@ -30,6 +30,9 @@
                     </label>
                     <button class="cq-btn-outline" onclick={doRecalcCurrent} disabled={busy}>{currentLabel}</button>
                     <button class="cq-btn-outline" onclick={askPrevious} disabled={noPreviousYears}>Recalculate previous years</button>
+                    <template if:true={showPatternButton}>
+                        <button class="cq-btn-outline" onclick={openPattern} disabled={busy}>Heavier and lighter months</button>
+                    </template>
                     <template if:true={hasMissingDefaults}>
                         <button class="cq-btn-outline" onclick={doSetup} disabled={busy}>{addDefaultsLabel}</button>
                     </template>
@@ -133,10 +136,10 @@
                                                 <span class="mdtitle">{r.monthDetail.title}</span>
                                                 <template if:true={r.monthDetail.hasRows}>
                                                     <table class="cq-tbl mparts">
-                                                        <thead><tr><th scope="col">Measure</th><th scope="col">Result</th><th scope="col" class="num">Points</th></tr></thead>
+                                                        <thead><tr><th scope="col">Measure</th><th scope="col">Result</th><th scope="col">Month's target</th><th scope="col" class="num">Points</th></tr></thead>
                                                         <tbody>
                                                             <template for:each={r.monthDetail.rows} for:item="t">
-                                                                <tr key={t.key}><td>{t.name}</td><td><span class={t.cls}>{t.value}</span></td><td class="num">{t.points}<template if:true={t.dropped}><span class="dropped">{t.dropped}</span></template></td></tr>
+                                                                <tr key={t.key}><td>{t.name}</td><td><span class={t.cls}>{t.value}</span></td><td class="nowrap">{t.target}</td><td class="num">{t.points}<template if:true={t.dropped}><span class="dropped">{t.dropped}</span></template></td></tr>
                                                             </template>
                                                         </tbody>
                                                     </table>
@@ -196,6 +199,51 @@
                 </tbody>
             </table></div>
             <p class="legend"><span class="cq-pill pos">&#10003; On track</span> <span class="cq-pill warn">! At risk</span> (within 10%) <span class="cq-pill crit">&#10005; Off track</span> each measure, for the year to date; a measure with no finished month yet is judged on its latest month and says so. <span class="cq-pill crit">&#10005; Target missed for the year</span> the year's allowance is used up and no month can bring it back. In the monthly score, late counts are never green: 0 late is full points, 1 late half, 2 or more none. The site score is out of 100: 85 and up Strong, 70 to 84 Good, under 70 Needs work.</p>
+        </template>
+
+        <!-- heavier and lighter months (Lou, 29 Dec 2026) -->
+        <template if:true={patternView}>
+            <div class="cq-modal-back" onkeydown={patternKey}>
+                <section class="cq-modal" role="dialog" aria-modal="true" aria-labelledby="pattern-head">
+                    <header class="cq-modal-head"><h2 id="pattern-head" class="cq-modal-title">Heavier and lighter months</h2><button class="cq-modal-x" aria-label="Close" onclick={closePattern}>&times;</button></header>
+                    <div class="cq-modal-body">
+                        <div class="ppick">
+                            <label class="yearpick">Measure
+                                <select onchange={pickPatternMeasure} aria-label="Measure" disabled={busy}>
+                                    <template for:each={patternView.measures} for:item="m"><option key={m.key} value={m.key} selected={m.selected}>{m.name}</option></template>
+                                </select>
+                            </label>
+                            <label class="yearpick">Starting in
+                                <select onchange={pickPatternYear} aria-label="Starting in" disabled={busy}>
+                                    <template for:each={patternView.years} for:item="y"><option key={y.value} value={y.value} selected={y.selected}>{y.label}</option></template>
+                                </select>
+                            </label>
+                        </div>
+                        <p class="muted pnote">100% is a normal month. Use more for a heavier month and less for a lighter one.</p>
+                        <div class="pgrid">
+                            <template for:each={patternView.months} for:item="m">
+                                <label key={m.key} class={m.cls}>
+                                    <span class="plabel">{m.label}</span>
+                                    <span class="pbox"><input type="number" min="0" max="500" step="any" inputmode="decimal" data-i={m.i} value={m.value} oninput={typePercent} aria-label={m.aria}/>%</span>
+                                    <span class="phint">{m.hint}</span>
+                                </label>
+                            </template>
+                        </div>
+                        <div class={patternView.avgCls} role="status">
+                            <span>{patternView.avgText}</span>
+                            <template if:true={patternView.showBalance}><button class="cq-btn-outline" onclick={balancePattern}>Balance</button></template>
+                        </div>
+                        <template if:true={patternView.thisYearNote}><p class="muted pnote">{patternView.thisYearNote}</p></template>
+                        <p class="muted pnote">{patternView.scope} {patternView.setBy}</p>
+                        <template if:true={patternView.error}><div class="cq-msg crit">{patternView.error}</div></template>
+                    </div>
+                    <footer class="cq-modal-foot">
+                        <button class="cq-link preset" onclick={resetPattern}>Set all to 100%</button>
+                        <button class="cq-btn-outline" onclick={closePattern}>Cancel</button>
+                        <button class="cq-btn-primary" onclick={savePattern} disabled={patternView.cannotSave}>Save</button>
+                    </footer>
+                </section>
+            </div>
         </template>
     </section>
 </template>
