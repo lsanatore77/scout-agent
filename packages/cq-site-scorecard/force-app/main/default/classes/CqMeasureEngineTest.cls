@@ -629,6 +629,18 @@ private class CqMeasureEngineTest {
         System.assertEquals(1, [SELECT COUNT() FROM CronTrigger WHERE CronJobDetail.Name = :CqMeasureJob.JOB_NAME]);
     }
 
+    @IsTest
+    static void aManagerTurnsTheNightlyScoringOnAndOff() {
+        Test.startTest();
+        CqSiteScorecard.setNightly(false);
+        System.assertEquals(null, CqMeasureJob.nextRun());
+        CqSiteScorecard.setNightly(true);
+        System.assertEquals(1, [SELECT COUNT() FROM CronTrigger WHERE CronJobDetail.Name = :CqMeasureJob.JOB_NAME]);
+        CqSiteScorecard.setNightly(false);
+        System.assertEquals(0, [SELECT COUNT() FROM CronTrigger WHERE CronJobDetail.Name = :CqMeasureJob.JOB_NAME]);
+        Test.stopTest();
+    }
+
     // ---------------------------------------------------------------- an NC's site: its own Location, else its batch's (Lou, 26 Dec 2026)
 
     @IsTest

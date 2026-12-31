@@ -1,0 +1,75 @@
+{
+  "templateType": "app",
+  "label": "CQ.AI Site Scorecard",
+  "name": "CQAI_Site_Scorecard",
+  "description": "Site scores, measures and targets from the CQ.AI Site Scorecard.",
+  "assetVersion": 67.0,
+  "variableDefinition": "variables.json",
+  "uiDefinition": "ui.json",
+  "rules": [
+    {
+      "type": "templateToApp",
+      "file": "template-to-app-rules.json"
+    },
+    {
+      "type": "appToTemplate",
+      "file": "app-to-template-rules.json"
+    }
+  ],
+  "releaseInfo": {
+    "templateVersion": "1.0",
+    "notesFile": "releaseNotes.html"
+  },
+  "folderDefinition": "folder.json",
+  "externalFiles": [],
+  "lenses": [],
+  "dashboards": [
+    {
+      "label": "Site Scorecard",
+      "name": "CQAI_Site_Scorecard_Dashboard_tp",
+      "condition": "${Variables.Overrides.createAllDashboards}",
+      "file": "dashboards/CQAI_Site_Scorecard_Dashboard.json"
+    }
+  ],
+  "components": [],
+  "dataTransforms": [],
+  "eltDataflows": [
+    {
+      "label": "CQ.AI Site Scorecard",
+      "name": "CQAI_Site_Scorecard",
+      "condition": "${Variables.Overrides.createDataflow}",
+      "file": "dataflow/CQAI_Site_Scorecard.json"
+    }
+  ],
+  "recipes": [],
+  "datasetFiles": [
+    {
+      "label": "CQ.AI Site Scorecard",
+      "name": "CQAI_Site_Scorecard_tp",
+      "condition": "${Variables.Overrides.createAllDatasetFiles}",
+      "userXmd": "dataset_files/CQAI_Site_Scorecard_XMD.json"
+    }
+  ],
+  "dataModelObjects": [],
+  "storedQueries": [],
+  "mlSetups": [],
+  "mlSetupGroups": [],
+  "imageFiles": [
+    {
+      "name": "CQAI_Scorecard_Banner",
+      "condition": "${Variables.Overrides.createAllImages}",
+      "file": "images/CQAI_Scorecard_Banner.png"
+    }
+  ],
+  "extendedTypes": {},
+  "templateDependencies": [],
+  "icons": {
+    "appBadge": {
+      "name": "16.png"
+    },
+    "templateBadge": {
+      "name": "default.png"
+    },
+    "templatePreviews": []
+  }
+}

@@ -6,6 +6,7 @@ import setupMeasures from '@salesforce/apex/CqSiteScorecard.setupMeasures';
 import setManualTarget from '@salesforce/apex/CqSiteScorecard.setManualTarget';
 import setTargetMethod from '@salesforce/apex/CqSiteScorecard.setTargetMethod';
 import setDropBestWorst from '@salesforce/apex/CqSiteScorecard.setDropBestWorst';
+import setNightly from '@salesforce/apex/CqSiteScorecard.setNightly';
 import getMonthPattern from '@salesforce/apex/CqSiteScorecard.getMonthPattern';
 import saveMonthPattern from '@salesforce/apex/CqSiteScorecard.saveMonthPattern';
 import { MONTHS, average, balance, isBalanced, isValid } from './monthPattern';
@@ -143,6 +144,23 @@ export default class CqSiteScorecard extends LightningElement {
         try {
             this.card = await setDropBestWorst({ value, fromYear: this.fromYear, toYear: this.toYear, area: this.area });
             this.notice = value ? 'Year scores now leave out each measure\'s best and worst month.' : 'Year scores count every month again.';
+        } catch (e) { this.error = this.msg(e); event.target.checked = !value; }
+        this.busy = false;
+    }
+
+    /** The nightly scoring (Lou, 30 Dec 2026): on or off for the whole org, by a manager. */
+    get nightlyOn() { return !!(this.card && this.card.nextNightly); }
+    get nightlyTitle() {
+        const when = (d) => new Date(d).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' });
+        return this.nightlyOn ? 'Scores this year again every night. Next: ' + when(this.card.nextNightly) + '.'
+            : 'Scores this year again every night at 1:05 AM your time, as you.';
+    }
+    async toggleNightly(event) {
+        const value = event.target.checked;
+        this.busy = true; this.notice = undefined; this.error = undefined;
+        try {
+            this.card = { ...this.card, nextNightly: await setNightly({ value }) };
+            this.notice = value ? 'The scorecard now scores itself every night.' : 'Nightly scoring is off. Use Recalculate to update the scores.';
         } catch (e) { this.error = this.msg(e); event.target.checked = !value; }
         this.busy = false;
     }

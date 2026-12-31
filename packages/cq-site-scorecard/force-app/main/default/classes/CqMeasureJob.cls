@@ -2,8 +2,8 @@
  * CqMeasureJob: scores the Site Scorecard every night (Lou, 29 Dec 2026; it ran once a month before). It scores this year
  * through today, the same as the Recalculate button, so new complaints, NCs and audits count the next morning.
  * All through January it also scores last year, so records finished late still count for December.
- * Start it once with CqMeasureJob.scheduleNightly(): 1:05 AM in the time zone of the person who starts it, before the
- * dashboard's own nightly refresh.
+ * A manager turns it on with Score every night on the Site Scorecard (Lou, 30 Dec 2026: a script cannot reach a packaged
+ * class). It runs at 1:05 AM in the time zone of the person who turned it on, as that person, before the dashboard's refresh.
  */
 public with sharing class CqMeasureJob implements Schedulable {
     public static final String JOB_NAME = 'CQ.AI Site Scorecard';
@@ -36,9 +36,19 @@ public with sharing class CqMeasureJob implements Schedulable {
         }
     }
 
+    /** When it runs next, or null when it is off. */
+    public static Datetime nextRun() {
+        for (CronTrigger c : [SELECT NextFireTime FROM CronTrigger WHERE CronJobDetail.Name = :JOB_NAME AND NextFireTime != null LIMIT 1]) { return c.NextFireTime; }
+        return null;
+    }
+
+    public static void stopNightly() {
+        for (CronTrigger c : [SELECT Id FROM CronTrigger WHERE CronJobDetail.Name = :JOB_NAME]) { System.abortJob(c.Id); }
+    }
+
     /** Starts the nightly run, replacing one already scheduled. */
     public static String scheduleNightly() {
-        for (CronTrigger c : [SELECT Id FROM CronTrigger WHERE CronJobDetail.Name = :JOB_NAME]) { System.abortJob(c.Id); }
+        stopNightly();
         return System.schedule(JOB_NAME, '0 5 1 * * ?', new CqMeasureJob());
     }
 }

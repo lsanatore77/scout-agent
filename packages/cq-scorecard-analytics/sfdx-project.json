@@ -1,0 +1,37 @@
+{
+  "packageDirectories": [
+    {
+      "path": "force-app",
+      "default": true,
+      "package": "CQ.AI Site Scorecard Analytics",
+      "versionName": "Site Scorecard Analytics 1.0",
+      "versionNumber": "1.0.0.NEXT",
+      "versionDescription": "Managed, enablement namespace. The CRM Analytics dashboard for CQ.AI Site Scorecard, as an analytics template. Needs CQ.AI Site Scorecard and CRM Analytics licenses.",
+      "definitionFile": "config/cq16-analytics-def.json",
+      "dependencies": [
+        {
+          "package": "ComplianceQuest@16.0.0"
+        },
+        {
+          "package": "CQ.AI Site Scorecard@1.0.0-1"
+        }
+      ]
+    },
+    {
+      "path": "dev-only"
+    },
+    {
+      "path": "test-setup"
+    }
+  ],
+  "packageAliases": {
+    "ComplianceQuest@16.0.0": "04tRn000000qxC5IAI",
+    "CQ.AI Site Scorecard@1.0.0-1": "04thk000003KAJFAA4",
+    "CQ.AI Site Scorecard Analytics": "0Hohk0000000p0vCAA",
+    "CQ.AI Site Scorecard Analytics@1.0.0-1": "04thk000003KAW9AAO"
+  },
+  "name": "cq-scorecard-analytics",
+  "namespace": "enablement",
+  "sfdcLoginUrl": "https://login.salesforce.com",
+  "sourceApiVersion": "67.0"
+}

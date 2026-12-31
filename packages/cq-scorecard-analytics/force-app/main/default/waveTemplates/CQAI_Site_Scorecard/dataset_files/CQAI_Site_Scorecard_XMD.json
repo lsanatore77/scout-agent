@@ -1,0 +1,37 @@
+{
+  "dates": [],
+  "derivedDimensions": [],
+  "derivedMeasures": [],
+  "dimensions": [
+    {
+      "conditionalFormatting": {},
+      "customActions": [],
+      "customActionsEnabled": true,
+      "field": "Course",
+      "label": "On or Off Track",
+      "members": [
+        {
+          "color": "#2E844A",
+          "label": "On track",
+          "member": "On track"
+        },
+        {
+          "color": "#FE9339",
+          "label": "At risk",
+          "member": "At risk"
+        },
+        {
+          "color": "#BA0517",
+          "label": "Off track",
+          "member": "Off track"
+        }
+      ],
+      "recordDisplayFields": [],
+      "salesforceActions": [],
+      "salesforceActionsEnabled": true
+    }
+  ],
+  "measures": [],
+  "organizations": [],
+  "showDetailsDefaultFields": []
+}

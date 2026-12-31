@@ -1,0 +1,307 @@
+{
+  "notificationLevel": "",
+  "workflowDefinition": {
+    "Add_Measure": {
+      "action": "augment",
+      "parameters": {
+        "right_key": [
+          "Id"
+        ],
+        "left": "Load_Results",
+        "left_key": [
+          "enablement__Measure__c"
+        ],
+        "right_select": [
+          "Name",
+          "enablement__Measure_Key__c",
+          "enablement__Solution__c",
+          "enablement__Kind__c",
+          "enablement__Unit__c",
+          "enablement__Direction__c",
+          "enablement__Order__c",
+          "enablement__Active__c"
+        ],
+        "right": "Load_Measures",
+        "relationship": "Measure",
+        "operation": "LookupSingleValue"
+      }
+    },
+    "Load_Results": {
+      "action": "sfdcDigest",
+      "parameters": {
+        "fields": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "enablement__Measure__c"
+          },
+          {
+            "name": "enablement__Quality_Site__c"
+          },
+          {
+            "name": "enablement__Measure_Target__c"
+          },
+          {
+            "name": "enablement__Period_Start__c"
+          },
+          {
+            "name": "enablement__Value__c"
+          },
+          {
+            "name": "enablement__Score__c"
+          },
+          {
+            "name": "enablement__Weight__c"
+          },
+          {
+            "name": "enablement__Color__c"
+          },
+          {
+            "name": "enablement__Band__c"
+          },
+          {
+            "name": "enablement__Month_Target__c"
+          },
+          {
+            "name": "enablement__Target_To_Date__c"
+          }
+        ],
+        "object": "enablement__Measure_Result__c"
+      }
+    },
+    "Load_Targets": {
+      "action": "sfdcDigest",
+      "parameters": {
+        "fields": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "enablement__Target__c"
+          },
+          {
+            "name": "enablement__Status__c"
+          },
+          {
+            "name": "enablement__Target_Method__c"
+          },
+          {
+            "name": "enablement__Year__c"
+          },
+          {
+            "name": "enablement__Course_Status__c"
+          }
+        ],
+        "object": "enablement__Measure_Target__c"
+      }
+    },
+    "Load_Measures": {
+      "action": "sfdcDigest",
+      "parameters": {
+        "fields": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Name"
+          },
+          {
+            "name": "enablement__Measure_Key__c"
+          },
+          {
+            "name": "enablement__Solution__c"
+          },
+          {
+            "name": "enablement__Kind__c"
+          },
+          {
+            "name": "enablement__Unit__c"
+          },
+          {
+            "name": "enablement__Direction__c"
+          },
+          {
+            "name": "enablement__Order__c"
+          },
+          {
+            "name": "enablement__Active__c"
+          }
+        ],
+        "object": "enablement__Quality_Measure__c"
+      }
+    },
+    "Register": {
+      "action": "sfdcRegister",
+      "parameters": {
+        "name": "CQ.AI Site Scorecard",
+        "alias": "${App.Datasets.CQAI_Site_Scorecard_tp.FullyQualifiedName}",
+        "source": "Labels"
+      }
+    },
+    "Add_Target": {
+      "action": "augment",
+      "parameters": {
+        "right_key": [
+          "Id"
+        ],
+        "left": "Add_Site",
+        "left_key": [
+          "enablement__Measure_Target__c"
+        ],
+        "right_select": [
+          "enablement__Target__c",
+          "enablement__Status__c",
+          "enablement__Target_Method__c",
+          "enablement__Year__c",
+          "enablement__Course_Status__c"
+        ],
+        "right": "Load_Targets",
+        "relationship": "Target",
+        "operation": "LookupSingleValue"
+      }
+    },
+    "Add_Site": {
+      "action": "augment",
+      "parameters": {
+        "right_key": [
+          "Id"
+        ],
+        "left": "Add_Measure",
+        "left_key": [
+          "enablement__Quality_Site__c"
+        ],
+        "right_select": [
+          "Name",
+          "enablement__Active__c",
+          "enablement__GPS__Latitude__s",
+          "enablement__GPS__Longitude__s",
+          "enablement__Score__c",
+          "enablement__Score_Year__c"
+        ],
+        "right": "Load_Sites",
+        "relationship": "Site",
+        "operation": "LookupSingleValue"
+      }
+    },
+    "Load_Sites": {
+      "action": "sfdcDigest",
+      "parameters": {
+        "fields": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Name"
+          },
+          {
+            "name": "enablement__Active__c"
+          },
+          {
+            "name": "enablement__GPS__Latitude__s"
+          },
+          {
+            "name": "enablement__GPS__Longitude__s"
+          },
+          {
+            "name": "enablement__Score__c"
+          },
+          {
+            "name": "enablement__Score_Year__c"
+          }
+        ],
+        "object": "enablement__Quality_Site__c"
+      }
+    },
+    "Labels": {
+      "action": "computeExpression",
+      "parameters": {
+        "source": "Active_Measures",
+        "computedFields": [
+          {
+            "name": "Site_Name",
+            "saqlExpression": "coalesce('Site.Name', \"Unassigned\")",
+            "label": "Site",
+            "type": "Text"
+          },
+          {
+            "name": "Area",
+            "saqlExpression": "coalesce('Measure.enablement__Solution__c', \"Complaint Management\")",
+            "label": "Area",
+            "type": "Text"
+          },
+          {
+            "name": "Score_Year_Label",
+            "saqlExpression": "date_to_string(toDate('enablement__Period_Start__c_sec_epoch'), \"yyyy\")",
+            "label": "Year",
+            "type": "Text"
+          },
+          {
+            "name": "Month_Name",
+            "saqlExpression": "date_to_string(toDate('enablement__Period_Start__c_sec_epoch'), \"MMM\")",
+            "label": "Month",
+            "type": "Text"
+          },
+          {
+            "precision": 4,
+            "name": "Month_No",
+            "saqlExpression": "string_to_number(date_to_string(toDate('enablement__Period_Start__c_sec_epoch'), \"MM\"))",
+            "scale": 0,
+            "label": "Month Number",
+            "type": "Numeric"
+          },
+          {
+            "name": "Course",
+            "saqlExpression": "coalesce('Target.enablement__Course_Status__c', \"No verdict\")",
+            "label": "On or Off Track",
+            "type": "Text"
+          },
+          {
+            "precision": 2,
+            "name": "Is_Count",
+            "saqlExpression": "case when 'Measure.enablement__Kind__c' in [\"Count\", \"Late Count\"] then 1 else 0 end",
+            "scale": 0,
+            "label": "Is a Count",
+            "type": "Numeric"
+          }
+        ],
+        "mergeWithSource": true
+      }
+    },
+    "Active_Measures": {
+      "action": "filter",
+      "parameters": {
+        "filter": "Measure.enablement__Active__c:EQ:true",
+        "source": "Add_Target"
+      }
+    }
+  },
+  "_type": "dataflow",
+  "description": "Joins Measure Results with their measure, site and target into the CQ.AI Site Scorecard dataset.",
+  "MasterLabel": "CQ.AI Site Scorecard",
+  "frequency": "day",
+  "WorkflowStatus": "Inactive",
+  "isDeletable": true,
+  "longRunningAlertInMins": "",
+  "scheduleAttributes": {
+    "scheduleType": "weekly",
+    "timeZone": "America/Chicago",
+    "startTime": {
+      "hour": 4,
+      "minute": 40
+    },
+    "daysOfWeek": [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday"
+    ]
+  },
+  "DataflowType": "USER",
+  "name": "CQAI_Site_Scorecard",
+  "RefreshFrequencySec": 86400,
+  "interval": 1
+}

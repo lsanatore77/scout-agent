@@ -96,6 +96,7 @@ public with sharing class CqSiteScorecard {
         @AuraEnabled public List<String> areas = new List<String>();   // the solutions with active measures, in measure order
         @AuraEnabled public Boolean dropBestWorst = false;   // each measure's best and worst finished month left out (Lou, 27 Dec 2026)
         @AuraEnabled public String dropChange;               // who last turned it on or off, and when
+        @AuraEnabled public Datetime nextNightly;            // when the nightly scoring runs next; null when it is off (managers only)
         @AuraEnabled public Integer missingDefaults = 0; // default measures not in the org yet (e.g. the NC measures after an upgrade)
     }
 
@@ -126,6 +127,7 @@ public with sharing class CqSiteScorecard {
         c.canManage = Schema.sObjectType.Quality_Measure__c.isCreateable();
         c.dropBestWorst = dropBestWorst();
         c.dropChange = dropChange();
+        if (c.canManage) { c.nextNightly = CqMeasureJob.nextRun(); }
         List<Quality_Measure__c> ms = new List<Quality_Measure__c>();
         for (Quality_Measure__c m : CqMeasureEngine.activeMeasures()) {
             String sol = String.isBlank(m.Solution__c) ? CqMeasureSetup.SOLUTION_COMPLAINT : m.Solution__c;
@@ -383,6 +385,20 @@ public with sharing class CqSiteScorecard {
         upsert st;
         refreshSites(getScorecard(todayD.year()));
         return getScorecardArea(fromYear, toYear, area);
+    }
+
+    /** Turns the nightly scoring on or off (managers). Returns when it runs next, or null when it is off. */
+    @AuraEnabled
+    public static Datetime setNightly(Boolean value) {
+        requireManager();
+        try {
+            if (value == true) { CqMeasureJob.scheduleNightly(); } else { CqMeasureJob.stopNightly(); }
+        } catch (Exception e) {
+            AuraHandledException a = new AuraHandledException('The nightly scoring was not changed: ' + e.getMessage());
+            a.setMessage('The nightly scoring was not changed: ' + e.getMessage());
+            throw a;
+        }
+        return CqMeasureJob.nextRun();
     }
 
     /**

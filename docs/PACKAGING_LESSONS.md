@@ -19,6 +19,9 @@ What we learned building the first released version of **CQ.AI Workspaces** (nam
       sf package version create report --package-create-request-id 08c... --target-dev-hub golden --json
       sf data query -t -o golden -r csv -q "SELECT Message FROM Package2VersionCreateRequestError WHERE ParentRequestId = '08c...'"
 
+- `sf package create` rewrites the package's entry in `sfdx-project.json` with blank defaults (version, dependencies,
+  definition file and `apexTestAccess` all gone). Put the entry back before the first build (Site Scorecard, 30 Dec 2026).
+
 ## Limits that shape the work
 
 - **6 validated builds a day** (`Package2VersionCreates`, rolling 24 hours). Failed builds count. Check with
@@ -35,7 +38,7 @@ What we learned building the first released version of **CQ.AI Workspaces** (nam
 2. **An org made from a snapshot, or with a namespace, cannot itself be snapshotted.**
 3. **Promotion needs a build with `--code-coverage` and 75%.** A version built without tests can never be promoted.
 4. **Beta versions cannot be installed in production** (AI Comp is production).
-5. **Released components can never be removed** from the package in later versions.
+5. **Plan as if released components can never be removed.** Salesforce Partner Support can switch on removal for many types, but most removed items stay in customer orgs, marked deprecated.
 
 ## Package contents
 

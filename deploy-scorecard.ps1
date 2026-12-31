@@ -6,6 +6,8 @@ $old = "force-app\main\default\objects"
 foreach ($o in "compliancequest__SQX_Audit__c", "compliancequest__SQX_Audit_Checklist__c") {
   if (Test-Path "$old\$o") { Remove-Item "$old\$o" -Recurse -Force }
 }
+# The dashboard's banner moved to its own package (Lou, 30 Dec 2026): remove this folder's old copy, if any.
+if (Test-Path "force-app\main\default\contentassets") { Remove-Item "force-app\main\default\contentassets" -Recurse -Force }
 # The nightly scoring uses this code, so it is paused for the deploy and started again after it (Lou, 29 Dec 2026).
 sf apex run --file scripts\stop-nightly.apex --target-org dev | Out-Null
 sf project deploy start --source-dir force-app --target-org dev --test-level RunSpecifiedTests --tests CqMeasureEngineTest

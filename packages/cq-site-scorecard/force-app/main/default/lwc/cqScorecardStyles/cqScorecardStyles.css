@@ -155,8 +155,7 @@
 .cq-pill.soft.neu  { background: var(--cq-neu-bg);  color: var(--cq-neu-fg); }
 .cq-pill.soft.info { background: var(--cq-info-bg); color: var(--cq-info-fg); }
 /* CQ.AI pill: marks an item CQ.AI suggests (a table row, an option). Soft purple, purple edge and text, always with the \2726 mark and the words
-   "CQ.AI Suggests". Clickable (it opens Ask CQ.AI with the reason), so it is a button. In a table it sits in a column headed "Recommendation".
-   c-cq-ai-why variant="pill" draws exactly this. */
+   "CQ.AI Suggests". Clickable (it opens Ask CQ.AI with the reason), so it is a button. In a table it sits in a column headed "Recommendation". */
 .cq-pill.ai { padding: 2px 8px; border: 1px solid var(--cq-accent-line); background: var(--cq-accent-soft); color: var(--cq-accent); font-weight: 600; line-height: inherit; }
 button.cq-pill.ai { font-family: inherit; cursor: pointer; }
 button.cq-pill.ai:hover { text-decoration: underline; }
@@ -175,8 +174,8 @@ button.cq-pill.ai:focus-visible { outline: 2px solid var(--cq-accent); outline-o
 /* a chip that is the CQ.AI suggestion wears CQ.AI purple, never the neutral blue: outline only at rest, lavender fill when chosen, so a filled chip always means chosen */
 .cq-chip.ai { border-color: var(--cq-accent); background: var(--cq-bg); color: var(--cq-accent); }
 .cq-chip.ai[aria-pressed="true"] { border-color: var(--cq-accent); background: var(--cq-accent-fill); color: var(--cq-accent); }
-/* it always carries the CQ.AI mark, chosen or not (unless the chip already holds a clickable mark of its own) */
-.cq-chip.ai:not(:has(c-cq-ai-why))::before { content: '\2726'; margin-right: 6px; }
+/* it always carries the CQ.AI mark, chosen or not. Never name another component's tag in a selector here: Salesforce makes it a dependency. */
+.cq-chip.ai::before { content: '\2726'; margin-right: 6px; }
 /* a row of chips; under a field label it gets extra air (chips are tall and rounded) */
 .cq-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .cq-field > .cq-chips { margin-top: 0.25rem; }

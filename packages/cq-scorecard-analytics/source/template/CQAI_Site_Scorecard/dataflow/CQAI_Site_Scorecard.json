@@ -1,0 +1,230 @@
+{
+  "notificationLevel": "",
+  "workflowDefinition": {
+    "Add_Measure": {
+      "action": "augment",
+      "parameters": {
+        "right_key": ["Id"],
+        "left": "Load_Results",
+        "left_key": ["Measure__c"],
+        "right_select": [
+          "Name",
+          "Measure_Key__c",
+          "Solution__c",
+          "Kind__c",
+          "Unit__c",
+          "Direction__c",
+          "Order__c",
+          "Active__c"
+        ],
+        "right": "Load_Measures",
+        "relationship": "Measure",
+        "operation": "LookupSingleValue"
+      }
+    },
+    "Load_Results": {
+      "action": "sfdcDigest",
+      "parameters": {
+        "fields": [
+          {"name": "Id"},
+          {"name": "Measure__c"},
+          {"name": "Quality_Site__c"},
+          {"name": "Measure_Target__c"},
+          {"name": "Period_Start__c"},
+          {"name": "Value__c"},
+          {"name": "Score__c"},
+          {"name": "Weight__c"},
+          {"name": "Color__c"},
+          {"name": "Band__c"},
+          {"name": "Month_Target__c"},
+          {"name": "Target_To_Date__c"}
+        ],
+        "object": "Measure_Result__c"
+      }
+    },
+    "Load_Targets": {
+      "action": "sfdcDigest",
+      "parameters": {
+        "fields": [
+          {"name": "Id"},
+          {"name": "Target__c"},
+          {"name": "Status__c"},
+          {"name": "Target_Method__c"},
+          {"name": "Year__c"},
+          {"name": "Course_Status__c"}
+        ],
+        "object": "Measure_Target__c"
+      }
+    },
+    "Load_Measures": {
+      "action": "sfdcDigest",
+      "parameters": {
+        "fields": [
+          {"name": "Id"},
+          {"name": "Name"},
+          {"name": "Measure_Key__c"},
+          {"name": "Solution__c"},
+          {"name": "Kind__c"},
+          {"name": "Unit__c"},
+          {"name": "Direction__c"},
+          {"name": "Order__c"},
+          {"name": "Active__c"}
+        ],
+        "object": "Quality_Measure__c"
+      }
+    },
+    "Register": {
+      "action": "sfdcRegister",
+      "parameters": {
+        "name": "CQ.AI Site Scorecard",
+        "alias": "${App.Datasets.CQAI_Site_Scorecard_tp.FullyQualifiedName}",
+        "source": "Labels"
+      }
+    },
+    "Add_Target": {
+      "action": "augment",
+      "parameters": {
+        "right_key": ["Id"],
+        "left": "Add_Site",
+        "left_key": ["Measure_Target__c"],
+        "right_select": [
+          "Target__c",
+          "Status__c",
+          "Target_Method__c",
+          "Year__c",
+          "Course_Status__c"
+        ],
+        "right": "Load_Targets",
+        "relationship": "Target",
+        "operation": "LookupSingleValue"
+      }
+    },
+    "Add_Site": {
+      "action": "augment",
+      "parameters": {
+        "right_key": ["Id"],
+        "left": "Add_Measure",
+        "left_key": ["Quality_Site__c"],
+        "right_select": [
+          "Name",
+          "Active__c",
+          "GPS__Latitude__s",
+          "GPS__Longitude__s",
+          "Score__c",
+          "Score_Year__c"
+        ],
+        "right": "Load_Sites",
+        "relationship": "Site",
+        "operation": "LookupSingleValue"
+      }
+    },
+    "Load_Sites": {
+      "action": "sfdcDigest",
+      "parameters": {
+        "fields": [
+          {"name": "Id"},
+          {"name": "Name"},
+          {"name": "Active__c"},
+          {"name": "GPS__Latitude__s"},
+          {"name": "GPS__Longitude__s"},
+          {"name": "Score__c"},
+          {"name": "Score_Year__c"}
+        ],
+        "object": "Quality_Site__c"
+      }
+    },
+    "Labels": {
+      "action": "computeExpression",
+      "parameters": {
+        "source": "Active_Measures",
+        "computedFields": [
+          {
+            "name": "Site_Name",
+            "saqlExpression": "coalesce('Site.Name', \"Unassigned\")",
+            "label": "Site",
+            "type": "Text"
+          },
+          {
+            "name": "Area",
+            "saqlExpression": "coalesce('Measure.Solution__c', \"Complaint Management\")",
+            "label": "Area",
+            "type": "Text"
+          },
+          {
+            "name": "Score_Year_Label",
+            "saqlExpression": "date_to_string(toDate('Period_Start__c_sec_epoch'), \"yyyy\")",
+            "label": "Year",
+            "type": "Text"
+          },
+          {
+            "name": "Month_Name",
+            "saqlExpression": "date_to_string(toDate('Period_Start__c_sec_epoch'), \"MMM\")",
+            "label": "Month",
+            "type": "Text"
+          },
+          {
+            "precision": 4,
+            "name": "Month_No",
+            "saqlExpression": "string_to_number(date_to_string(toDate('Period_Start__c_sec_epoch'), \"MM\"))",
+            "scale": 0,
+            "label": "Month Number",
+            "type": "Numeric"
+          },
+          {
+            "name": "Course",
+            "saqlExpression": "coalesce('Target.Course_Status__c', \"No verdict\")",
+            "label": "On or Off Track",
+            "type": "Text"
+          },
+          {
+            "precision": 2,
+            "name": "Is_Count",
+            "saqlExpression": "case when 'Measure.Kind__c' in [\"Count\", \"Late Count\"] then 1 else 0 end",
+            "scale": 0,
+            "label": "Is a Count",
+            "type": "Numeric"
+          }
+        ],
+        "mergeWithSource": true
+      }
+    },
+    "Active_Measures": {
+      "action": "filter",
+      "parameters": {
+        "filter": "Measure.Active__c:EQ:true",
+        "source": "Add_Target"
+      }
+    }
+  },
+  "_type": "dataflow",
+  "description": "Joins Measure Results with their measure, site and target into the CQ.AI Site Scorecard dataset.",
+  "MasterLabel": "CQ.AI Site Scorecard",
+  "nextRun": "2026-12-31T10:40:00.000Z",
+  "frequency": "day",
+  "WorkflowStatus": "Inactive",
+  "isDeletable": true,
+  "longRunningAlertInMins": "",
+  "scheduleAttributes": {
+    "scheduleType": "weekly",
+    "timeZone": "America/Chicago",
+    "startTime": {
+      "hour": 4,
+      "minute": 40
+    },
+    "daysOfWeek": [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday"
+    ]
+  },
+  "DataflowType": "USER",
+  "name": "CQAI_Site_Scorecard",
+  "RefreshFrequencySec": 86400,
+  "interval": 1,
+  "_url": "/insights/internal_api/v1.0/esObject/workflow//json",
+  "_uid": ""
+}

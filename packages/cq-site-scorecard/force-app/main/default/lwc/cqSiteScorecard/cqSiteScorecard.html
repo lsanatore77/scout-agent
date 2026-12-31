@@ -28,6 +28,9 @@
                     <label class="yearpick droppick" title="Leaves each measure's best and worst finished month out of the year score, for every site">
                         <input type="checkbox" checked={dropBestWorst} onchange={toggleDrop} disabled={busy}> Drop best and worst month
                     </label>
+                    <label class="yearpick droppick" title={nightlyTitle}>
+                        <input type="checkbox" checked={nightlyOn} onchange={toggleNightly} disabled={busy}> Score every night
+                    </label>
                     <button class="cq-btn-outline" onclick={doRecalcCurrent} disabled={busy}>{currentLabel}</button>
                     <button class="cq-btn-outline" onclick={askPrevious} disabled={noPreviousYears}>Recalculate previous years</button>
                     <template if:true={showPatternButton}>

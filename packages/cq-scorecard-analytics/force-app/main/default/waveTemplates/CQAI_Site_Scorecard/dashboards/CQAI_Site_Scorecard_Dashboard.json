@@ -1,0 +1,1548 @@
+{
+  "name": "CQAI_Site_Scorecard_Dashboard_tp",
+  "label": "Site Scorecard",
+  "description": "Site scores, on and off track measures, and target against actual.",
+  "folder": {
+    "id": "${App.Folder.Id}"
+  },
+  "dateVersion": 1,
+  "mobileDisabled": false,
+  "xmd": {
+    "measures": [],
+    "derivedDimensions": [],
+    "organizations": [],
+    "showDetailsDefaultFields": [],
+    "dates": [],
+    "derivedMeasures": [],
+    "dimensions": [
+      {
+        "recordDisplayFields": [],
+        "conditionalFormatting": {
+          "chartColor": {
+            "referenceField": "Score",
+            "type": "multiple",
+            "parameters": {
+              "bins": [
+                {
+                  "formatValue": "#BA0517",
+                  "bin": "*"
+                },
+                {
+                  "formatValue": "#F5C400",
+                  "bin": "70"
+                },
+                {
+                  "formatValue": "#2E844A",
+                  "bin": "85"
+                }
+              ]
+            }
+          }
+        },
+        "salesforceActions": [],
+        "field": "Sites_Map_1.Site_Name",
+        "members": [],
+        "customActions": []
+      },
+      {
+        "recordDisplayFields": [],
+        "conditionalFormatting": {
+          "chartColor": {
+            "referenceField": "Score",
+            "type": "multiple",
+            "parameters": {
+              "bins": [
+                {
+                  "formatValue": "#BA0517",
+                  "bin": "*"
+                },
+                {
+                  "formatValue": "#F5C400",
+                  "bin": "70"
+                },
+                {
+                  "formatValue": "#2E844A",
+                  "bin": "85"
+                }
+              ]
+            }
+          }
+        },
+        "salesforceActions": [],
+        "field": "Sites_Map_1.ALL",
+        "members": [],
+        "customActions": []
+      }
+    ]
+  },
+  "state": {
+    "dataSourceLinksInfo": {
+      "enableAutomaticLinking": true,
+      "excludeRelationships": [],
+      "links": []
+    },
+    "filters": [
+      {
+        "dataset": {
+          "name": "${App.Datasets.CQAI_Site_Scorecard_tp.Name}"
+        },
+        "dependent": true,
+        "fields": [
+          "Score_Year_Label"
+        ],
+        "label": "Year",
+        "locked": false,
+        "operator": "in",
+        "value": "[\"2026\"]"
+      },
+      {
+        "dataset": {
+          "name": "${App.Datasets.CQAI_Site_Scorecard_tp.Name}"
+        },
+        "dependent": true,
+        "fields": [
+          "Area"
+        ],
+        "label": "Area",
+        "locked": false,
+        "operator": "in"
+      },
+      {
+        "dataset": {
+          "name": "${App.Datasets.CQAI_Site_Scorecard_tp.Name}"
+        },
+        "dependent": true,
+        "fields": [
+          "Site_Name"
+        ],
+        "label": "Site",
+        "locked": false,
+        "operator": "in"
+      }
+    ],
+    "gridLayouts": [
+      {
+        "name": "Default",
+        "numColumns": 12,
+        "pages": [
+          {
+            "label": "Overview",
+            "name": "b74c36bf-94e4-43ce-ad1a-31d6b760f001",
+            "navigationHidden": false,
+            "widgets": [
+              {
+                "colspan": 12,
+                "column": 0,
+                "name": "container_1",
+                "row": 0,
+                "rowspan": 2,
+                "widgetStyle": {
+                  "backgroundColor": "rgb(0, 114, 188)",
+                  "borderColor": "#E6ECF2",
+                  "borderEdges": [],
+                  "borderRadius": 0,
+                  "borderWidth": 1
+                }
+              },
+              {
+                "colspan": 4,
+                "column": 0,
+                "name": "image_1",
+                "row": 0,
+                "rowspan": 2,
+                "widgetStyle": {
+                  "backgroundColor": "rgba(255, 255, 255, 0)",
+                  "borderColor": "#E6ECF2",
+                  "borderEdges": [],
+                  "borderRadius": 0,
+                  "borderWidth": 1
+                }
+              },
+              {
+                "colspan": 2,
+                "column": 4,
+                "name": "text_8",
+                "row": 0,
+                "rowspan": 2,
+                "widgetStyle": {
+                  "backgroundColor": "rgba(255, 255, 255, 0)",
+                  "borderColor": "#E6ECF2",
+                  "borderEdges": [
+                    "right"
+                  ],
+                  "borderRadius": 0,
+                  "borderWidth": 2
+                }
+              },
+              {
+                "colspan": 1,
+                "column": 6,
+                "name": "number_1",
+                "row": 0,
+                "rowspan": 2,
+                "widgetStyle": {
+                  "backgroundColor": "rgba(255, 255, 255, 0)",
+                  "borderColor": "#E6ECF2",
+                  "borderEdges": [],
+                  "borderRadius": 0,
+                  "borderWidth": 1
+                }
+              },
+              {
+                "colspan": 1,
+                "column": 10,
+                "name": "filter_year",
+                "row": 0,
+                "rowspan": 1,
+                "widgetStyle": {
+                  "backgroundColor": "rgba(255, 255, 255, 0)",
+                  "borderColor": "#E6ECF2",
+                  "borderEdges": [],
+                  "borderRadius": 4,
+                  "borderWidth": 1
+                }
+              },
+              {
+                "colspan": 1,
+                "column": 11,
+                "name": "filter_area",
+                "row": 0,
+                "rowspan": 1,
+                "widgetStyle": {
+                  "backgroundColor": "rgba(255, 255, 255, 0)",
+                  "borderColor": "#E6ECF2",
+                  "borderEdges": [],
+                  "borderRadius": 4,
+                  "borderWidth": 1
+                }
+              },
+              {
+                "colspan": 1,
+                "column": 10,
+                "name": "filter_site",
+                "row": 1,
+                "rowspan": 1,
+                "widgetStyle": {
+                  "backgroundColor": "rgba(255, 255, 255, 0)",
+                  "borderColor": "#E6ECF2",
+                  "borderEdges": [],
+                  "borderRadius": 4,
+                  "borderWidth": 1
+                }
+              },
+              {
+                "colspan": 8,
+                "column": 0,
+                "name": "map_1",
+                "row": 2,
+                "rowspan": 9,
+                "widgetStyle": {
+                  "borderEdges": []
+                }
+              },
+              {
+                "colspan": 4,
+                "column": 8,
+                "name": "rank_1",
+                "row": 2,
+                "rowspan": 9,
+                "widgetStyle": {
+                  "borderEdges": []
+                }
+              },
+              {
+                "colspan": 12,
+                "column": 0,
+                "name": "trend_1",
+                "row": 11,
+                "rowspan": 6,
+                "widgetStyle": {
+                  "borderEdges": []
+                }
+              },
+              {
+                "colspan": 5,
+                "column": 0,
+                "name": "track_1",
+                "row": 17,
+                "rowspan": 12,
+                "widgetStyle": {
+                  "borderEdges": []
+                }
+              },
+              {
+                "colspan": 3,
+                "column": 5,
+                "name": "pick_site",
+                "row": 17,
+                "rowspan": 2,
+                "widgetStyle": {
+                  "borderEdges": []
+                }
+              },
+              {
+                "colspan": 4,
+                "column": 8,
+                "name": "pick_measure",
+                "row": 17,
+                "rowspan": 2,
+                "widgetStyle": {
+                  "borderEdges": []
+                }
+              },
+              {
+                "colspan": 7,
+                "column": 5,
+                "name": "target_1",
+                "row": 19,
+                "rowspan": 10,
+                "widgetStyle": {
+                  "borderEdges": []
+                }
+              }
+            ]
+          }
+        ],
+        "rowHeight": "normal",
+        "selectors": [],
+        "style": {
+          "alignmentX": "left",
+          "alignmentY": "top",
+          "backgroundColor": "#F2F6FA",
+          "cellSpacingX": 8,
+          "cellSpacingY": 8,
+          "fit": "original",
+          "gutterColor": "#C5D3E0"
+        },
+        "version": 1.0
+      }
+    ],
+    "layouts": [],
+    "steps": {
+      "Average_1": {
+        "broadcastFacet": false,
+        "groups": [],
+        "label": "Average site score",
+        "numbers": [],
+        "query": "q = load \"${App.Datasets.CQAI_Site_Scorecard_tp.FullyQualifiedName}\";\nq = filter q by 'Site_Name' != \"Unassigned\" && 'enablement__Score__c' is not null;\nq = group q by ('Site_Name', 'Measure.Name');\nq = foreach q generate 'Site_Name' as 'Site_Name', avg('enablement__Score__c') as 'pts', max('enablement__Weight__c') as 'wt';\nq = group q by 'Site_Name';\nq = foreach q generate 'Site_Name' as 'Site_Name', round(sum('pts')/sum('wt')*100, 0) as 'S';\nq = group q by all;\nq = foreach q generate round(avg('S'), 0) as 'A';\nq = limit q 1;",
+        "receiveFacetSource": {
+          "mode": "all",
+          "steps": []
+        },
+        "selectMode": "none",
+        "sortable": true,
+        "strings": [],
+        "type": "saql",
+        "useExternalFilters": true,
+        "useGlobal": true,
+        "visualizationParameters": {}
+      },
+      "Pick_Measure_1": {
+        "broadcastFacet": false,
+        "datasets": [
+          {
+            "name": "${App.Datasets.CQAI_Site_Scorecard_tp.Name}"
+          }
+        ],
+        "isGlobal": false,
+        "label": "Measure for the target chart",
+        "query": {
+          "query": {
+            "measures": [
+              [
+                "count",
+                "*"
+              ]
+            ],
+            "groups": [
+              "Measure.Name"
+            ]
+          },
+          "version": -1.0
+        },
+        "receiveFacetSource": {
+          "mode": "exclude",
+          "steps": [
+            "Ranking_1"
+          ]
+        },
+        "selectMode": "singlerequired",
+        "sortable": true,
+        "start": [
+          "# of NCs"
+        ],
+        "type": "aggregateflex",
+        "useExternalFilters": true,
+        "useGlobal": true,
+        "visualizationParameters": {}
+      },
+      "Target_1": {
+        "broadcastFacet": false,
+        "groups": [],
+        "label": "Target against actual",
+        "numbers": [],
+        "query": "q = load \"${App.Datasets.CQAI_Site_Scorecard_tp.FullyQualifiedName}\";\nq = filter q by {{column(Pick_Site_1.selection, [\"Site_Name\"]).asEquality(\"Site_Name\")}};\nq = filter q by {{column(Pick_Measure_1.selection, [\"Measure.Name\"]).asEquality(\"Measure.Name\")}};\nq = group q by ('Score_Year_Label', 'enablement__Period_Start__c_Month');\nq = foreach q generate 'Score_Year_Label' as 'Score_Year_Label', 'enablement__Period_Start__c_Month' as 'Month_Key', first('Month_Name') as 'Month', max('Is_Count') as 'c', max('Month_No') as 'n', sum('enablement__Value__c') as 'v', max('Target.enablement__Target__c') as 't', max('enablement__Target_To_Date__c') as 'td', sum(sum('enablement__Value__c')) over ([..0] partition by 'Score_Year_Label' order by ('enablement__Period_Start__c_Month')) as 'cum';\nq = foreach q generate 'Score_Year_Label' as 'Score_Year_Label', 'Month_Key' as 'Month_Key', 'Month' as 'Month', (case when 'c' == 1 then 'cum' else 'v' end) as 'Actual', (case when 'td' > 0 then 'td' when 'c' == 1 then 't' * 'n' else 't' end) as 'Target';\nq = order q by ('Score_Year_Label' asc, 'Month_Key' asc);\nq = foreach q generate 'Score_Year_Label' as 'Score_Year_Label', 'Month' as 'Month', round('Actual', 1) as 'Actual', round('Target', 1) as 'Target';\nq = limit q 2000;",
+        "receiveFacetSource": {
+          "mode": "exclude",
+          "steps": [
+            "Ranking_1"
+          ]
+        },
+        "selectMode": "none",
+        "sortable": true,
+        "strings": [],
+        "type": "saql",
+        "useExternalFilters": true,
+        "useGlobal": true,
+        "visualizationParameters": {}
+      },
+      "Ranking_1": {
+        "broadcastFacet": true,
+        "groups": [],
+        "label": "Site ranking",
+        "numbers": [],
+        "query": "q = load \"${App.Datasets.CQAI_Site_Scorecard_tp.FullyQualifiedName}\";\nq = filter q by 'Site_Name' != \"Unassigned\" && 'enablement__Score__c' is not null;\nq = group q by ('Site_Name', 'Measure.Name');\nq = foreach q generate 'Site_Name' as 'Site_Name', avg('enablement__Score__c') as 'pts', max('enablement__Weight__c') as 'wt';\nq = group q by 'Site_Name';\nq = foreach q generate 'Site_Name' as 'Site_Name', round(sum('pts')/sum('wt')*100, 0) as 'Score';\nq = order q by 'Score' desc;\nq = limit q 2000;",
+        "receiveFacetSource": {
+          "mode": "all",
+          "steps": []
+        },
+        "selectMode": "single",
+        "sortable": true,
+        "strings": [],
+        "type": "saql",
+        "useExternalFilters": true,
+        "useGlobal": true,
+        "visualizationParameters": {}
+      },
+      "Track_1": {
+        "broadcastFacet": false,
+        "groups": [],
+        "label": "On and off track",
+        "numbers": [],
+        "query": "q = load \"${App.Datasets.CQAI_Site_Scorecard_tp.FullyQualifiedName}\";\nq = filter q by 'Site_Name' != \"Unassigned\" && 'Course' != \"No verdict\";\nq = foreach q generate 'Site_Name' as 'Site_Name', 'Area' as 'Area', 'Measure.Name' as 'Measure.Name', (case when 'Course' == \"On track\" then 3 when 'Course' == \"At risk\" then 2 else 1 end) as 'V';\nq = group q by ('Site_Name', 'Area', 'Measure.Name');\nq = foreach q generate 'Site_Name' as 'Site_Name', 'Area' as 'Area', 'Measure.Name' as 'Measure.Name', max('V') as 'Verdict';\nq = order q by ('Site_Name' asc, 'Area' asc, 'Measure.Name' asc);\nq = limit q 2000;",
+        "receiveFacetSource": {
+          "mode": "all",
+          "steps": []
+        },
+        "selectMode": "single",
+        "sortable": true,
+        "strings": [],
+        "type": "saql",
+        "useExternalFilters": true,
+        "useGlobal": true,
+        "visualizationParameters": {}
+      },
+      "Sites_Map_1": {
+        "broadcastFacet": false,
+        "groups": [],
+        "label": "Sites map",
+        "numbers": [],
+        "query": "q = load \"${App.Datasets.CQAI_Site_Scorecard_tp.FullyQualifiedName}\";\nq = filter q by 'Site_Name' != \"Unassigned\" && 'enablement__Score__c' is not null;\nq = group q by ('Site_Name', 'Measure.Name');\nq = foreach q generate 'Site_Name' as 'Site_Name', avg('enablement__Score__c') as 'pts', max('enablement__Weight__c') as 'wt', max('Site.enablement__GPS__Latitude__s') as 'lat', max('Site.enablement__GPS__Longitude__s') as 'lon';\nq = group q by 'Site_Name';\nq = foreach q generate 'Site_Name' as 'Site_Name', max('lat') as 'Latitude', max('lon') as 'Longitude', round(sum('pts')/sum('wt')*100, 0) as 'Score';\nq = limit q 2000;",
+        "receiveFacetSource": {
+          "mode": "all",
+          "steps": []
+        },
+        "selectMode": "none",
+        "sortable": true,
+        "strings": [],
+        "type": "saql",
+        "useExternalFilters": true,
+        "useGlobal": true,
+        "visualizationParameters": {
+          "parameters": {
+            "autoFitMode": "keepLabels",
+            "bins": {
+              "breakpoints": {
+                "high": 84.5,
+                "low": 69.5
+              },
+              "bands": {
+                "high": {
+                  "color": "#2E844A",
+                  "label": "Strong"
+                },
+                "low": {
+                  "color": "#BA0517",
+                  "label": "Needs work"
+                },
+                "medium": {
+                  "color": "#F5C400",
+                  "label": "Good"
+                }
+              }
+            },
+            "legend": {
+              "descOrder": false,
+              "showHeader": true,
+              "show": false,
+              "customSize": "auto",
+              "position": "right-top",
+              "inside": false
+            },
+            "autoZoom": false,
+            "axisMode": "sync",
+            "highColor": "#2E844A",
+            "projectionType": "AlbersUSA",
+            "tooltip": {
+              "content": {
+                "legend": {
+                  "showBinLabel": true,
+                  "measures": [],
+                  "showNullValues": true,
+                  "customizeLegend": false,
+                  "showPercentage": true,
+                  "showDimensions": true,
+                  "showMeasures": true,
+                  "dimensions": []
+                }
+              }
+            },
+            "lowColor": "#BA0517",
+            "visualizationType": "geomap",
+            "binValues": false,
+            "title": {
+              "fontSize": 14,
+              "subtitleFontSize": 11,
+              "label": "Sites by score",
+              "align": "left",
+              "subtitleLabel": "Green 85 and up, yellow 70 to 84, red under 70"
+            },
+            "trellis": {
+              "flipLabels": false,
+              "showGridLines": true,
+              "size": [
+                100,
+                100
+              ],
+              "enable": false,
+              "type": "x",
+              "chartsPerLine": 4
+            },
+            "radiusRatio": 5,
+            "columnMap": {
+              "r": [
+                "Score"
+              ],
+              "color": [
+                "Score"
+              ],
+              "location": [
+                "Latitude",
+                "Longitude"
+              ],
+              "trellis": [],
+              "plots": [
+                "Site_Name"
+              ]
+            },
+            "showActionMenu": false,
+            "measureAxis2": {
+              "sqrtScale": false,
+              "showTitle": true,
+              "showAxis": true,
+              "title": "",
+              "customDomain": {
+                "showDomain": false
+              }
+            },
+            "measureAxis1": {
+              "sqrtScale": false,
+              "showTitle": true,
+              "showAxis": true,
+              "title": "",
+              "customDomain": {
+                "showDomain": false
+              }
+            },
+            "theme": "wave",
+            "compactDecimalDigits": -1,
+            "markers": [
+              {
+                "measure": "",
+                "row": [
+                  "Chicago"
+                ],
+                "properties": {
+                  "backgroundColor": "#193F61",
+                  "borderColor": "#193F61",
+                  "measures": [
+                    "Score"
+                  ],
+                  "customText": [],
+                  "isBlinking": false,
+                  "defaultShow": true,
+                  "showDimensions": false,
+                  "showMeasures": true,
+                  "dimensions": [
+                    "Site_Name"
+                  ]
+                }
+              },
+              {
+                "measure": "",
+                "row": [
+                  "Dallas"
+                ],
+                "properties": {
+                  "backgroundColor": "#193F61",
+                  "borderColor": "#193F61",
+                  "measures": [
+                    "Score"
+                  ],
+                  "customText": [],
+                  "isBlinking": false,
+                  "defaultShow": true,
+                  "showDimensions": false,
+                  "showMeasures": true,
+                  "dimensions": [
+                    "Site_Name"
+                  ]
+                }
+              },
+              {
+                "measure": "",
+                "row": [
+                  "Houston"
+                ],
+                "properties": {
+                  "backgroundColor": "#193F61",
+                  "borderColor": "#193F61",
+                  "measures": [
+                    "Score"
+                  ],
+                  "customText": [],
+                  "isBlinking": false,
+                  "defaultShow": true,
+                  "showDimensions": false,
+                  "showMeasures": true,
+                  "dimensions": [
+                    "Site_Name"
+                  ]
+                }
+              }
+            ],
+            "map": "US States",
+            "applyConditionalFormatting": true,
+            "dimensionAxis": {
+              "showTitle": true,
+              "customSize": "auto",
+              "showAxis": true,
+              "icons": {
+                "useIcons": false,
+                "iconProps": {
+                  "fit": "cover",
+                  "column": "",
+                  "type": "round"
+                }
+              },
+              "title": ""
+            }
+          },
+          "type": "chart"
+        }
+      },
+      "Trend_1": {
+        "broadcastFacet": false,
+        "groups": [],
+        "label": "Score by month",
+        "numbers": [],
+        "query": "q = load \"${App.Datasets.CQAI_Site_Scorecard_tp.FullyQualifiedName}\";\nq = filter q by 'Site_Name' != \"Unassigned\" && 'enablement__Score__c' is not null;\nq = group q by ('enablement__Period_Start__c_Month', 'Site_Name');\nq = foreach q generate 'enablement__Period_Start__c_Month' as 'Month_Key', first('Month_Name') as 'Month', 'Site_Name' as 'Site_Name', round(sum('enablement__Score__c')/sum('enablement__Weight__c')*100, 0) as 'Score';\nq = order q by ('Month_Key' asc, 'Site_Name' asc);\nq = foreach q generate 'Month' as 'Month', 'Site_Name' as 'Site_Name', 'Score' as 'Score';\nq = limit q 2000;",
+        "receiveFacetSource": {
+          "mode": "all",
+          "steps": []
+        },
+        "selectMode": "none",
+        "sortable": true,
+        "strings": [],
+        "type": "saql",
+        "useExternalFilters": true,
+        "useGlobal": true,
+        "visualizationParameters": {}
+      },
+      "Pick_Site_1": {
+        "broadcastFacet": false,
+        "datasets": [
+          {
+            "name": "${App.Datasets.CQAI_Site_Scorecard_tp.Name}"
+          }
+        ],
+        "isGlobal": false,
+        "label": "Site for the target chart",
+        "query": {
+          "query": {
+            "measures": [
+              [
+                "count",
+                "*"
+              ]
+            ],
+            "groups": [
+              "Site_Name"
+            ]
+          },
+          "version": -1.0
+        },
+        "receiveFacetSource": {
+          "mode": "exclude",
+          "steps": [
+            "Ranking_1"
+          ]
+        },
+        "selectMode": "singlerequired",
+        "sortable": true,
+        "start": [
+          "Houston"
+        ],
+        "type": "aggregateflex",
+        "useExternalFilters": true,
+        "useGlobal": true,
+        "visualizationParameters": {}
+      }
+    },
+    "widgetStyle": {
+      "backgroundColor": "#FFFFFF",
+      "borderColor": "#E6ECF2",
+      "borderEdges": [],
+      "borderRadius": 0,
+      "borderWidth": 1,
+      "tooltipStyle": {
+        "backgroundColor": "#16325c",
+        "labelColor": "#9faab5",
+        "valueColor": "#ffffff"
+      }
+    },
+    "widgets": {
+      "map_1": {
+        "parameters": {
+          "legend": {
+            "descOrder": false,
+            "showHeader": true,
+            "show": false,
+            "customSize": "auto",
+            "position": "right-top",
+            "inside": false
+          },
+          "axisMode": "sync",
+          "highColor": "#2E844A",
+          "projectionType": "AlbersUSA",
+          "tooltip": {
+            "content": {
+              "legend": {
+                "showBinLabel": true,
+                "measures": [],
+                "showNullValues": true,
+                "customizeLegend": false,
+                "showPercentage": true,
+                "showDimensions": true,
+                "showMeasures": true,
+                "dimensions": []
+              }
+            }
+          },
+          "visualizationType": "geomap",
+          "exploreLink": true,
+          "binValues": false,
+          "title": {
+            "fontSize": 14,
+            "subtitleFontSize": 11,
+            "label": "Sites by score",
+            "align": "left",
+            "subtitleLabel": "Green 85 and up, yellow 70 to 84, red under 70"
+          },
+          "trellis": {
+            "flipLabels": false,
+            "showGridLines": true,
+            "size": [
+              100,
+              100
+            ],
+            "enable": false,
+            "type": "x",
+            "chartsPerLine": 4
+          },
+          "theme": "wave",
+          "map": "US States",
+          "applyConditionalFormatting": true,
+          "dimensionAxis": {
+            "showTitle": true,
+            "customSize": "auto",
+            "showAxis": true,
+            "icons": {
+              "useIcons": false,
+              "iconProps": {
+                "fit": "cover",
+                "column": "",
+                "type": "round"
+              }
+            },
+            "title": ""
+          },
+          "autoFitMode": "keepLabels",
+          "bins": {
+            "breakpoints": {
+              "high": 84.5,
+              "low": 69.5
+            },
+            "bands": {
+              "high": {
+                "color": "#2E844A",
+                "label": "Strong"
+              },
+              "low": {
+                "color": "#BA0517",
+                "label": "Needs work"
+              },
+              "medium": {
+                "color": "#F5C400",
+                "label": "Good"
+              }
+            }
+          },
+          "autoZoom": false,
+          "lowColor": "#BA0517",
+          "radiusRatio": 7,
+          "columnMap": {
+            "r": [
+              "Score"
+            ],
+            "color": [
+              "Score"
+            ],
+            "location": [
+              "Latitude",
+              "Longitude"
+            ],
+            "trellis": [],
+            "plots": [
+              "Site_Name"
+            ]
+          },
+          "showActionMenu": false,
+          "measureAxis2": {
+            "sqrtScale": false,
+            "showTitle": true,
+            "showAxis": true,
+            "title": "",
+            "customDomain": {
+              "showDomain": false
+            }
+          },
+          "measureAxis1": {
+            "sqrtScale": false,
+            "showTitle": true,
+            "showAxis": true,
+            "title": "",
+            "customDomain": {
+              "showDomain": false
+            }
+          },
+          "step": "Sites_Map_1",
+          "compactDecimalDigits": -1,
+          "markers": []
+        },
+        "type": "chart"
+      },
+      "pick_measure": {
+        "parameters": {
+          "compact": false,
+          "displayMode": "filter",
+          "exploreLink": false,
+          "filterStyle": {
+            "titleColor": "#335779",
+            "valueColor": "#16325C"
+          },
+          "instant": true,
+          "interactions": [],
+          "measureField": "count",
+          "showActionMenu": false,
+          "step": "Pick_Measure_1",
+          "title": "Measure for this chart"
+        },
+        "type": "listselector"
+      },
+      "target_1": {
+        "parameters": {
+          "showPoints": true,
+          "legend": {
+            "descOrder": false,
+            "showHeader": false,
+            "show": true,
+            "customSize": "auto",
+            "position": "bottom-center",
+            "inside": false
+          },
+          "axisMode": "sync",
+          "tooltip": {
+            "content": {
+              "legend": {
+                "showBinLabel": true,
+                "measures": [],
+                "showNullValues": true,
+                "customizeLegend": false,
+                "showPercentage": true,
+                "showDimensions": true,
+                "showMeasures": true,
+                "dimensions": []
+              }
+            }
+          },
+          "visualizationType": "line",
+          "exploreLink": true,
+          "binValues": false,
+          "title": {
+            "fontSize": 14,
+            "subtitleFontSize": 11,
+            "label": "Target against actual",
+            "align": "left",
+            "subtitleLabel": "Counts add up through the year; averages and rates show each month"
+          },
+          "trellis": {
+            "flipLabels": false,
+            "showGridLines": true,
+            "size": [
+              100,
+              100
+            ],
+            "enable": false,
+            "type": "x",
+            "chartsPerLine": 4
+          },
+          "showZero": true,
+          "valueType": "number",
+          "theme": "wave",
+          "applyConditionalFormatting": true,
+          "dimensionAxis": {
+            "showTitle": false,
+            "customSize": "auto",
+            "showAxis": true,
+            "icons": {
+              "useIcons": false,
+              "iconProps": {
+                "fit": "cover",
+                "column": "",
+                "type": "round"
+              }
+            },
+            "title": ""
+          },
+          "drawArea": {
+            "measure": "",
+            "bounding1": "",
+            "showDrawArea": false,
+            "bounding2": ""
+          },
+          "autoFitMode": "keepLabels",
+          "bins": {
+            "breakpoints": {
+              "high": 100,
+              "low": 0
+            },
+            "bands": {
+              "high": {
+                "color": "#008000",
+                "label": ""
+              },
+              "low": {
+                "color": "#B22222",
+                "label": ""
+              },
+              "medium": {
+                "color": "#ffa500",
+                "label": ""
+              }
+            }
+          },
+          "dashLine": {
+            "measures": "",
+            "showDashLine": false
+          },
+          "columnMap": {
+            "split": [],
+            "trellis": [],
+            "dimensionAxis": [
+              "Score_Year_Label",
+              "Month"
+            ],
+            "plots": [
+              "Actual",
+              "Target"
+            ]
+          },
+          "fillArea": false,
+          "showActionMenu": false,
+          "measureAxis2": {
+            "sqrtScale": false,
+            "showTitle": false,
+            "showAxis": true,
+            "title": "",
+            "customDomain": {
+              "showDomain": false
+            }
+          },
+          "measureAxis1": {
+            "sqrtScale": false,
+            "showTitle": false,
+            "showAxis": true,
+            "title": "",
+            "customDomain": {
+              "showDomain": false
+            }
+          },
+          "step": "Target_1",
+          "compactDecimalDigits": -1
+        },
+        "type": "chart"
+      },
+      "rank_1": {
+        "parameters": {
+          "autoFitMode": "none",
+          "bins": {
+            "breakpoints": {
+              "high": 84.5,
+              "low": 69.5
+            },
+            "bands": {
+              "high": {
+                "color": "#2E844A",
+                "label": "Strong"
+              },
+              "low": {
+                "color": "#BA0517",
+                "label": "Needs work"
+              },
+              "medium": {
+                "color": "#F5C400",
+                "label": "Good"
+              }
+            }
+          },
+          "legend": {
+            "descOrder": true,
+            "showHeader": false,
+            "show": true,
+            "customSize": "auto",
+            "position": "bottom-center",
+            "inside": false
+          },
+          "axisMode": "sync",
+          "segmentStyle": {
+            "borderColor": "#FFFFFF",
+            "gap": 2,
+            "showBorder": false,
+            "showGap": false
+          },
+          "tooltip": {
+            "content": {
+              "legend": {
+                "showBinLabel": true,
+                "measures": [],
+                "showNullValues": true,
+                "customizeLegend": false,
+                "showPercentage": true,
+                "showDimensions": true,
+                "showMeasures": true,
+                "dimensions": []
+              }
+            }
+          },
+          "visualizationType": "hbar",
+          "exploreLink": true,
+          "binValues": true,
+          "title": {
+            "fontSize": 14,
+            "subtitleFontSize": 11,
+            "label": "Site ranking",
+            "align": "left",
+            "subtitleLabel": "Score for the year, out of 100"
+          },
+          "trellis": {
+            "flipLabels": false,
+            "showGridLines": true,
+            "size": [
+              100,
+              100
+            ],
+            "enable": false,
+            "type": "x",
+            "chartsPerLine": 4
+          },
+          "columnMap": {
+            "trellis": [],
+            "dimensionAxis": [
+              "Site_Name"
+            ],
+            "plots": [
+              "Score"
+            ]
+          },
+          "showActionMenu": false,
+          "measureAxis2": {
+            "sqrtScale": false,
+            "showTitle": false,
+            "showAxis": true,
+            "title": "",
+            "customDomain": {
+              "showDomain": false
+            }
+          },
+          "measureAxis1": {
+            "sqrtScale": false,
+            "showTitle": false,
+            "showAxis": true,
+            "title": "",
+            "customDomain": {
+              "high": 100,
+              "low": 0,
+              "showDomain": true
+            }
+          },
+          "valueType": "number",
+          "step": "Ranking_1",
+          "theme": "wave",
+          "compactDecimalDigits": -1,
+          "applyConditionalFormatting": true,
+          "dimensionAxis": {
+            "showTitle": false,
+            "customSize": "auto",
+            "showAxis": true,
+            "icons": {
+              "useIcons": false,
+              "iconProps": {
+                "fit": "cover",
+                "column": "",
+                "type": "round"
+              }
+            },
+            "title": ""
+          }
+        },
+        "type": "chart"
+      },
+      "trend_1": {
+        "parameters": {
+          "showPoints": true,
+          "legend": {
+            "descOrder": false,
+            "showHeader": false,
+            "show": true,
+            "customSize": "auto",
+            "position": "bottom-center",
+            "inside": false
+          },
+          "axisMode": "sync",
+          "tooltip": {
+            "content": {
+              "legend": {
+                "showBinLabel": true,
+                "measures": [],
+                "showNullValues": true,
+                "customizeLegend": false,
+                "showPercentage": true,
+                "showDimensions": true,
+                "showMeasures": true,
+                "dimensions": []
+              }
+            }
+          },
+          "visualizationType": "line",
+          "exploreLink": true,
+          "binValues": false,
+          "title": {
+            "fontSize": 14,
+            "subtitleFontSize": 11,
+            "label": "Score by month",
+            "align": "left",
+            "subtitleLabel": ""
+          },
+          "trellis": {
+            "flipLabels": false,
+            "showGridLines": true,
+            "size": [
+              100,
+              100
+            ],
+            "enable": false,
+            "type": "x",
+            "chartsPerLine": 4
+          },
+          "showZero": true,
+          "valueType": "number",
+          "theme": "wave",
+          "applyConditionalFormatting": true,
+          "dimensionAxis": {
+            "showTitle": false,
+            "customSize": "auto",
+            "showAxis": true,
+            "icons": {
+              "useIcons": false,
+              "iconProps": {
+                "fit": "cover",
+                "column": "",
+                "type": "round"
+              }
+            },
+            "title": ""
+          },
+          "drawArea": {
+            "measure": "",
+            "bounding1": "",
+            "showDrawArea": false,
+            "bounding2": ""
+          },
+          "autoFitMode": "keepLabels",
+          "bins": {
+            "breakpoints": {
+              "high": 100,
+              "low": 0
+            },
+            "bands": {
+              "high": {
+                "color": "#008000",
+                "label": ""
+              },
+              "low": {
+                "color": "#B22222",
+                "label": ""
+              },
+              "medium": {
+                "color": "#ffa500",
+                "label": ""
+              }
+            }
+          },
+          "dashLine": {
+            "measures": "",
+            "showDashLine": false
+          },
+          "columnMap": {
+            "split": [
+              "Site_Name"
+            ],
+            "trellis": [],
+            "dimensionAxis": [
+              "Month"
+            ],
+            "plots": [
+              "Score"
+            ]
+          },
+          "fillArea": false,
+          "showActionMenu": false,
+          "measureAxis2": {
+            "sqrtScale": false,
+            "showTitle": false,
+            "showAxis": true,
+            "title": "",
+            "customDomain": {
+              "showDomain": false
+            }
+          },
+          "measureAxis1": {
+            "sqrtScale": false,
+            "showTitle": false,
+            "showAxis": true,
+            "title": "",
+            "customDomain": {
+              "high": 100,
+              "low": 0,
+              "showDomain": true
+            }
+          },
+          "step": "Trend_1",
+          "compactDecimalDigits": -1
+        },
+        "type": "chart"
+      },
+      "filter_year": {
+        "parameters": {
+          "filterItemOptions": {
+            "propertyColor": "#FFFFFF",
+            "valueColor": "#FFFFFF"
+          },
+          "filters": [
+            {
+              "dataset": {
+                "name": "${App.Datasets.CQAI_Site_Scorecard_tp.Name}"
+              },
+              "field": "Score_Year_Label"
+            }
+          ],
+          "showAllFilters": false
+        },
+        "type": "filterpanel"
+      },
+      "container_1": {
+        "parameters": {
+          "alignmentX": "left",
+          "alignmentY": "top",
+          "fit": "original",
+          "interactions": []
+        },
+        "type": "container"
+      },
+      "number_1": {
+        "parameters": {
+          "compact": false,
+          "exploreLink": true,
+          "interactions": [],
+          "measureField": "A",
+          "numberBold": false,
+          "numberColor": "#C6D3E1",
+          "numberItalic": false,
+          "numberSize": 32,
+          "showActionMenu": false,
+          "step": "Average_1",
+          "textAlignment": "left",
+          "title": "",
+          "titleBold": false,
+          "titleColor": "#FFFFFF",
+          "titleItalic": false,
+          "titleSize": 12,
+          "tooltip": {
+            "customizeTooltip": false,
+            "showTitleTooltip": true
+          }
+        },
+        "type": "number"
+      },
+      "filter_area": {
+        "parameters": {
+          "filterItemOptions": {
+            "propertyColor": "#FFFFFF",
+            "valueColor": "#FFFFFF"
+          },
+          "filters": [
+            {
+              "dataset": {
+                "name": "${App.Datasets.CQAI_Site_Scorecard_tp.Name}"
+              },
+              "field": "Area"
+            }
+          ],
+          "showAllFilters": false
+        },
+        "type": "filterpanel"
+      },
+      "image_1": {
+        "parameters": {
+          "alignmentX": "left",
+          "alignmentY": "center",
+          "fit": "fitwidth",
+          "image": {
+            "name": "${App.Images['CQAI_Scorecard_Banner'].Name}",
+            "namespace": "${Org.Namespace}"
+          },
+          "interactions": []
+        },
+        "type": "image"
+      },
+      "pick_site": {
+        "parameters": {
+          "compact": false,
+          "displayMode": "filter",
+          "exploreLink": false,
+          "filterStyle": {
+            "titleColor": "#335779",
+            "valueColor": "#16325C"
+          },
+          "instant": true,
+          "interactions": [],
+          "measureField": "count",
+          "showActionMenu": false,
+          "step": "Pick_Site_1",
+          "title": "Site for this chart"
+        },
+        "type": "listselector"
+      },
+      "filter_site": {
+        "parameters": {
+          "filterItemOptions": {
+            "propertyColor": "#FFFFFF",
+            "valueColor": "#FFFFFF"
+          },
+          "filters": [
+            {
+              "dataset": {
+                "name": "${App.Datasets.CQAI_Site_Scorecard_tp.Name}"
+              },
+              "field": "Site_Name"
+            }
+          ],
+          "showAllFilters": false
+        },
+        "type": "filterpanel"
+      },
+      "track_1": {
+        "parameters": {
+          "autoFitMode": "keepLabels",
+          "bins": {
+            "breakpoints": {
+              "high": 2.5,
+              "low": 1.5
+            },
+            "bands": {
+              "high": {
+                "color": "#2E844A",
+                "label": "On track"
+              },
+              "low": {
+                "color": "#BA0517",
+                "label": "Off track"
+              },
+              "medium": {
+                "color": "#F5C400",
+                "label": "At risk"
+              }
+            }
+          },
+          "legend": {
+            "descOrder": true,
+            "showHeader": false,
+            "show": true,
+            "customSize": "auto",
+            "position": "bottom-center",
+            "inside": false
+          },
+          "axisMode": "sync",
+          "highColor": "#2E844A",
+          "lowColor": "#BA0517",
+          "tooltip": {
+            "content": {
+              "legend": {
+                "showBinLabel": true,
+                "measures": [],
+                "showNullValues": true,
+                "customizeLegend": false,
+                "showPercentage": true,
+                "showDimensions": true,
+                "showMeasures": true,
+                "dimensions": []
+              }
+            }
+          },
+          "visualizationType": "heatmap",
+          "exploreLink": true,
+          "binValues": true,
+          "title": {
+            "fontSize": 14,
+            "subtitleFontSize": 11,
+            "label": "On track or off track",
+            "align": "left",
+            "subtitleLabel": "Each measure at each site, for the year"
+          },
+          "trellis": {
+            "flipLabels": false,
+            "showGridLines": true,
+            "size": [
+              100,
+              100
+            ],
+            "enable": false,
+            "type": "x",
+            "chartsPerLine": 4
+          },
+          "columnMap": {
+            "color": [
+              "Verdict"
+            ],
+            "x": [
+              "Site_Name"
+            ],
+            "y": [
+              "Area",
+              "Measure.Name"
+            ]
+          },
+          "showActionMenu": false,
+          "measureAxis2": {
+            "sqrtScale": false,
+            "showTitle": false,
+            "showAxis": true,
+            "title": "",
+            "customDomain": {
+              "showDomain": false
+            }
+          },
+          "measureAxis1": {
+            "sqrtScale": false,
+            "showTitle": false,
+            "showAxis": true,
+            "title": "",
+            "customDomain": {
+              "showDomain": false
+            }
+          },
+          "x": {
+            "showTitle": false,
+            "showAxis": true,
+            "title": ""
+          },
+          "y": {
+            "showTitle": false,
+            "showAxis": true,
+            "title": ""
+          },
+          "step": "Track_1",
+          "theme": "wave",
+          "compactDecimalDigits": -1,
+          "applyConditionalFormatting": true,
+          "dimensionAxis": {
+            "showTitle": false,
+            "customSize": "auto",
+            "showAxis": true,
+            "icons": {
+              "useIcons": false,
+              "iconProps": {
+                "fit": "cover",
+                "column": "",
+                "type": "round"
+              }
+            },
+            "title": ""
+          }
+        },
+        "type": "chart"
+      },
+      "text_8": {
+        "parameters": {
+          "content": {
+            "richTextContent": [
+              {
+                "attributes": {
+                  "color": "#ffffff",
+                  "size": "16px",
+                  "bold": true
+                },
+                "insert": "Average"
+              },
+              {
+                "attributes": {
+                  "align": "right"
+                },
+                "insert": "\n"
+              },
+              {
+                "attributes": {
+                  "color": "#ffffff",
+                  "size": "16px",
+                  "bold": true
+                },
+                "insert": "Site Score"
+              },
+              {
+                "attributes": {
+                  "align": "right"
+                },
+                "insert": "\n"
+              }
+            ]
+          },
+          "interactions": [],
+          "showActionMenu": false,
+          "tooltip": ""
+        },
+        "type": "text"
+      }
+    }
+  }
+}

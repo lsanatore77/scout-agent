@@ -45,6 +45,11 @@ From the project folder: `.\deploy-scorecard.ps1`
 Versions are built from `config/cq16-fresh-def.json`: a version built from a snapshot can never be promoted.
 `cq16-snapshot-def.json` is for quick test orgs only.
 
+## Two packages (Lou, 30 Dec 2026)
+The scorecard is this package. Its CRM Analytics dashboard is a separate one, `packages/cq-scorecard-analytics`, so a customer without CRM Analytics licenses can still install the scorecard. CQ splits its own the same way (CQ EHS Extension and CQ EHS Extension Analytics).
+
+Before a build, run `.\check-scorecard-package.ps1` from the project folder: it tests the scorecard in a clean org like the build's, without using one of the 6 builds a day.
+
 ## Package (not created yet)
 The Dev Hub has no "CQ.AI Site Scorecard" package yet. Before the first version:
 `sf package create --name "CQ.AI Site Scorecard" --package-type Managed --path force-app --target-dev-hub golden`
@@ -69,4 +74,4 @@ A manager can say which months are heavier or lighter for a count measure (# of 
 
 ## Nightly scoring (Lou, 29 Dec 2026)
 
-`CqMeasureJob` scores this year through today every night (all through January, last year too), the same as **Recalculate current year**. Start it once per org with `scripts/start-nightly.apex` (1:05 AM in the time zone of whoever runs it). `deploy-scorecard.ps1` pauses it for the deploy and starts it again. In dev the dashboard data then refreshes at 4:10 and 4:40 AM Central (see analytics/README.md).
+`CqMeasureJob` scores this year through today every night (all through January, last year too), the same as **Recalculate current year**. A manager turns it on with **Score every night** on the scorecard (1:05 AM in that person's time zone, as that person; Lou, 30 Dec 2026). A script cannot reach a packaged class, so `scripts/start-nightly.apex` is for dev only. `deploy-scorecard.ps1` pauses it for the deploy and starts it again. In dev the dashboard data then refreshes at 4:10 and 4:40 AM Central (see ../cq-scorecard-analytics/source/README.md).

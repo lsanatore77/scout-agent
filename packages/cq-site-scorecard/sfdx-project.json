@@ -22,7 +22,9 @@
     }
   ],
   "packageAliases": {
-    "ComplianceQuest@16.0.0": "04tRn000000qxC5IAI"
+    "ComplianceQuest@16.0.0": "04tRn000000qxC5IAI",
+    "CQ.AI Site Scorecard": "0Hohk0000000ozJCAQ",
+    "CQ.AI Site Scorecard@1.0.0-1": "04thk000003KAJFAA4"
   },
   "name": "cq-site-scorecard",
   "namespace": "enablement",

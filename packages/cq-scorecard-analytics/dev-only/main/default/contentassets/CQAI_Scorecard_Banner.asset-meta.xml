@@ -4,6 +4,10 @@
     <language>en_US</language>
     <masterLabel>CQAI_Scorecard_Banner</masterLabel>
     <relationships>
+        <insightsApplication>
+            <access>VIEWER</access>
+            <name>CQAI_Site_Scorecard</name>
+        </insightsApplication>
         <organization>
             <access>VIEWER</access>
         </organization>
