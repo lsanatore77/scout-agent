@@ -11,7 +11,7 @@
 .mfoot { display: inline-flex; gap: var(--cq-s2); }
 
 /* Summary */
-.glance { display: flex; flex-wrap: wrap; gap: var(--cq-s4); align-items: flex-start; }
+.glance { display: flex; flex-wrap: wrap; gap: var(--cq-s4) 3rem; align-items: flex-start; }
 .gscore, .gcol { display: flex; flex-direction: column; gap: var(--cq-s1, 0.25rem); }
 .glabel { font-size: var(--cq-fs-micro); color: var(--cq-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .bigscore { font-size: 2rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -26,6 +26,7 @@ textarea.summary { width: 100%; min-height: 9rem; }
 .rrow { padding: var(--cq-s2) 0; border-bottom: 1px solid var(--cq-line); }
 .rrow:last-child { border-bottom: 0; }
 .rmain { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cq-s2) var(--cq-s3); }
+.rwhy { margin: var(--cq-s1, 0.25rem) 0 0; color: var(--cq-crit-fg); overflow-wrap: anywhere; }
 .rdesc { margin: var(--cq-s1, 0.25rem) 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 
 /* Responses */
@@ -45,6 +46,8 @@ textarea.summary { width: 100%; min-height: 9rem; }
 /* pop-ups */
 .cq-modal.wide { max-width: 760px; }
 .cq-modal.wide .cq-modal-body { max-height: 74vh; gap: 12px; }
+.cq-modal.pdf { max-width: 1000px; width: 94vw; }
+.pdfframe { display: block; width: 100%; height: calc(90vh - 5.5rem); border: 0; background: var(--cq-neu-bg); }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--cq-s3); }
 .cq-modal-body textarea.mid { min-height: 4.5rem; width: 100%; }
 .ffrom { margin: 0; color: var(--cq-muted); overflow-wrap: anywhere; }

@@ -1,5 +1,5 @@
 <template>
-    <template if:true={loadError}><div class="cq-msg err" role="alert">{loadError}</div></template>
+    <template if:true={loadError}><div class="cq-msg crit" role="alert">{loadError}</div></template>
     <template if:true={ready}>
         <!-- Audit Workspace · Report (Lou, 29 Dec 2026): after the closing meeting, in the frame every workspace uses -->
         <c-cq-ws-shell record-id={recordId} icon="standard:survey" object-label="Audit" record-name={recordName}
@@ -60,8 +60,13 @@
                                 <template if:true={r.contact}><span class="prole">Issue to: {r.contact}</span></template>
                             </div>
                             <template if:true={r.description}><p class="rdesc">{r.description}</p></template>
-                            <template if:true={r.waiting}><p class="prole">Waiting for approval.</p></template>
+                            <template if:true={r.waitingText}><p class="prole">{r.waitingText}</p></template>
+                            <template if:true={r.rejectedWhy}><p class="rwhy">Rejected: {r.rejectedWhy}</p></template>
                             <div class="factions">
+                                <template if:true={r.fileId}><button class="cq-link" data-id={r.fileId} onclick={openFile}>Open PDF</button></template>
+                                <template if:false={r.fileId}><button class="cq-link" data-id={r.id} onclick={previewClick}>Preview PDF</button></template>
+                                <template if:true={r.canSubmit}><button class="cq-link" data-id={r.id} onclick={editReport} disabled={saving}>Edit</button></template>
+                                <template if:true={r.canDecide}><button class="cq-btn-primary" data-id={r.id} onclick={openDecide} disabled={saving}>Approve or Reject</button></template>
                                 <template if:true={r.canSubmit}><button class="cq-btn-primary" data-id={r.id} onclick={submitClick} disabled={saving}>Submit for Approval</button></template>
                                 <template if:true={r.canIssue}><button class="cq-btn-primary" data-id={r.id} onclick={issueClick} disabled={saving}>Issue Report</button></template>
                             </div>
@@ -130,9 +135,9 @@
         <!-- Create Report, in a pop-up -->
         <template if:true={reportOpen}>
             <div class="cq-modal-back" onkeydown={handleModalKey}>
-                <section class="cq-modal wide" role="dialog" aria-modal="true" aria-label="Create Report">
+                <section class="cq-modal wide" role="dialog" aria-modal="true" aria-label={reportTitle}>
                     <header class="cq-modal-head">
-                        <h2 class="cq-modal-title">Create Report</h2>
+                        <h2 class="cq-modal-title">{reportTitle}</h2>
                         <button class="cq-modal-x" onclick={closeReport} aria-label="Close" title="Close">&#10005;</button>
                     </header>
                     <div class="cq-modal-body">
@@ -140,16 +145,48 @@
                             <textarea class="mid" oninput={rDescription} placeholder="What the report covers and its conclusion">{rdraft.description}</textarea>
                         </label>
                         <div class="pair">
-                            <lightning-record-picker label="Approver" placeholder="Who approves the report" object-api-name="User" onchange={rApprover}></lightning-record-picker>
+                            <lightning-record-picker label="Approver" placeholder="Who approves the report" object-api-name="User" required value={rdraft.approverId} onchange={rApprover}></lightning-record-picker>
                             <lightning-record-picker label="Issue to" placeholder="The auditee contact" object-api-name="User" value={rdraft.contactId} onchange={rContact}></lightning-record-picker>
                         </div>
                         <label class="tick"><input type="checkbox" checked={rdraft.distribute} onchange={rDistribute}><span>Send the report to the contact when it is issued</span></label>
-                        <template if:true={error}><div class="cq-msg err" role="alert">{error}</div></template>
+                        <template if:true={error}><div class="cq-msg crit" role="alert">{error}</div></template>
                     </div>
                     <footer class="cq-modal-foot">
                         <button class="cq-btn-outline" onclick={closeReport} disabled={saving}>Cancel</button>
-                        <button class="cq-btn-primary" onclick={saveReport} disabled={cantSaveReport}>Create Report</button>
+                        <button class="cq-btn-primary" onclick={saveReport} disabled={cantSaveReport}>{reportSave}</button>
                     </footer>
+                </section>
+            </div>
+        </template>
+
+        <!-- Preview PDF: the draft report as it would look now -->
+        <template if:true={preview}>
+            <div class="cq-modal-back" onkeydown={handleModalKey}>
+                <section class="cq-modal pdf" role="dialog" aria-modal="true" aria-label="Preview PDF">
+                    <header class="cq-modal-head">
+                        <h2 class="cq-modal-title">{previewTitle}</h2>
+                        <button class="cq-modal-x" onclick={closePreview} aria-label="Close" title="Close">&#10005;</button>
+                    </header>
+                    <iframe class="pdfframe" src={preview.previewUrl} title="Audit report preview"></iframe>
+                </section>
+            </div>
+        </template>
+
+        <!-- Approve or Reject the report, signed in a pop-up when CQ's policy asks -->
+        <template if:true={decideFor}>
+            <div class="cq-modal-back" onkeydown={handleModalKey}>
+                <section class="cq-modal" role="dialog" aria-modal="true" aria-label="Approve or Reject">
+                    <header class="cq-modal-head">
+                        <h2 class="cq-modal-title">Approve or Reject</h2>
+                        <button class="cq-modal-x" onclick={closeDecide} aria-label="Close" title="Close">&#10005;</button>
+                    </header>
+                    <div class="cq-modal-body">
+                        <c-cq-sign-seat record-id={recordId} policy-key={signKey} actions={decideActions}
+                            seat="Approver" person="You" sub={decideText} status="Your Decision" tone="you" mine popup short-meaning
+                            meaning="you have read this audit report and your decision on it" comment-hint="Needed to reject"
+                            submit={decideSubmit}>
+                        </c-cq-sign-seat>
+                    </div>
                 </section>
             </div>
         </template>
@@ -168,7 +205,7 @@
                             <textarea class="mid" oninput={verifyInput}>{verifyComment}</textarea>
                         </label>
                         <p class="ffrom">{verifyNote}</p>
-                        <template if:true={error}><div class="cq-msg err" role="alert">{error}</div></template>
+                        <template if:true={error}><div class="cq-msg crit" role="alert">{error}</div></template>
                     </div>
                     <footer class="cq-modal-foot">
                         <button class="cq-btn-outline" onclick={closeVerify} disabled={saving}>Cancel</button>

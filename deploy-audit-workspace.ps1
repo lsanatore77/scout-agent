@@ -21,6 +21,13 @@ sf project deploy start `
   --source-dir "$d\classes\CqAuditConductTest.cls" `
   --source-dir "$d\classes\CqAuditReport.cls" `
   --source-dir "$d\classes\CqAuditReportTest.cls" `
+  --source-dir "$d\classes\CqAuditReportPdf.cls" `
+  --source-dir "$d\pages\CqAuditReportPdf.page" `
+  --source-dir "$d\classes\CqAuditSignable.cls" `
+  --source-dir "$d\classes\CqEsigBridge.cls" `
+  --source-dir "$d\classes\CqApprovals.cls" `
+  --source-dir "$d\classes\CqApprovalsTest.cls" `
+  --source-dir "$d\lwc\cqQmHome" `
   --source-dir "$d\lwc\cqAuditWorkspace" `
   --source-dir "$d\lwc\cqAuditReportWorkspace" `
   --source-dir "$d\lwc\cqAuditWorkspaces" `
@@ -28,4 +35,4 @@ sf project deploy start `
   --source-dir "$d\applications\Quality.app-meta.xml" `
   --source-dir "$d\applications\Quality_Management.app-meta.xml" `
   --source-dir "$d\permissionsets\CQAI_Quality.permissionset-meta.xml" `
-  --target-org dev --test-level RunSpecifiedTests --tests CqAuditConductTest --tests CqAuditReportTest
+  --target-org dev --test-level RunSpecifiedTests --tests CqAuditConductTest --tests CqAuditReportTest --tests CqApprovalsTest --tests CqEsigBridgeTest

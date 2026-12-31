@@ -359,8 +359,8 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
     get signActions() {
         if (!this.acting) { return []; }
         return this.acting.action === 'approve'
-            ? [{ action: 'approve', label: 'Approve', doing: 'Approving', signing: 'approving' }]
-            : [{ action: 'reject', label: 'Reject', doing: 'Rejecting', signing: 'rejecting', needsComment: true,
+            ? [{ action: this.acting.item.approveCode || 'approve', label: 'Approve', doing: 'Approving', signing: 'approving' }]
+            : [{ action: this.acting.item.rejectCode || 'reject', label: 'Reject', doing: 'Rejecting', signing: 'rejecting', needsComment: true,
                 commentWhy: 'Add a comment saying why you are rejecting it.' }];
     }
     get signMeaning() {
@@ -375,8 +375,8 @@ export default class CqQmHome extends NavigationMixin(LightningElement) {
     handleModalKey(event) { if (event.key === 'Escape') { this.acting = undefined; } }
 
     /** The seat signs and acts in one request: CqApprovals.act signs through CqEsign first when CQ's policy asks. */
-    signSubmit = async ({ ref, action, comment, password }) => {
-        const item = this.acting && this.acting.item;
+    signSubmit = async ({ ref, comment, password }) => {
+        const { item, action } = this.acting;   // the decision; the seat's own action is CQ's signature code for it
         this.approvals = (await act({ stepId: ref, action, comment, password })) || [];
         this.acting = undefined;
         this.msg = { tone: 'pos', text: (item ? item.recordName + ': ' : '') + (action === 'approve' ? 'approved.' : 'rejected.') };

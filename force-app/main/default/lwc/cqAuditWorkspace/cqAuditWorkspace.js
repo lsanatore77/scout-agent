@@ -270,6 +270,11 @@ export default class CqAuditWorkspace extends NavigationMixin(LightningElement) 
         if (this.onClosing && this.unsettledCount > 0) {
             return `${this.plural(this.unsettledCount, 'finding', 'findings')} still to settle with the auditee.`;
         }
+        if (this.onClosing) {
+            // CQ will not make the report while a section is open (Lou, 29 Dec 2026)
+            const names = [...new Set(this.data.questions.filter((q) => q.submittable).map((q) => q.assigneeName))];
+            if (names.length) { return `Answers still to be submitted by ${names.join(', ')}.`; }
+        }
         if (this.onOpening) {
             const left = (this.data.agenda || []).length - this.covered.length;
             if (left > 0) { return `${this.plural(left, 'agenda point', 'agenda points')} still to cover.`; }

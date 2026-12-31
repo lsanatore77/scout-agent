@@ -1,0 +1,161 @@
+<apex:page controller="CqAuditReportPdf" renderAs="pdf" applyBodyTag="false" showHeader="false" sidebar="false" standardStylesheets="false">
+    <head>
+        <title>Audit Report</title>
+        <style>
+            @page {
+                size: letter;
+                margin: 0.6in 0.65in 0.75in 0.65in;
+                @bottom-left { content: "Audit report"; font-family: Arial, Helvetica, sans-serif; font-size: 8.5px; color: #51627a; }
+                @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: Arial, Helvetica, sans-serif; font-size: 8.5px; color: #51627a; }
+            }
+            body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; line-height: 1.5; color: #13233a; margin: 0; }
+            table { width: 100%; border-collapse: collapse; }
+            td, th { vertical-align: top; }
+
+            .band { background-color: #0b2a5b; color: #ffffff; }
+            .band td { padding: 18px 20px 16px 20px; }
+            .eyebrow { font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: #b9c8dd; }
+            .band h1 { font-size: 23px; line-height: 1.2; margin: 4px 0 2px 0; font-weight: bold; }
+            .bandsub { font-size: 11px; color: #dbe5f1; }
+            .bandmeta { width: 170px; text-align: right; font-size: 9.5px; color: #dbe5f1; line-height: 1.7; }
+            .stripe { height: 4px; background-color: #0f6cbd; font-size: 1px; line-height: 1px; }
+
+            .glance { margin-top: 14px; }
+            .glance td { width: 25%; border: 1px solid #dbe5f1; background-color: #f3f7fc; padding: 11px 14px 10px 14px; }
+            .num { font-size: 25px; font-weight: bold; line-height: 1.1; }
+            .cap { font-size: 9px; color: #51627a; margin-top: 3px; }
+            .n-pos { color: #1d7a3a; } .n-warn { color: #8f5100; } .n-crit { color: #b3261e; } .n-neu { color: #13233a; }
+
+            h2 { font-size: 13.5px; color: #0b2a5b; margin: 20px 0 7px 0; padding-bottom: 4px; border-bottom: 1px solid #c3d1e2; page-break-after: avoid; }
+            .text { font-size: 11.5px; line-height: 1.6; white-space: pre-wrap; margin: 0; }
+            .none { color: #51627a; margin: 0; }
+
+            .facts td { padding: 5px 10px 5px 0; border-bottom: 1px solid #e8eef6; }
+            .facts .k { width: 15%; color: #51627a; font-size: 10px; }
+            .facts .v { width: 35%; font-weight: bold; }
+
+            .finding { margin-bottom: 9px; page-break-inside: avoid; }
+            .finding td { border: 1px solid #dbe5f1; padding: 10px 14px; }
+            .finding td.f-crit { border-left: 4px solid #b3261e; }
+            .finding td.f-warn { border-left: 4px solid #a35c00; }
+            .finding td.f-neu { border-left: 4px solid #5b6470; }
+            .ftitle { font-size: 12px; font-weight: bold; }
+            .fmeta { font-size: 9.5px; color: #51627a; margin-top: 2px; }
+            .fbody { margin-top: 6px; white-space: pre-wrap; }
+            .flabel { font-weight: bold; }
+
+            .tag { font-size: 9px; font-weight: bold; padding: 2px 7px; }
+            .t-pos { background-color: #e4f3e8; color: #1d7a3a; }
+            .t-warn { background-color: #fdf1e0; color: #8f5100; }
+            .t-crit { background-color: #fdecec; color: #b3261e; }
+            .t-neu { background-color: #eef0f3; color: #51627a; }
+
+            .list { margin-bottom: 12px; -fs-table-paginate: paginate; }
+            .list th { text-align: left; background-color: #e6f0fa; color: #0b2a5b; font-size: 9.5px; padding: 6px 8px; border-bottom: 1px solid #c3d1e2; }
+            .list td { padding: 6px 8px; border-bottom: 1px solid #e8eef6; }
+            .list tr { page-break-inside: avoid; }
+            .list .topic { width: 20%; color: #51627a; }
+            .list .res { width: 90px; text-align: right; }
+            .list .meet { width: 20%; font-weight: bold; }
+            .list .when { width: 25%; }
+            .secname { font-size: 11.5px; font-weight: bold; margin: 10px 0 5px 0; page-break-after: avoid; }
+            .sectally { font-weight: normal; font-size: 9.5px; color: #51627a; }
+            .problem { border: 1px solid #f3c7c2; background-color: #fdecec; color: #b3261e; padding: 10px 14px; }
+        </style>
+    </head>
+    <body>
+        <apex:outputPanel layout="none" rendered="{!hasProblem}">
+            <div class="problem"><apex:outputText value="{!problem}"/></div>
+        </apex:outputPanel>
+
+        <apex:outputPanel layout="none" rendered="{!NOT(hasProblem)}">
+            <table class="band">
+                <tr>
+                    <td>
+                        <div class="eyebrow">Audit Report</div>
+                        <h1><apex:outputText value="{!title}"/></h1>
+                        <div class="bandsub"><apex:outputText value="{!auditName}"/></div>
+                    </td>
+                    <td class="bandmeta">
+                        <strong><apex:outputText value="{!reportName}"/></strong><br/>
+                        Prepared by&nbsp;<apex:outputText value="{!preparedBy}"/><br/>
+                        <apex:outputText value="{!preparedOn}"/>
+                    </td>
+                </tr>
+            </table>
+            <div class="stripe">&nbsp;</div>
+
+            <table class="glance">
+                <tr>
+                    <td><div class="num n-{!scoreTone}"><apex:outputText value="{!scoreText}"/></div><div class="cap">Audit score</div></td>
+                    <td><div class="num n-neu"><apex:outputText value="{!findingCount}"/></div><div class="cap">{!IF(findingCount = 1, 'Finding', 'Findings')}</div></td>
+                    <td><div class="num n-neu"><apex:outputText value="{!answered}"/></div><div class="cap">Questions answered</div></td>
+                    <td><div class="num n-neu"><apex:outputText value="{!failed}"/></div><div class="cap">Questions failed</div></td>
+                </tr>
+            </table>
+
+            <h2>Executive Summary</h2>
+            <apex:outputPanel layout="none" rendered="{!NOT(ISBLANK(summary))}"><div class="text"><apex:outputText value="{!summary}"/></div></apex:outputPanel>
+            <apex:outputPanel layout="none" rendered="{!ISBLANK(summary)}"><p class="none">No summary was written.</p></apex:outputPanel>
+
+            <apex:outputPanel layout="none" rendered="{!NOT(ISBLANK(about))}">
+                <h2>About This Report</h2>
+                <div class="text"><apex:outputText value="{!about}"/></div>
+            </apex:outputPanel>
+
+            <h2>Audit Details</h2>
+            <table class="facts">
+                <apex:repeat value="{!details}" var="d">
+                    <tr>
+                        <td class="k"><apex:outputText value="{!d.first.label}"/></td><td class="v"><apex:outputText value="{!d.first.value}"/></td>
+                        <td class="k"><apex:outputText value="{!d.second.label}"/></td><td class="v"><apex:outputText value="{!d.second.value}"/></td>
+                    </tr>
+                </apex:repeat>
+            </table>
+
+            <apex:outputPanel layout="none" rendered="{!NOT(ISBLANK(scope))}">
+                <h2>Scope</h2>
+                <div class="text"><apex:outputText value="{!scope}"/></div>
+            </apex:outputPanel>
+
+            <h2>Findings</h2>
+            <apex:outputPanel layout="none" rendered="{!NOT(hasFindings)}"><p class="none">No findings were raised.</p></apex:outputPanel>
+            <apex:repeat value="{!findings}" var="f">
+                <table class="finding"><tr><td class="f-{!f.tone}">
+                    <div class="ftitle"><span class="tag t-{!f.tone}"><apex:outputText value="{!f.findingType}"/></span>&nbsp; <apex:outputText value="{!f.title}"/></div>
+                    <div class="fmeta"><apex:outputText value="{!f.name}"/><apex:outputText value="  ·  {!f.facts}" rendered="{!NOT(ISBLANK(f.facts))}"/></div>
+                    <apex:outputPanel layout="none" rendered="{!NOT(ISBLANK(f.description))}"><div class="fbody"><apex:outputText value="{!f.description}"/></div></apex:outputPanel>
+                    <apex:outputPanel layout="none" rendered="{!NOT(ISBLANK(f.recommended))}"><div class="fbody"><span class="flabel">Recommended action:</span>&nbsp;<apex:outputText value="{!f.recommended}"/></div></apex:outputPanel>
+                    <apex:outputPanel layout="none" rendered="{!NOT(ISBLANK(f.note))}"><div class="fbody"><span class="flabel">Closing meeting:</span>&nbsp;<apex:outputText value="{!f.note}"/></div></apex:outputPanel>
+                </td></tr></table>
+            </apex:repeat>
+
+            <apex:outputPanel layout="none" rendered="{!hasMeetings}">
+                <h2>Meetings</h2>
+                <table class="list">
+                    <thead><tr><th>Meeting</th><th>Held</th><th>Attended by</th></tr></thead>
+                    <tbody>
+                        <apex:repeat value="{!meetings}" var="m">
+                            <tr><td class="meet"><apex:outputText value="{!m.kind}"/></td><td class="when"><apex:outputText value="{!m.heldOn}"/></td><td><apex:outputText value="{!m.people}"/></td></tr>
+                        </apex:repeat>
+                    </tbody>
+                </table>
+            </apex:outputPanel>
+
+            <apex:outputPanel layout="none" rendered="{!hasSections}">
+                <h2>Checklist Results</h2>
+                <apex:repeat value="{!sections}" var="s">
+                    <div class="secname"><apex:outputText value="{!s.name}"/> <span class="sectally">&nbsp;<apex:outputText value="{!s.tally}"/></span></div>
+                    <table class="list">
+                        <thead><tr><th>Topic</th><th>Question</th><th class="res">Result</th></tr></thead>
+                        <tbody>
+                            <apex:repeat value="{!s.lines}" var="l">
+                                <tr><td class="topic"><apex:outputText value="{!l.topic}"/></td><td><apex:outputText value="{!l.question}"/></td><td class="res"><span class="tag t-{!l.tone}"><apex:outputText value="{!l.result}"/></span></td></tr>
+                            </apex:repeat>
+                        </tbody>
+                    </table>
+                </apex:repeat>
+            </apex:outputPanel>
+        </apex:outputPanel>
+    </body>
+</apex:page>

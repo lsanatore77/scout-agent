@@ -4,8 +4,11 @@ import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import load from '@salesforce/apex/CqAuditReport.load';
 import saveSummary from '@salesforce/apex/CqAuditReport.saveSummary';
 import createReport from '@salesforce/apex/CqAuditReport.createReport';
+import editReport from '@salesforce/apex/CqAuditReport.editReport';
+import decideReport from '@salesforce/apex/CqAuditReport.decideReport';
 import submitReport from '@salesforce/apex/CqAuditReport.submitReport';
 import issueReport from '@salesforce/apex/CqAuditReport.issueReport';
+import completeAudit from '@salesforce/apex/CqAuditReport.completeAudit';
 import setDueDate from '@salesforce/apex/CqAuditReport.setDueDate';
 import verifyFinding from '@salesforce/apex/CqAuditReport.verifyFinding';
 import closeAudit from '@salesforce/apex/CqAuditReport.closeAudit';
@@ -14,6 +17,7 @@ import closeAudit from '@salesforce/apex/CqAuditReport.closeAudit';
 const STEPS = ['Summary', 'Report and Approval', 'Responses', 'Verify and Close'];
 const S_SUMMARY = 0, S_REPORT = 1, S_RESPONSES = 2, S_VERIFY = 3;
 const TONE = { Critical: 'crit', Major: 'crit', Minor: 'warn' };
+const SIGN_KEY = 'compliancequest__SQX_Audit__c';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /**
@@ -86,7 +90,7 @@ export default class CqAuditReportWorkspace extends NavigationMixin(LightningEle
         const waiting = this.needResponse.filter((f) => !f.responseApproved).length;
         const subs = [
             d.summary && d.summary.trim() ? 'Written' : 'Not Written',
-            !r ? 'No Report Yet' : r.issued ? 'Issued' : r.approval === 'Approved' ? 'Approved, Not Issued' : r.submitted ? 'In Approval' : 'Draft',
+            !r ? 'No Report Yet' : r.issued ? 'Issued' : r.approval === 'Approved' ? 'Approved, Not Issued' : r.approval === 'Rejected' ? 'Rejected' : r.submitted ? 'In Approval' : 'Draft',
             overdue ? `${overdue} Overdue` : waiting ? `${waiting} Awaiting Response` : 'All Responded',
             d.status === 'Closed' ? 'Closed' : this.openFindings.length ? `${this.openFindings.length} Open` : 'Ready to Close'
         ];
@@ -149,15 +153,17 @@ export default class CqAuditReportWorkspace extends NavigationMixin(LightningEle
             statusCls: 'cq-pill soft ' + (r.issued ? 'pos' : r.approval === 'Rejected' ? 'crit' : r.submitted ? 'ready' : 'neu'),
             statusText: r.issued ? 'Issued' : r.status || 'Draft',
             approvalText: r.approval && r.approval !== '-' ? r.approval : 'Not submitted',
-            canSubmit: this.data.editable && !r.submitted && !r.issued,
-            canIssue: this.data.editable && !r.issued && (r.approval === 'Approved' || r.status === 'Complete'),
-            waiting: r.submitted && !r.issued && r.approval !== 'Approved' && r.approval !== 'Rejected'
+            canSubmit: this.data.editable && r.draft,
+            canDecide: !!r.myStepId,
+            waitingText: r.submitted && !r.issued && !r.myStepId ? (r.waitingFor ? `Waiting for ${r.waitingFor} to approve.` : 'Waiting for approval.') : null,
+            fileId: r.draft ? null : r.fileId,   // a draft is previewed as it is now; the PDF is what was sent
+            canIssue: this.data.editable && !r.issued && (r.approval === 'Approved' || r.status === 'Complete')
         }));
     }
     get hasReports() { return this.data.reports.length > 0; }
     get canCreateReport() {
         const r = this.latestReport;
-        return this.data.editable && (!r || r.approval === 'Rejected' || r.approval === 'Recalled');
+        return this.data.editable && (!r || r.approval === 'Rejected');
     }
     reportOpen = false;
     rdraft = {};
@@ -165,24 +171,62 @@ export default class CqAuditReportWorkspace extends NavigationMixin(LightningEle
         this.rdraft = { description: this.data.summary || '', approverId: null, contactId: this.data.contactId || null, distribute: true };
         this.reportOpen = true; this.error = undefined;
     }
+    editReport(e) {
+        const r = this.data.reports.find((x) => x.id === e.currentTarget.dataset.id);
+        this.rdraft = { id: r.id, description: r.description || '', approverId: r.approverId || null, contactId: r.contactId || null, distribute: r.distribute };
+        this.reportOpen = true; this.error = undefined;
+    }
+    get reportTitle() { return this.rdraft.id ? 'Edit Report' : 'Create Report'; }
+    get reportSave() { return this.rdraft.id ? 'Save' : 'Create Report'; }
     closeReport() { this.reportOpen = false; this.error = undefined; }
     rDescription(e) { this.rdraft = { ...this.rdraft, description: e.target.value }; }
     rApprover(e) { this.rdraft = { ...this.rdraft, approverId: (e.detail && e.detail.recordId) || null }; }
     rContact(e) { this.rdraft = { ...this.rdraft, contactId: (e.detail && e.detail.recordId) || null }; }
     rDistribute(e) { this.rdraft = { ...this.rdraft, distribute: e.target.checked }; }
-    get cantSaveReport() { return this.saving || !this.rdraft.description || !this.rdraft.description.trim(); }
+    get cantSaveReport() { return this.saving || !this.rdraft.approverId || !this.rdraft.description || !this.rdraft.description.trim(); }
     async saveReport() {
-        const ok = await this.run(() => createReport({ auditId: this.recordId, description: this.rdraft.description,
-            approverId: this.rdraft.approverId, contactId: this.rdraft.contactId, distribute: this.rdraft.distribute }), 'Report created.');
+        const { id, description, approverId, contactId, distribute } = this.rdraft;
+        const ok = await this.run(() => (id ? editReport({ reportId: id, description, approverId, contactId, distribute })
+            : createReport({ auditId: this.recordId, description, approverId, contactId, distribute })), id ? 'Report saved.' : 'Report created.');
         if (ok) { this.reportOpen = false; }
     }
     submitClick(e) {
         const id = e.currentTarget.dataset.id;
         this.run(() => submitReport({ reportId: id }), 'Report submitted for approval.');
     }
+    /** The report as it would look now, over the page like Open PDF (Lou, 29 Dec 2026). */
+    preview;
+    previewClick(e) { this.preview = this.data.reports.find((x) => x.id === e.currentTarget.dataset.id); }
+    closePreview() { this.preview = undefined; }
+    get previewTitle() { return `${this.preview.name} ${this.data.name} Audit Report (preview)`; }
+    /** The PDF that was sent for approval. */
+    openFile(e) {
+        this[NavigationMixin.Navigate]({ type: 'standard__namedPage', attributes: { pageName: 'filePreview' },
+            state: { selectedRecordId: e.currentTarget.dataset.id } });
+    }
+    // the approver's decision, signed in a pop-up when CQ's policy asks (docs/esignature.md)
+    // CQ's own signature actions for an audit report; the decision itself is approve or reject
+    decideFor;
+    signKey = SIGN_KEY;
+    decideActions = [
+        { action: 'approvereport', label: 'Approve', doing: 'Approving', signing: 'approving' },
+        { action: 'rejectreport', label: 'Reject', doing: 'Rejecting', signing: 'rejecting', needsComment: true, commentWhy: 'Say why you are rejecting it.' }
+    ];
+    openDecide(e) { this.decideFor = this.data.reports.find((x) => x.id === e.currentTarget.dataset.id); this.error = undefined; }
+    closeDecide() { this.decideFor = undefined; }
+    get decideText() { return `${this.decideFor.name}: ${this.data.title || this.data.name}`; }
+    decideSubmit = async (detail) => {
+        const action = detail.action === 'approvereport' ? 'approve' : 'reject';
+        const d = await decideReport({ reportId: this.decideFor.id, stepId: this.decideFor.myStepId, action,
+            comment: detail.comment, password: detail.password });
+        this.take(d);
+        this.decideFor = undefined;
+        this.dispatchEvent(new ShowToastEvent({ title: action === 'approve' ? 'Report approved.' : 'Report rejected.', variant: 'success' }));
+    };
     issueClick(e) {
         const id = e.currentTarget.dataset.id;
-        this.run(() => issueReport({ reportId: id }), 'Report issued to the auditee.');
+        // two saves, as CQ does it: the report first, then completing the audit issues it and opens the findings
+        this.run(async () => { await issueReport({ reportId: id }); return completeAudit({ reportId: id }); }, 'Report issued. The audit is complete and its findings are open for response.');
     }
 
     // ------------------------------------------------------------------ Responses
@@ -241,10 +285,10 @@ export default class CqAuditReportWorkspace extends NavigationMixin(LightningEle
     closeAuditClick() { this.run(() => closeAudit({ auditId: this.recordId }), 'Audit closed.'); }
 
     // ------------------------------------------------------------------ pop-ups and helpers
-    get anyModal() { return this.reportOpen || !!this.verifyFor; }
+    get anyModal() { return this.reportOpen || !!this.verifyFor || !!this.decideFor; }
     get shellError() { return this.anyModal ? undefined : this.error; }
     handleModalKey(e) {
-        if (e.key === 'Escape' && !this.saving) { this.reportOpen = false; this.verifyFor = undefined; this.error = undefined; }
+        if (e.key === 'Escape' && !this.saving) { this.reportOpen = false; this.verifyFor = undefined; this.decideFor = undefined; this.preview = undefined; this.error = undefined; }
     }
     async run(fn, done) {
         this.saving = true; this.error = undefined;

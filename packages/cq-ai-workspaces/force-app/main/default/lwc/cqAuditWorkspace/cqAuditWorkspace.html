@@ -1,5 +1,5 @@
 <template>
-    <template if:true={loadError}><div class="cq-msg err" role="alert">{loadError}</div></template>
+    <template if:true={loadError}><div class="cq-msg crit" role="alert">{loadError}</div></template>
     <template if:true={ready}>
         <template if:true={isInternal}>
         <!-- Audit Workspace · Conduct (Lou, 27 Dec 2026): in the frame every workspace uses, the header and the Review Steps on the left -->
@@ -322,7 +322,7 @@
                             </template>
                             <lightning-file-upload label="Add files" variant="label-hidden" record-id={recordId} multiple onuploadfinished={findingUploaded}></lightning-file-upload>
                         </div>
-                        <template if:true={error}><div class="cq-msg err" role="alert">{error}</div></template>
+                        <template if:true={error}><div class="cq-msg crit" role="alert">{error}</div></template>
                     </div>
                     <footer class="cq-modal-foot">
                         <button class="cq-btn-outline" onclick={cancelFinding} disabled={saving}>Cancel</button>
@@ -346,7 +346,7 @@
                             <textarea class="mid settlenote" oninput={settleNoteInput} placeholder={settleNoteHint}>{settleNote}</textarea>
                         </label>
                         <template if:true={settleResolves}><p class="ffrom">The finding is closed in CQ: Resolution Effective, closed today, with this note as the closure comment.</p></template>
-                        <template if:true={error}><div class="cq-msg err" role="alert">{error}</div></template>
+                        <template if:true={error}><div class="cq-msg crit" role="alert">{error}</div></template>
                     </div>
                     <footer class="cq-modal-foot">
                         <button class="cq-btn-outline" onclick={closeSettle} disabled={saving}>Cancel</button>
@@ -374,7 +374,7 @@
                             </div>
                         </template>
                         <lightning-file-upload label="Add files" variant="label-hidden" record-id={attachFor} multiple onuploadfinished={attachDone}></lightning-file-upload>
-                        <template if:true={error}><div class="cq-msg err" role="alert">{error}</div></template>
+                        <template if:true={error}><div class="cq-msg crit" role="alert">{error}</div></template>
                     </div>
                     <footer class="cq-modal-foot">
                         <button class="cq-btn-primary" onclick={closeAttach}>Done</button>

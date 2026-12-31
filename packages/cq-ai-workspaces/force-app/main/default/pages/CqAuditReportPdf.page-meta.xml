@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ApexPage xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>62.0</apiVersion>
+    <availableInTouch>false</availableInTouch>
+    <confirmationTokenRequired>false</confirmationTokenRequired>
+    <description>The audit report as a PDF: score and findings at a glance, details, executive summary, scope, meetings, findings and checklist.</description>
+    <label>Audit Report PDF</label>
+</ApexPage>

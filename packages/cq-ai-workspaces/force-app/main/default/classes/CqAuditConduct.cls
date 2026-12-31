@@ -421,6 +421,11 @@ public with sharing class CqAuditConduct {
                     throw fail('Settle every finding with the auditee before marking the meeting held: '
                         + unsettled + (unsettled == 1 ? ' is' : ' are') + ' still to settle.');
                 }
+                // CQ will not make the report while a section is open (Lou, 29 Dec 2026), so it is caught here, before the meeting
+                List<compliancequest__SQX_Audit_Checklist__c> rows = [
+                    SELECT Id, compliancequest__SQX_Controlled_Document__c FROM compliancequest__SQX_Audit_Checklist__c WHERE compliancequest__SQX_Audit__c = :auditId];
+                String waiting = notSubmitted(assigneesOf(auditId, rows));
+                if (waiting != null) { throw fail('Every auditor submits their answers before the closing meeting. Still to submit: ' + waiting + '.'); }
             }
             if (kind == 'Opening') {
                 Set<String> done = new Set<String>(points);
@@ -668,6 +673,13 @@ public with sharing class CqAuditConduct {
             }
         }
         return out;
+    }
+    /** The auditors with answers not yet submitted, by name, or null when all are in. */
+    @TestVisible
+    static String notSubmitted(Map<Id, Assignment> who) {
+        Set<String> names = new Set<String>();
+        for (Assignment x : who.values()) { if (!x.submitted) { names.add(x.who.name); } }
+        return names.isEmpty() ? null : String.join(new List<String>(names), ', ');
     }
     static Boolean hasLpa() {
         return compliancequest__SQX_Audit_Checklist__c.SObjectType.getDescribe().fields.getMap().containsKey('lpa_section__c');

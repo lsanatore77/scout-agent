@@ -78,6 +78,15 @@ private class CqApprovalsTest {
     }
 
     @IsTest
+    static void eachAuditApprovalSignsWithItsOwnMeaning() {
+        System.assertEquals('approvereport', CqApprovals.signCode('Audit Report Approval', 'approve'));
+        System.assertEquals('rejectaudit', CqApprovals.signCode('Audit Plan Approval', 'reject'));
+        System.assertEquals('approvevoidaudit', CqApprovals.signCode('Audit Void Approval', 'approve'));
+        System.assertEquals('approve', CqApprovals.signCode('Disposition Approval', 'approve'));
+        System.assertEquals('reject', CqApprovals.signCode(null, 'reject'));
+    }
+
+    @IsTest
     static void idsAreReadSafely() {
         System.assertEquals(null, CqApprovals.toId('not an id'));
         System.assertEquals(null, CqApprovals.toId(null));

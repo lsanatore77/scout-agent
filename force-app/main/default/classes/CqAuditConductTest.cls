@@ -307,6 +307,16 @@ private class CqAuditConductTest {
     }
 
     @IsTest
+    static void theClosingMeetingWaitsForEveryAuditor() {
+        CqAuditConduct.Assignment a = new CqAuditConduct.Assignment();
+        a.who = new CqAuditConduct.Person(); a.who.name = 'Dana Reyes';
+        Map<Id, CqAuditConduct.Assignment> who = new Map<Id, CqAuditConduct.Assignment>{ UserInfo.getUserId() => a };
+        System.assertEquals('Dana Reyes', CqAuditConduct.notSubmitted(who));
+        a.submitted = true;
+        System.assertEquals(null, CqAuditConduct.notSubmitted(who));
+    }
+
+    @IsTest
     static void closingMeetingSettlesFindingsWhenCqAllowsIt() {
         List<compliancequest__SQX_Audit_Checklist__c> qs = new List<compliancequest__SQX_Audit_Checklist__c>();
         compliancequest__SQX_Audit__c a = auditWithQuestions(qs);

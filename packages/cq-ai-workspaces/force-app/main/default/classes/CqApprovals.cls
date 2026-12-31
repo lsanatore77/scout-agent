@@ -18,7 +18,8 @@ public with sharing class CqApprovals {
      * of CqEsigBridge, which no class names directly, so nothing else depends on the CQ package's Apex (see CqEsign).
      */
     public static final Set<String> SIGNABLE = new Set<String>{
-        String.valueOf(Field_Action_Review__c.SObjectType), String.valueOf(Field_Action__c.SObjectType), 'compliancequest__SQX_Nonconformance__c' };   // tokens, not text: they carry the namespace once packaged
+        String.valueOf(Field_Action_Review__c.SObjectType), String.valueOf(Field_Action__c.SObjectType), 'compliancequest__SQX_Nonconformance__c',
+        'compliancequest__SQX_Audit__c' };   // tokens, not text: they carry the namespace once packaged
     public static Boolean isSignable(Id recordId) { return recordId != null && SIGNABLE.contains(String.valueOf(recordId.getSObjectType())); }
 
     public class Item {
@@ -30,6 +31,20 @@ public with sharing class CqApprovals {
         @AuraEnabled public String requestedBy; @AuraEnabled public Datetime requestedOn;
         @AuraEnabled public Boolean delegated = false;
         @AuraEnabled public Boolean canSign = false;
+        @AuraEnabled public String approveCode = 'approve'; // CQ's signature action for this kind of approval (signCode)
+        @AuraEnabled public String rejectCode = 'reject';
+    }
+
+    /**
+     * CQ's signature action for a decision. On an audit CQ keeps one for each kind of approval, with its own meaning: its plain
+     * 'approve' means approving a response, so a report signed with it said the wrong thing (Lou, 29 Dec 2026).
+     */
+    @TestVisible
+    static String signCode(String approvalType, String action) {
+        if (approvalType == 'Audit Report Approval') { return action + 'report'; }
+        if (approvalType == 'Audit Plan Approval') { return action + 'audit'; }
+        if (approvalType == 'Audit Void Approval') { return action + 'voidaudit'; }
+        return action;
     }
 
     @AuraEnabled
@@ -49,6 +64,7 @@ public with sharing class CqApprovals {
             Item i = new Item();
             i.stepId = t.Id; i.approvalId = t.cqext__CQAPR_Approval__c; i.approvalName = t.cqext__CQAPR_Approval__r.Name;
             i.what = t.cqext__CQAPR_Approval__r.cqext__Approval_Type__c;
+            i.approveCode = signCode(i.what, 'approve'); i.rejectCode = signCode(i.what, 'reject');
             i.seat = t.cqext__CQAPR_Job_Function__r?.Name;
             i.requestedBy = t.cqext__CQAPR_Approval__r.cqext__Submitted_By__r?.Name != null
                 ? t.cqext__CQAPR_Approval__r.cqext__Submitted_By__r.Name : t.cqext__CQAPR_Approval__r.CreatedBy?.Name;
@@ -98,6 +114,7 @@ public with sharing class CqApprovals {
         if (action == 'reject' && String.isBlank(comment)) { throw new AuraHandledException('Say why you are rejecting it.'); }
         cqext__CQAPR_Approval_Step__c t = [
             SELECT Id, cqext__Status__c, cqext__CQAPR_Approval__c, cqext__CQAPR_Approval__r.cqext__Main_Record_Id__c,
+                   cqext__CQAPR_Approval__r.cqext__Child_Record_Id__c, cqext__CQAPR_Approval__r.cqext__Approval_Type__c,
                    cqext__CQAPR_Assignee_User__c, cqext__CQAPR_Delegate_User__c
             FROM cqext__CQAPR_Approval_Step__c WHERE Id = :stepId];
         if (t.cqext__Status__c != 'Open') { throw new AuraHandledException('That approval is no longer open.'); }
@@ -106,13 +123,16 @@ public with sharing class CqApprovals {
         Id rec = toId(t.cqext__CQAPR_Approval__r.cqext__Main_Record_Id__c);
         if (rec == null || !isSignable(rec)) { throw new AuraHandledException('Open the record to approve this one.'); }
 
-        CqEsign.sign(rec, action, comment, password, mine);   // signed first when CQ's policy asks; nothing changes if refused
+        CqEsign.sign(rec, signCode(t.cqext__CQAPR_Approval__r.cqext__Approval_Type__c, action), comment, password, mine);   // signed first when CQ's policy asks; nothing changes if refused
 
         update new cqext__CQAPR_Approval_Step__c(Id = stepId, cqext__Activity_Code__c = action, cqext__Remark__c = String.isBlank(comment) ? null : comment.left(1024));
         if (action == 'reject') {
             update new cqext__CQAPR_Approval__c(Id = t.cqext__CQAPR_Approval__c, cqext__Activity_Code__c = 'reject', cqext__Activity_Comment__c = comment.left(1024));
         } else if ([SELECT COUNT() FROM cqext__CQAPR_Approval_Step__c WHERE cqext__CQAPR_Approval__c = :t.cqext__CQAPR_Approval__c AND cqext__Status__c = 'Open'] == 0) {
             update new cqext__CQAPR_Approval__c(Id = t.cqext__CQAPR_Approval__c, cqext__Activity_Code__c = 'approve');
+        }
+        if (t.cqext__CQAPR_Approval__r.cqext__Approval_Type__c == 'Audit Report Approval') {
+            CqAuditReport.settleApproval(toId(t.cqext__CQAPR_Approval__r.cqext__Child_Record_Id__c), t.cqext__CQAPR_Approval__c, action);
         }
         return mine();
     }
